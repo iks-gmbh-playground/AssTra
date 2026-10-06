@@ -142,6 +142,14 @@ class KnowledgeField {
     return uniqueValues.length == keyValuePairs.length;
   }
 
+  // values used by more than one key, each with the keys using it
+  Map<String, List<String>> getAmbiguousValues() {
+    Map<String, List<String>> keysPerValue = {};
+    keyValuePairs.forEach((key, value) { keysPerValue.putIfAbsent(value, () => List.empty(growable: true)).add(key); });
+    keysPerValue.removeWhere((value, keys) => keys.length < 2);
+    return keysPerValue;
+  }
+
   @override
   String toString() {
     final buffer = StringBuffer(knowledgeArea);

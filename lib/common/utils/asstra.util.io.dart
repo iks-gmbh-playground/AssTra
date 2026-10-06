@@ -22,7 +22,7 @@ class AssTraIoUtil {
 
     File file;
     try {
-      String? dir = await FilePicker.platform.getDirectoryPath();
+      String? dir = await FilePicker.getDirectoryPath();
       file = File('$dir/$filename');
       if (await file.exists()) await file.delete();
       await file.writeAsString(fileContent);
@@ -47,9 +47,9 @@ class AssTraIoUtil {
       }
     }
 
-    FilePickerResult? result = await FilePicker.platform.pickFiles(type: FileType.any, allowMultiple: false, dialogTitle: 'Pick import file');
-    List<File>? files = result?.paths.map((path) => File(path!)).toList();
-    if (files != null && files.isNotEmpty) return files.elementAt(0);
+    PlatformFile? picked = await FilePicker.pickFile(type: FileType.any, dialogTitle: 'Pick import file');
+    String? path = picked?.path;
+    if (path != null) return File(path);
     return null;
   }
 

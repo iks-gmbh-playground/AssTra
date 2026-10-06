@@ -1,5 +1,4 @@
 import 'package:asstra/2.manage.knowledge.base/text.manage.knowledge.base.dart';
-import 'package:asstra/2.manage.knowledge.base/view.manage.overview.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
@@ -37,10 +36,8 @@ class AssTraImportView extends StatelessWidget {
   Widget build(BuildContext context) {
     String errorText = checkErrorText();
     if (errorText.isEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        Navigator.push(context, MaterialPageRoute(builder: (context) =>
-            AssTraManageKnowledgeView(libraryData: appRuntimeData.knowledgeFields)));
-      });
+      // nothing to import
+      WidgetsBinding.instance.addPostFrameCallback((_) { onPressCancel(context); });
     }
 
 
@@ -70,16 +67,24 @@ class AssTraImportView extends StatelessWidget {
               const SizedBox(height: 20),
               FieldDisplay('# Associations:', knowledgeField.keyValuePairs.length.toString(), standardTextStyle, 170, 30, Colors.white10, ''),
               const SizedBox(height: 30),
-              Visibility(
-                visible: knowledgeField.validate() == ValidationResult.ok,
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: ElevatedButton(onPressed: () => onPressOk(context),
-                    style: okButtonStyle,
-                    child: const Text(textMainOkButtonText)
+              Row(children: [
+                const Spacer(),
+                if (knowledgeField.validate() == ValidationResult.ok) ...[
+                  ElevatedButton(
+                      onPressed: () => onPressOk(context),
+                      style: okButtonStyle,
+                      child: const Text(textMainOkButtonText)
                   ),
-                )
-              ),
+                  const Spacer(),
+                ],
+                ElevatedButton(
+                    onPressed: () => onPressCancel(context),
+                    style: cancelButtonStyle,
+                    child: const Text(textMainCancelButtonText)
+                ),
+                const Spacer()
+              ]),
+              const SizedBox(height: 20),
               Visibility(
                   visible: errorText != '-',
                   child: Align(
@@ -104,6 +109,11 @@ class AssTraImportView extends StatelessWidget {
       return textImportTooViewAssociations;
     }
     return '-';
+  }
+
+  // back to the app main page, which still shows the knowledge management overview
+  onPressCancel(BuildContext context) {
+    Navigator.popUntil(context, (route) => route.isFirst);
   }
 
   onPressOk(BuildContext context) {

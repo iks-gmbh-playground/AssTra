@@ -193,12 +193,35 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
         toReturn.addKeyValuePair("Error", "Cannot access file!");
         return Future.value(toReturn);      }
       String fileContent = await file.readAsString();
-      return Future.value(KnowledgeField.formString(fileContent));
+      KnowledgeField toReturn = KnowledgeField.formString(fileContent);
+      if (mounted && toReturn.validate() == ValidationResult.ok && toReturn.type == KnowledgeFieldType.oneWay.name) {
+        String message = textImportOneWayDialogMessage.replaceFirst("<KF>", toReturn.getName())
+                                                      .replaceFirst("<XY>", describeAmbiguousValues(toReturn));
+        bool ok = await AssTraDialogUtil.showDecisionBox(context, textImportOneWayDialogTitle, message);
+        // an empty knowledge field makes the import view return to the overview
+        if (! ok) return Future.value(KnowledgeField.empty());
+      }
+      return Future.value(toReturn);
     } catch (exception) {
       KnowledgeField toReturn = KnowledgeField.empty();
       toReturn.addKeyValuePair("Error", "Invalid file format!");
       return Future.value(toReturn);
     }
+  }
+
+  String describeAmbiguousValues(KnowledgeField knowledgeField) {
+    const maxValuesToShow = 5;
+    const maxKeysToShow = 3;
+    var ambiguousValues = knowledgeField.getAmbiguousValues();
+    var lines = ambiguousValues.entries.take(maxValuesToShow).map((entry) {
+      var keys = entry.value.take(maxKeysToShow).join(', ');
+      if (entry.value.length > maxKeysToShow) keys += ', ...';
+      return '- *${entry.key}* ($keys)';
+    }).toList();
+    if (ambiguousValues.length > maxValuesToShow) {
+      lines.add('... and ${ambiguousValues.length - maxValuesToShow} more');
+    }
+    return lines.join('\n');
   }
 
   void doExport(BuildContext context, KnowledgeField? knowledgeField) {

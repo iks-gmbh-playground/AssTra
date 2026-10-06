@@ -11,6 +11,14 @@ const textViewModifySelection = 'Choose to view / modify:';
 const textImportSubtitle = 'Import Knowledge Field';
 
 const textImportTooViewAssociations = 'Too few associations!';
+const textImportOneWayDialogTitle = 'Two-Way impossible!';
+const textImportOneWayDialogMessage = '''*<KF>* can only be imported as *One-Way*, so it cannot be played *Backwards* or *Mixed*.
+
+Reason: the following values belong to more than one key and are therefore ambiguous in backward direction:
+
+<XY>
+
+Import anyway as One-Way?''';
 
 const textExportOkDialogTitle = "Export successful!";
 const textExportOkDialogMessage = "Export file *<XY>* has been saved.";

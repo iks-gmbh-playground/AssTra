@@ -1,7 +1,7 @@
 const textMainmenuGotoAbout = 'read *about* AssTra';
 const textAboutPreText='How can an ass (the animal not the body part!) reach for the stars (lat. astra)? No idea, but training and knowledge might help.';
 const textAboutTitle='*About AssTra*';
-const textAboutVersion='v0.1';
+const textAboutVersion='v0.2';
 const textAboutBackButton='Back';
 const textAboutPreviousButton='<';
 const textAboutNextButton='>';
