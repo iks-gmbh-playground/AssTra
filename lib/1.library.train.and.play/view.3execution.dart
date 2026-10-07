@@ -348,7 +348,6 @@ class _ExecutionState extends State<AssTraExecutionView> {
   }
 
   void takeAnswer(String actualAnswer) {
-    widget.keyInLastQuest = widget.questData.questKey;
     storeAnswer(actualAnswer);
     setState(() {});
     Future.delayed(Duration(milliseconds: appRuntimeData.appConfigData.getMillisToWaitForNewQuest()),() => startNewQuestOrExit());
@@ -368,7 +367,6 @@ class _ExecutionState extends State<AssTraExecutionView> {
     if (widget.questData.directionReversed) {
       key = widget.questData.correctAnswer;
     }
-    widget.keyInLastQuest = widget.questData.questKey;
     widget.questData.actualAnswer = pressedAnswer;
     widget.questOkCounter++;
     // learned for this session only, deliberately not persisted via saveAssociationsLearned
@@ -458,6 +456,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
       }
     }
 
+    widget.keyInLastQuest = questKey; // always the forward key, independent of the quest direction
     bool reversedDirection = isDirectionReversed(knowledgeField.type, questKey);
     if (reversedDirection) {
       allKeyValuePairs = allKeyValuePairs.map( (k, v) => MapEntry(v, k) );
