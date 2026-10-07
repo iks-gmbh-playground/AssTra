@@ -47,10 +47,21 @@ class AssTraIoUtil {
       }
     }
 
+    // the picker copies the chosen file into the app cache and may reuse a stale copy of the same name
+    await FilePicker.clearTemporaryFiles();
     PlatformFile? picked = await FilePicker.pickFile(type: FileType.any, dialogTitle: 'Pick import file');
     String? path = picked?.path;
     if (path != null) return File(path);
     return null;
+  }
+
+  static Future<void> clearPickedFiles(File pickedFile) async {
+    try {
+      if (await pickedFile.exists()) await pickedFile.delete();
+      await FilePicker.clearTemporaryFiles();
+    } catch (exception) {
+      // cleanup is best effort only
+    }
   }
 
 }

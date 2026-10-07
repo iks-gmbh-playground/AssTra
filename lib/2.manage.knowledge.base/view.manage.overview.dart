@@ -193,6 +193,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
         toReturn.addKeyValuePair("Error", "Cannot access file!");
         return Future.value(toReturn);      }
       String fileContent = await file.readAsString();
+      await AssTraIoUtil.clearPickedFiles(file);
       KnowledgeField toReturn = KnowledgeField.formString(fileContent);
       if (mounted && toReturn.validate() == ValidationResult.ok && toReturn.type == KnowledgeFieldType.oneWay.name) {
         String message = textImportOneWayDialogMessage.replaceFirst("<KF>", toReturn.getName())
