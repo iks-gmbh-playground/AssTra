@@ -1,4 +1,6 @@
 const textExecutionStop = "Stop";
+const textExecutionSkipTitle = "Really skip this?";
+const textExecutionSkipQuestion = "Do you already know this association so well that you want to skip it? It will count as learned for this training session.";
 const textInfoTraining = '''You are just training for 
 Knowledge Field
 

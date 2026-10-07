@@ -168,6 +168,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
                                 onTap: () {
                                   takeAnswer(widget.questData.possibleAnswers[index]);
                                 },
+                                onLongPress: () => offerSkipOfAssociation(widget.questData.possibleAnswers[index]),
                                 splashColor: Colors.purple,
                                 radius: 15,
                                 child: Container(
@@ -349,6 +350,31 @@ class _ExecutionState extends State<AssTraExecutionView> {
   void takeAnswer(String actualAnswer) {
     widget.keyInLastQuest = widget.questData.questKey;
     storeAnswer(actualAnswer);
+    setState(() {});
+    Future.delayed(Duration(milliseconds: appRuntimeData.appConfigData.getMillisToWaitForNewQuest()),() => startNewQuestOrExit());
+  }
+
+  Future<void> offerSkipOfAssociation(String pressedAnswer) async {
+    if (widget.isPlaying || widget.questData.actualAnswer != null) return;
+    if (pressedAnswer != widget.questData.correctAnswer) return;
+    bool skip = await AssTraDialogUtil.showDecisionBox(context, textExecutionSkipTitle, textExecutionSkipQuestion);
+    if (!mounted || widget.questData.actualAnswer != null) return;
+    if (!skip) {
+      takeAnswer(pressedAnswer);
+      return;
+    }
+
+    String key = widget.questData.questKey;
+    if (widget.questData.directionReversed) {
+      key = widget.questData.correctAnswer;
+    }
+    widget.keyInLastQuest = widget.questData.questKey;
+    widget.questData.actualAnswer = pressedAnswer;
+    widget.questOkCounter++;
+    // learned for this session only, deliberately not persisted via saveAssociationsLearned
+    widget.learnedAssociationKeysThisSession.add(widget.questData.questKey);
+    widget.keyValueActiveSubgroup.remove(key);
+    widget.keysNumberCorrectlyAnsweredInSequence.remove(key);
     setState(() {});
     Future.delayed(Duration(milliseconds: appRuntimeData.appConfigData.getMillisToWaitForNewQuest()),() => startNewQuestOrExit());
   }
