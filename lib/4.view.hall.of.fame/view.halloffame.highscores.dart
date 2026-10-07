@@ -99,10 +99,17 @@ class AssTraHallOfFameHighScoreView extends StatelessWidget {
     double height = MediaQuery.of(context).size.height / 15;
 
     for (var i = 0; i < highScoreList.length; i++) {
-      toReturn.add(createTableRow(highScoreList.elementAt(i), (i+1), colors.elementAt(i), context, height));
+      toReturn.add(createTableRow(highScoreList.elementAt(i), (i+1), rowColor(i), context, height));
     }
     return toReturn;
   }
+
+  static const List<Color> medalColors = [Color(0xFFFFD700),  // gold
+                                          Color(0xFFC0C0C0),  // silver
+                                          Color(0xFFCD7F32)]; // bronze
+  static const Color otherPlacesColor = Color(0xFFE6D9F5);    // light violet
+
+  Color rowColor(int index) => index < medalColors.length ? medalColors[index] : otherPlacesColor;
 
   TableRow createHeaderRow(Color bkColor) {
     return TableRow(

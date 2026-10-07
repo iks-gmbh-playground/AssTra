@@ -17,28 +17,32 @@ class AssTraHallOfFameView extends StatefulWidget {
   final String newEntryFor;
   final ExecResult execResult;
 
-  List<String> highScoreListList = List.empty(growable: true);
-  List<String> currentDisplayList = List.empty(growable: true);
-
-
-  AssTraHallOfFameView( {required this.highScoreListName,
-                         required this.newEntryFor,
-                         required this.execResult,
-                         super.key}) {
-    var fieldList = appRuntimeData.getAllKnowledgeFields().map((field) => field.getName()).toList(growable: true);
-    highScoreListList.addAll(fieldList);
-    highScoreListList.addAll(appRuntimeData.getKnowledgeAreas());
-    AssTraStringUtil.abcSort(highScoreListList);
-    currentDisplayList.addAll(highScoreListList);
-
-  }
+  const AssTraHallOfFameView( {required this.highScoreListName,
+                               required this.newEntryFor,
+                               required this.execResult,
+                               super.key});
 
   @override
   State<AssTraHallOfFameView> createState() => _AssTraHallOfFameViewState();
 }
 
 class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
+  List<String> highScoreListList = List.empty(growable: true);
+  List<String> currentDisplayList = List.empty(growable: true);
+
   _AssTraHallOfFameViewState();
+
+  /// Evaluated on every (re-)opening, because the page widget itself is created only once at app start.
+  @override
+  void initState() {
+    super.initState();
+    var fieldList = appRuntimeData.getAllKnowledgeFields().map((field) => field.getName()).toList(growable: true);
+    highScoreListList.addAll(fieldList);
+    highScoreListList.addAll(appRuntimeData.getKnowledgeAreas());
+    highScoreListList.removeWhere((name) => appRuntimeData.appHallOfFameData[name]?.isNotEmpty != true);
+    AssTraStringUtil.abcSort(highScoreListList);
+    currentDisplayList.addAll(highScoreListList);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +64,16 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
 
   Scaffold getInternalScaffoldChooseKnowledgeField(BuildContext context) {
 
-    bool showSearchField = widget.highScoreListList.length > appRuntimeData.appConfigData.getMinListSizeToShowSearchField();
+    if (highScoreListList.isEmpty) {
+      return Scaffold(
+          appBar: AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: '', withFlowControlIcon: true),
+          body: Container(
+              alignment: Alignment.center,
+              child: const Text(textHallOfFameNoHighScoresYet, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold))
+          ));
+    }
+
+    bool showSearchField = highScoreListList.length > appRuntimeData.appConfigData.getMinListSizeToShowSearchField();
 
     return Scaffold(
         appBar: AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: '', withFlowControlIcon: true),
@@ -78,7 +91,7 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
           Expanded(child: Align(
               alignment: Alignment.topCenter,
               child: ListView.builder(
-                  itemCount: widget.currentDisplayList.length,
+                  itemCount: currentDisplayList.length,
                   itemBuilder: (BuildContext context, int index) {
                     return Container(
                         height: 50,
@@ -91,7 +104,7 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
                         ),
                         child: InkWell(
                             onTap: () {
-                              onChangedPressed(context, widget.currentDisplayList.elementAt(index));
+                              onChangedPressed(context, currentDisplayList.elementAt(index));
                             },
                             splashColor: const Color.fromRGBO(0, 255, 0, 100),
                             radius: 25,
@@ -100,7 +113,7 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
                                 Expanded(child: Center(
-                                    child: Text(widget.currentDisplayList.elementAt(index),
+                                    child: Text(currentDisplayList.elementAt(index),
                                         overflow: TextOverflow.ellipsis,
                                         style: standardTextStyle))),
                               ],
@@ -122,12 +135,12 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
   }
 
   applySearchFilter(value, BuildContext context) {
-    widget.currentDisplayList.clear();
+    currentDisplayList.clear();
     if (value.trim().isEmpty) {
-      widget.currentDisplayList.addAll(widget.highScoreListList);
+      currentDisplayList.addAll(highScoreListList);
     } else {
-      var matches = widget.highScoreListList.where((e) => e.contains(value)).toList();
-      widget.currentDisplayList.addAll(matches);
+      var matches = highScoreListList.where((e) => e.contains(value)).toList();
+      currentDisplayList.addAll(matches);
     }
     setState(() {});
   }

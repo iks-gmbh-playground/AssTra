@@ -115,7 +115,17 @@ class AssTraApp extends StatelessWidget {
         box.put(field.getName(), List<HallOfFameEntry>.empty(growable: true));
       }
     }
-    appKnowledgeFieldData.map((e) => e.knowledgeArea).forEach((area) { box.put(area, List<HallOfFameEntry>.empty(growable: true)); });
+    var areas = appKnowledgeFieldData.map((e) => e.knowledgeArea).toSet();
+    for (var area in areas) {
+      if (! box.keys.contains(area)) {
+        box.put(area, List<HallOfFameEntry>.empty(growable: true));
+      }
+    }
+    // drop high score lists of knowledge fields/areas which do not exist anymore
+    var validNames = {...appKnowledgeFieldData.map((e) => e.getName()), ...areas};
+    for (var key in box.keys.toList()) {
+      if (! validNames.contains(key)) box.delete(key);
+    }
 
     Map<String,List<HallOfFameEntry>> toReturn = {};
     for (var key in box.keys) {

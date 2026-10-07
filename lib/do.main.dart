@@ -64,9 +64,12 @@ class AssTraRuntimeData {
     box.delete(knowledgeFieldName);
     var knowledgeField = getKnowledgeField(knowledgeFieldName);
     knowledgeFields.remove(knowledgeField);
+    var hallOfFameBox = await Hive.openBox(dbBoxNameHallOfFame);
     appHallOfFameData.remove(knowledgeFieldName);
+    hallOfFameBox.delete(knowledgeFieldName);
     if (getKnowledgeFieldNames(knowledgeField.knowledgeArea).isEmpty) {
       appHallOfFameData.remove(knowledgeField.knowledgeArea);
+      hallOfFameBox.delete(knowledgeField.knowledgeArea);
     }
     deleteAllAssociationsLearned(knowledgeFieldName);
     if (withMessage) AssTraDialogUtil.showInfoBox(context, "Note", "Knowledge field *$knowledgeFieldName* has been deleted.");
