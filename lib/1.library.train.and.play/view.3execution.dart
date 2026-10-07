@@ -348,6 +348,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
   }
 
   void takeAnswer(String actualAnswer) {
+    if (widget.questData.actualAnswer != null) return; // quest already answered, ignore further clicks
     storeAnswer(actualAnswer);
     setState(() {});
     Future.delayed(Duration(milliseconds: appRuntimeData.appConfigData.getMillisToWaitForNewQuest()),() => startNewQuestOrExit());
