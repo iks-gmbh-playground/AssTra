@@ -40,6 +40,11 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
                                                 buttonColor: buttonColor,
                                                 minValue: 1,
                                                 maxValue: 9);
+    IntegerInput errorRateLimitInput = IntegerInput(magnitude: 2,
+                                                    initValue: widget.appConfigData.getErrorRateLimitForHighScores(),
+                                                    buttonColor: buttonColor,
+                                                    minValue: 0,
+                                                    maxValue: 50);
 
     return Scaffold(body:
       Padding(
@@ -51,10 +56,13 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
             const SizedBox(height: 15),
             Center(child: AssTraStringUtil.markdownStringToSizedText18(textConfigLearnedLimit)),
             learnLimitInput,
+            const SizedBox(height: 15),
+            Center(child: AssTraStringUtil.markdownStringToSizedText18(textConfigErrorRateLimit)),
+            errorRateLimitInput,
             const SizedBox(height: 20),
             Align(
               alignment: Alignment.bottomCenter,
-              child: ElevatedButton(onPressed: () => onPressSave(millisToWaitInput, learnLimitInput),
+              child: ElevatedButton(onPressed: () => onPressSave(millisToWaitInput, learnLimitInput, errorRateLimitInput),
                   style: okButtonStyle,
                   child: const Text(textConfigSaveButton)
               ),
@@ -66,7 +74,9 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
   }
 
   onPressSave(IntegerInput millisToWaitInput,
-              IntegerInput learnLimitInput) {
+              IntegerInput learnLimitInput,
+              IntegerInput errorRateLimitInput) {
+    widget.appConfigData.setErrorRateLimitForHighScores(errorRateLimitInput.getValue());
     widget.appConfigData.setMillisToWaitForNewQuest(millisToWaitInput.getValue());
     widget.appConfigData.setNumberOfCorrectAnswersToJudgeLearned(learnLimitInput.getValue());
     appRuntimeData.saveConfig(widget.appConfigData);

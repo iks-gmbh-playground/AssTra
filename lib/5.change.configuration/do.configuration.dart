@@ -5,6 +5,7 @@ import '../common/utils/asstra.util.string.dart';
 class AssTraConfig extends PersistentProperties {
   static const String millisToWaitForNewQuest = 'millisToWaitForNewQuest';
   static const String numberOfCorrectAnswersToJudgeLearned = 'numberOfCorrectAnswersToJudgeLearned';
+  static const String errorRateLimitForHighScores = 'errorRateLimitForHighScores';
 
   AssTraConfig.fromString(String instanceAsString) {
     addFromStringToMap(instanceAsString, propertySeparator, properties);
@@ -40,6 +41,14 @@ class AssTraConfig extends PersistentProperties {
 
   int getMillisToWaitForNewQuest() {
     return getIntValue(millisToWaitForNewQuest, 1000);
+  }
+
+  int getErrorRateLimitForHighScores() {
+    return getIntValue(errorRateLimitForHighScores, 0);
+  }
+
+  void setErrorRateLimitForHighScores(int value) {
+    addProperty(errorRateLimitForHighScores, value.toString());
   }
 
   void setMillisToWaitForNewQuest(int value) {

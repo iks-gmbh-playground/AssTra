@@ -15,34 +15,40 @@ class HallOfFameEntry {
   @HiveField(4)
   final String direction;
 
-  HallOfFameEntry(this.numberOfOkQuestInSequence, this.name, this.timestamp, this.millisNeeded, this.direction);
+  // Total number of quests; null in entries saved before error rates were allowed (all of them were 100% correct).
+  @HiveField(5)
+  final int? numberOfQuests;
+
+  HallOfFameEntry(this.numberOfOkQuestInSequence, this.name, this.timestamp, this.millisNeeded, this.direction, [this.numberOfQuests]);
+
+  int get questsTotal => numberOfQuests ?? numberOfOkQuestInSequence;
+
+  String get scoreText => questsTotal == numberOfOkQuestInSequence ? '$numberOfOkQuestInSequence' : '$numberOfOkQuestInSequence/$questsTotal';
 
   static List<HallOfFameEntry> sort(List<HallOfFameEntry> list) {
     list.sort((a, b) => compare(a,b));
     return list.reversed.toList();
   }
 
-  static int findIndex(List<HallOfFameEntry> hallOfFameData, int scoreValue, int millisNeeded) {
+  static int findIndex(List<HallOfFameEntry> hallOfFameData, int questsOk, int questsTotal, int millisNeeded) {
+    var candidate = HallOfFameEntry(questsOk, '', '', millisNeeded, '', questsTotal);
     hallOfFameData = HallOfFameEntry.sort(hallOfFameData);
     int i = 0;
     for(i=0; i<hallOfFameData.length; i++) {
-      if (hallOfFameData.elementAt(i).numberOfOkQuestInSequence < scoreValue) {
+      if (compare(candidate, hallOfFameData.elementAt(i)) > 0) {
         return i;
-      }
-      if (hallOfFameData.elementAt(i).numberOfOkQuestInSequence == scoreValue) {
-        if (hallOfFameData.elementAt(i).millisNeeded > millisNeeded) {
-          return i;
-        }
       }
     }
     return i;
   }
 
-  static compare(HallOfFameEntry a, HallOfFameEntry b) {
-    if (a.numberOfOkQuestInSequence == b.numberOfOkQuestInSequence) {
-      return b.millisNeeded.compareTo(a.millisNeeded);
-    }
-    return a.numberOfOkQuestInSequence.compareTo(b.numberOfOkQuestInSequence);
+  /// Ascending order (worse < better): 1. share of correct quests, 2. number of quests, 3. time needed (less is better).
+  static int compare(HallOfFameEntry a, HallOfFameEntry b) {
+    int byShare = (a.numberOfOkQuestInSequence * b.questsTotal).compareTo(b.numberOfOkQuestInSequence * a.questsTotal);
+    if (byShare != 0) return byShare;
+    int byQuests = a.questsTotal.compareTo(b.questsTotal);
+    if (byQuests != 0) return byQuests;
+    return b.millisNeeded.compareTo(a.millisNeeded);
   }
 }
 

@@ -22,13 +22,14 @@ class HallOfFameEntryAdapter extends TypeAdapter<HallOfFameEntry> {
       fields[2] as String,
       fields[3] as int,
       fields[4] as String,
+      fields[5] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, HallOfFameEntry obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(6)
       ..writeByte(0)
       ..write(obj.numberOfOkQuestInSequence)
       ..writeByte(1)
@@ -38,7 +39,9 @@ class HallOfFameEntryAdapter extends TypeAdapter<HallOfFameEntry> {
       ..writeByte(3)
       ..write(obj.millisNeeded)
       ..writeByte(4)
-      ..write(obj.direction);
+      ..write(obj.direction)
+      ..writeByte(5)
+      ..write(obj.numberOfQuests);
   }
 
   @override

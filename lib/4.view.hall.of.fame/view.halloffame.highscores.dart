@@ -161,7 +161,7 @@ class AssTraHallOfFameHighScoreView extends StatelessWidget {
                   child: Container(
                     alignment: Alignment.center,
                     color: bkColor,
-                    child: AssTraStringUtil.markdownStringToSizedText18('*${hallOfFameEntry.numberOfOkQuestInSequence}*')
+                    child: AssTraStringUtil.markdownStringToSizedText18('*${hallOfFameEntry.scoreText}*')
                 )
               )
           ),
@@ -192,7 +192,7 @@ class AssTraHallOfFameHighScoreView extends StatelessWidget {
   void showDetail(HallOfFameEntry hallOfFameEntry, Color bkColor, int place, BuildContext context) {
     String text = detailsText.replaceFirst('<name>', hallOfFameEntry.name)
         .replaceFirst('<place>', place.toString())
-        .replaceFirst('<numberOfOkQuestInSequence>', hallOfFameEntry.numberOfOkQuestInSequence.toString())
+        .replaceFirst('<numberOfOkQuestInSequence>', hallOfFameEntry.scoreText)
         .replaceFirst('<date>', hallOfFameEntry.timestamp)
         .replaceFirst('<duration>', AssTraStringUtil.millisToDurationString(hallOfFameEntry.millisNeeded))
         .replaceFirst('<direction>', hallOfFameEntry.direction);

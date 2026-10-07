@@ -32,7 +32,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
 
   @override
   Widget build(BuildContext context) {
-    int place = 1 + HallOfFameEntry.findIndex(appRuntimeData.appHallOfFameData[getHallOfFameName()]!, widget.execResult.questsOk, widget.execResult.durationInMillis);
+    int place = 1 + HallOfFameEntry.findIndex(appRuntimeData.appHallOfFameData[getHallOfFameName()]!, widget.execResult.questsOk, widget.execResult.questsDone, widget.execResult.durationInMillis);
 
     return Scaffold(appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
                     body: Scaffold(
@@ -60,7 +60,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
               const SizedBox(height: 10),
               Align(
                 alignment: Alignment.topLeft,
-                child: AssTraStringUtil.markdownStringToSizedText22(textHallOfFameNewentryScore.replaceFirst('XY', widget.execResult.questsOk.toString()))
+                child: AssTraStringUtil.markdownStringToSizedText22(textHallOfFameNewentryScore.replaceFirst('XY', widget.execResult.questsOk == widget.execResult.questsDone ? widget.execResult.questsOk.toString() : '${widget.execResult.questsOk}/${widget.execResult.questsDone}'))
               ),
               const SizedBox(height: 10),
               Align(
@@ -110,7 +110,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
       currentHighscores.remove(currentHighscores.elementAt(currentHighscores.length-1));
     }
 
-    HallOfFameEntry newEntry = HallOfFameEntry(widget.execResult.questsOk, widget.newEntryFor, AssTraStringUtil.createTimestampAsString(), widget.execResult.durationInMillis, widget.execResult.execConfig.directionMode.name);
+    HallOfFameEntry newEntry = HallOfFameEntry(widget.execResult.questsOk, widget.newEntryFor, AssTraStringUtil.createTimestampAsString(), widget.execResult.durationInMillis, widget.execResult.execConfig.directionMode.name, widget.execResult.questsDone);
     currentHighscores.add(newEntry);
     appRuntimeData.saveHallOfFameHighscoreList(newEntryName, currentHighscores);
 

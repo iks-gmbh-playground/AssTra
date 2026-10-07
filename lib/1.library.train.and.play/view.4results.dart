@@ -220,8 +220,11 @@ class AssTraExecResultView extends StatelessWidget {
     if (isAreaMode()) {
       hallOfFameName = execResult.knowledgeFields.elementAt(0).knowledgeArea;
     }
-    if (getErrorRateAsString() != '0 %') return false;
-    var pos = 1 + HallOfFameEntry.findIndex(appRuntimeData.appHallOfFameData[hallOfFameName]!, execResult.questsDone, execResult.durationInMillis);
+    if (execResult.questsDone == 0) return false;
+    // integer arithmetic: errors/done <= limit/100
+    int errors = execResult.questsDone - execResult.questsOk;
+    if (errors * 100 > appRuntimeData.appConfigData.getErrorRateLimitForHighScores() * execResult.questsDone) return false;
+    var pos = 1 + HallOfFameEntry.findIndex(appRuntimeData.appHallOfFameData[hallOfFameName]!, execResult.questsOk, execResult.questsDone, execResult.durationInMillis);
     return appRuntimeData.appConfigData.getNumberOfEntriesInHighscoreList() > pos;
   }
 

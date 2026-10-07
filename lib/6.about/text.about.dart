@@ -94,7 +94,7 @@ If you have no or small knowledge, those blocks of associations are small, other
 const textAboutFAQ_8_Title='FAQ 8. How to play with AssTra?';
 const textAboutFAQ_8_Text='''
 You may play on Knowledge Area or Knowledge Field level. You may play a defined number of minutes (*race*) or quests (*match*) as a quiz. If available, you may play in different directions. You choose your options in the AssTra start dialog. 
-In case of not a single wrong quest, the number of quests is taken as score. If the Highscore list isn't full or you are better than the last entry than you enter the Hall of Fame.
+Your score is the share of correct quests. To qualify for the Hall of Fame, your error rate must not exceed the *Error Rate Limit for High Scores* (see Configuration, default 0%). Entries are ranked by share of correct quests, then by number of quests (more is better), then by time needed. If the Highscore list isn't full or you are better than the last entry than you enter the Hall of Fame.
 ''';
 
 const textAboutFAQ_9_Title='FAQ 9. What is the Endless Quiz?';
