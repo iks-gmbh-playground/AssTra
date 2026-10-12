@@ -23,6 +23,7 @@ const noImage = Image(image: AssetImage('assets/IKSLogo.png'));
 
 const libraryFilterFieldIcon = IconData(0xe51e, fontFamily: 'MaterialIcons');
 const libraryFilterAreaIcon = CupertinoIcons.rectangle_grid_1x2_fill;
+const libraryFilterFieldsOfAreaIcon = Icons.menu;
 const twoWayArrow = CupertinoIcons.arrow_right_arrow_left;
 const oneWayArrow = CupertinoIcons.arrow_right;
 const searchIcon = CupertinoIcons.search;

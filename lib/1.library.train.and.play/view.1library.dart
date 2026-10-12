@@ -11,13 +11,17 @@ import '../common/widgets/AssTraAppBar.dart';
 import '../common/widgets/StringInput.dart';
 import '../main.dart';
 
-enum LibraryListMode {area, field}
+enum LibraryListMode {area, field, fieldsOfArea}
+/// what happens when a knowledge area is chosen in the area overview
+enum AreaSelectionMode {goToFieldList, chooseAsWhole}
 
 /// introducing view for "train and play"
 class AssTraLibrary extends StatefulWidget {
   final String title = textMainPageTitle;
   final List<KnowledgeField> libraryData;
   LibraryListMode libraryListMode = LibraryListMode.area;
+  AreaSelectionMode areaSelectionMode = AreaSelectionMode.goToFieldList;
+  String selectedKnowledgeArea = '';
   SortMode knowledgeAreaSortMode = SortMode.standard;
   final List<String> knowledgeAreaToDisplay = List.empty(growable: true);
 
@@ -35,17 +39,21 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   @override
   Widget build(BuildContext context) {
     checkKnowledgeAreaToDisplay();
+    checkSelectedKnowledgeArea();
     Widget body;
     if (widget.libraryListMode == LibraryListMode.area) {
       body = createKnowledgeAreaSelection();
+    } else if (widget.libraryListMode == LibraryListMode.fieldsOfArea) {
+      body = createFieldsOfAreaSelection();
     } else {
       body = KnowledgeFieldSelection(onSelect: (KnowledgeField knowledgeField) { onTabKnowledgeField(knowledgeField); },
                                      headline: const Text(''),
                                      headRow: getListModeRow());
     }
 
+    // an area can only be played as a whole, training needs a single knowledge field
     String subTitle = textMainPageTitleSub;
-    if (widget.libraryListMode == LibraryListMode.area) subTitle = textMainPageTitleSub2;
+    if (widget.libraryListMode == LibraryListMode.area && widget.areaSelectionMode == AreaSelectionMode.chooseAsWhole) subTitle = textMainPageTitleSub2;
     return Scaffold(
         appBar: AssTraAppBar(mainTitle: '', subTitle: widget.title, subTitleSubLine: subTitle, withFlowControlIcon: false),
         body: body
@@ -55,12 +63,36 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   Row getListModeRow() {
     String text = textLibraryListKnowledgeArea;
     if (widget.libraryListMode == LibraryListMode.field) text = textLibraryListKnowledgeField;
+    if (widget.libraryListMode == LibraryListMode.fieldsOfArea) text = textLibraryListKnowledgeFieldOfArea;
     return Row(children: [
       const SizedBox(width: 5),
-      Center(child: AssTraStringUtil.markdownStringToSizedText22(text)),
-      const Expanded(child: SizedBox(width: 10,)),
+      Expanded(child: AssTraStringUtil.markdownStringToSizedText22(text)),
       Center(child: IconButton(onPressed: () => onListModeChange(), icon: getViewModeIcon()))
     ]);
+  }
+
+  /// two toggle buttons, the highlighted one tells what a tap on a knowledge area means
+  Widget createAreaSelectionModeRow() {
+    return Row(children: [
+      const SizedBox(width: 5),
+      Expanded(child: createAreaSelectionModeButton(AreaSelectionMode.goToFieldList, textLibraryAreaGoToFieldList)),
+      const SizedBox(width: 10),
+      Expanded(child: createAreaSelectionModeButton(AreaSelectionMode.chooseAsWhole, textLibraryAreaChooseAsWhole)),
+      const SizedBox(width: 5)
+    ]);
+  }
+
+  Widget createAreaSelectionModeButton(AreaSelectionMode mode, String text) {
+    return ElevatedButton(
+        onPressed: () { onAreaSelectionModeChange(mode); },
+        style: widget.areaSelectionMode == mode ? pressedButtonStyle : neutralButtonStyle,
+        child: Text(text, textAlign: TextAlign.center)
+    );
+  }
+
+  void onAreaSelectionModeChange(AreaSelectionMode areaSelectionMode) {
+    widget.areaSelectionMode = areaSelectionMode;
+    setState(() {});
   }
 
 
@@ -73,6 +105,13 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   }
 
   void onTabKnowledgeArea(String knowledgeArea) {
+    if (widget.areaSelectionMode == AreaSelectionMode.goToFieldList) {
+      widget.selectedKnowledgeArea = knowledgeArea;
+      widget.libraryListMode = LibraryListMode.fieldsOfArea;
+      setState(() {});
+      return;
+    }
+
     List<KnowledgeField> fields = appRuntimeData.getKnowledgeFieldNames(knowledgeArea).map((name) => appRuntimeData.getKnowledgeField(name)).toList();
     Navigator.push(
       context,
@@ -81,12 +120,30 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   }
 
 
+  Widget createFieldsOfAreaSelection() {
+    return Column(children: <Widget>[
+      const SizedBox(height: 5),
+      getListModeRow(),
+      const SizedBox(height: 5),
+      Row(children: [
+        const SizedBox(width: 5),
+        Expanded(child: Text('${widget.selectedKnowledgeArea}:', style: const TextStyle(fontSize: 22)))
+      ]),
+      const SizedBox(height: 10),
+      Expanded(child: KnowledgeFieldSelection(onSelect: (KnowledgeField knowledgeField) { onTabKnowledgeField(knowledgeField); },
+                                              headline: const Text(''),
+                                              knowledgeArea: widget.selectedKnowledgeArea))
+    ]);
+  }
+
   Widget createKnowledgeAreaSelection() {
     bool showSearchField = appRuntimeData.getKnowledgeAreas().length > appRuntimeData.appConfigData.getMinListSizeToShowSearchField();
 
     return Column(children: <Widget>[
       const SizedBox(height: 5),
       getListModeRow(),
+      const SizedBox(height: 5),
+      createAreaSelectionModeRow(),
       const SizedBox(height: 5),
       Visibility(visible: showSearchField, child: const SizedBox(height: 10)),
       Visibility(visible: showSearchField, child: Row(children: [
@@ -170,7 +227,8 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   }
 
   Icon getViewModeIcon() {
-    if (widget.libraryListMode == LibraryListMode.field) return const Icon(libraryFilterAreaIcon, size: 44);
+    if (widget.libraryListMode == LibraryListMode.area) return const Icon(libraryFilterAreaIcon, size: 44);
+    if (widget.libraryListMode == LibraryListMode.fieldsOfArea) return const Icon(libraryFilterFieldsOfAreaIcon, size: 44);
     return const Icon(libraryFilterFieldIcon, size: 44);
   }
 
@@ -178,6 +236,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     if (widget.libraryListMode == LibraryListMode.area) {
       widget.libraryListMode = LibraryListMode.field;
     } else {
+      // from the field list as well as from the fields of an area back to the area overview
       widget.libraryListMode = LibraryListMode.area;
     }
     appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction(widget.libraryListMode.name);
@@ -199,6 +258,13 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   void checkKnowledgeAreaToDisplay() {
     widget.knowledgeAreaToDisplay.clear();
     widget.knowledgeAreaToDisplay.addAll(appRuntimeData.getKnowledgeAreas());
+  }
+
+  /// the area of the "fields of area" view is gone when its last knowledge field has been deleted meanwhile
+  void checkSelectedKnowledgeArea() {
+    if (widget.libraryListMode == LibraryListMode.fieldsOfArea && ! appRuntimeData.getKnowledgeAreas().contains(widget.selectedKnowledgeArea)) {
+      widget.libraryListMode = LibraryListMode.area;
+    }
   }
 
 }

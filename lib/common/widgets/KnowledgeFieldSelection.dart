@@ -11,13 +11,21 @@ const Row noRow = Row();
 class KnowledgeFieldSelection extends StatefulWidget {
   final ValueChanged<KnowledgeField> onSelect;
   final Text headline;
+  /// if set, only the knowledge fields of this knowledge area can be selected
+  final String? knowledgeArea;
   final List<String> knowledgeFieldsToDisplay = List.empty(growable: true);
   SortMode sortMode = SortMode.standard;
   Row headRow = noRow;
 
-  KnowledgeFieldSelection({super.key, required this.onSelect, required this.headline, headRow}) {
+  KnowledgeFieldSelection({super.key, required this.onSelect, required this.headline, this.knowledgeArea, headRow}) {
     if (headRow != null) this.headRow = headRow;
-    appRuntimeData.knowledgeFields.map((kf) => kf.getName()).forEach((e) => knowledgeFieldsToDisplay.add(e));
+    knowledgeFieldsToDisplay.addAll(getSelectableNames());
+  }
+
+  List<String> getSelectableNames() {
+    var area = knowledgeArea;
+    if (area == null) return appRuntimeData.knowledgeFields.map((kf) => kf.getName()).toList();
+    return appRuntimeData.getKnowledgeFieldNames(area);
   }
 
   @override
@@ -30,7 +38,7 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
 
   @override
   Widget build(BuildContext context) {
-    bool showSearchField = appRuntimeData.knowledgeFields.length > appRuntimeData.appConfigData.getMinListSizeToShowSearchField();
+    bool showSearchField = widget.getSelectableNames().length > appRuntimeData.appConfigData.getMinListSizeToShowSearchField();
 
     if (widget.sortMode == SortMode.zxy) {
       widget.knowledgeFieldsToDisplay.sort((a, b) => a.compareTo(b));
@@ -109,9 +117,9 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
   applySearchFilter(value, BuildContext context) {
     widget.knowledgeFieldsToDisplay.clear();
     if (value.trim().isEmpty) {
-      appRuntimeData.knowledgeFields.map((kf) => kf.getName()).forEach((e) => widget.knowledgeFieldsToDisplay.add(e));
+      widget.knowledgeFieldsToDisplay.addAll(widget.getSelectableNames());
     } else {
-      var matches = appRuntimeData.knowledgeFields.map((kf) => kf.getName()).where((e) => e.contains(value)).toList();
+      var matches = widget.getSelectableNames().where((e) => e.contains(value)).toList();
       widget.knowledgeFieldsToDisplay.addAll(matches);
     }
     setState(() {});

@@ -12,7 +12,7 @@ void main() {
   });
 
   test('find position for new HallOfFameEntry', () {
-    int result = HallOfFameEntry.findIndex(getHallOfFameData(), 10, 100);
+    int result = HallOfFameEntry.findIndex(getHallOfFameData(), 10, 10, 100);
     expect(result, 2);
   });
 }
