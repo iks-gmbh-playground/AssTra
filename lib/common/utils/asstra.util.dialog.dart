@@ -3,7 +3,48 @@ import 'package:flutter/material.dart';
 
 import '../asstra.constants.dart';
 
+enum AnswerChoice { back, select, skip }
+
 class AssTraDialogUtil {
+  /// Shows the full [answer] text; [skipHint] != null offers the additional "Skip" button.
+  static Future<AnswerChoice> showAnswerBox(BuildContext context, String answer, String? skipHint) async {
+    AnswerChoice? choice = await showDialog<AnswerChoice>(context: context, builder: (context) => AlertDialog(
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(answer, style: const TextStyle(fontSize: 20)),
+        if (skipHint != null) Padding(padding: const EdgeInsets.only(top: 16), child: Text(skipHint, style: const TextStyle(fontSize: 13, color: Colors.grey))),
+      ])),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      actions: [
+        Row(children: [
+          Expanded(child: _answerButton("Back", Colors.blue.shade700, AnswerChoice.back, context)),
+          const SizedBox(width: 8),
+          Expanded(child: _answerButton("Select", Colors.orange.shade700, AnswerChoice.select, context)),
+          if (skipHint != null) ...[
+            const SizedBox(width: 8),
+            Expanded(child: _answerButton("Skip", Colors.green.shade700, AnswerChoice.skip, context)),
+          ],
+        ]),
+      ],
+    ));
+    return choice ?? AnswerChoice.back;
+  }
+
+  static Widget _answerButton(String label, Color color, AnswerChoice choice, BuildContext context) {
+    return ElevatedButton(
+        style: ElevatedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 4)),
+        onPressed: () => Navigator.pop(context, choice),
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))));
+  }
+
+  /// Shows the complete [text] (markdown) with a single "Back" button.
+  static showFullTextBox(BuildContext context, String text) {
+    showDialog(context: context, builder: (context) => AlertDialog(
+      content: SingleChildScrollView(child: AssTraStringUtil.markdownStringToSizedText22(text)),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      actions: [Row(children: [Expanded(child: _answerButton("Back", Colors.blue.shade700, AnswerChoice.back, context))])],
+    ));
+  }
+
   static showInfoBox(BuildContext context, String title, String text) {
     showInfoBoxWithCallback(context, title, text, () {});
   }

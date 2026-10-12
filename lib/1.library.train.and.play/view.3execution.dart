@@ -16,6 +16,17 @@ import '../common/utils/asstra.util.dialog.dart';
 import '../common/widgets/AssTraAppBar.dart';
 import 'do.train_and_play.dart';
 
+const double kAnswerButtonHeightDivisor = 10;
+const double kAnswerFontSize = 22; // same as the question headline
+const double kAnswerLineHeight = 1.1;
+const double kAnswerButtonVerticalReserve = 16; // padding + widest border (8) on both sides
+const double kAnswerButtonGapDivisor = 40;
+const int kMaxAnswerLines = 3;
+const int kMaxQuestionLines = 5;
+const double kQuestionFontSize = 22; // as in AssTraStringUtil.markdownStringToSizedText22
+const String kTruncPrefix = '<<';
+const String kTruncSuffix = '...>>';
+
 class AssTraExecutionView extends StatefulWidget {
   final List<KnowledgeField> knowledgeFields;
   final ExecConfig execConfig;
@@ -123,6 +134,9 @@ class AssTraExecutionView extends StatefulWidget {
 class _ExecutionState extends State<AssTraExecutionView> {
   _ExecutionState();
 
+  final Set<String> truncatedAnswers = {}; // filled while building the answer buttons
+  bool questionTruncated = false; // set while building the headline
+
   @override
   Widget build(BuildContext context) {
     if (widget.keyValuePassiveSubgroup.isEmpty && widget.keyValueActiveSubgroup.isEmpty) {
@@ -145,17 +159,24 @@ class _ExecutionState extends State<AssTraExecutionView> {
   }
 
   Scaffold getInternalScaffold() {
-    double height = MediaQuery.of(context).size.height / 10;
-    double fontSize = MediaQuery.of(context).size.height / 30;
-    double yDiff = MediaQuery.of(context).size.height / 15;
+    // never lower than needed to show all kMaxAnswerLines lines completely
+    double minHeight = kMaxAnswerLines * kAnswerFontSize * kAnswerLineHeight + kAnswerButtonVerticalReserve;
+    double height = max(MediaQuery.of(context).size.height / kAnswerButtonHeightDivisor, minHeight);
+    double fontSize = kAnswerFontSize;
+    double yDiff = MediaQuery.of(context).size.height / kAnswerButtonGapDivisor;
 
+    // the footer row is pinned to the bottom of the screen; only the question and answers scroll if they get too tall
     return Scaffold(
-        body: SingleChildScrollView(child: Align(
+        body: SafeArea(child: Column(children: <Widget>[
+          Expanded(child: SingleChildScrollView(child: Align(
             alignment: Alignment.topCenter,
             child: Padding(
                 padding: const EdgeInsets.all(30),
                 child: Column(children: <Widget>[
-                  AssTraStringUtil.markdownStringToSizedText22(widget.questData.question),
+                  GestureDetector(
+                      onTap: () { if (questionTruncated) AssTraDialogUtil.showFullTextBox(context, widget.questData.question); },
+                      child: LayoutBuilder(builder: (context, constraints) =>
+                          buildQuestionText(context, widget.questData.question, constraints.maxWidth))),
                   const SizedBox(height: 30),
                   ListView.builder(
                       physics: const NeverScrollableScrollPhysics(),
@@ -168,7 +189,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
                                 onTap: () {
                                   takeAnswer(widget.questData.possibleAnswers[index]);
                                 },
-                                onLongPress: () => offerSkipOfAssociation(widget.questData.possibleAnswers[index]),
+                                onLongPress: () => onAnswerLongPress(widget.questData.possibleAnswers[index]),
                                 splashColor: Colors.purple,
                                 radius: 15,
                                 child: Container(
@@ -179,19 +200,20 @@ class _ExecutionState extends State<AssTraExecutionView> {
                                   ),
                                   height: height,
                                   child: Center(
-                                      child: Text(widget.questData.possibleAnswers[index],
-                                          style: getTextStyleForAnswer(index, fontSize)
+                                      child: LayoutBuilder(builder: (context, constraints) =>
+                                          buildAnswerText(context, widget.questData.possibleAnswers[index],
+                                              getTextStyleForAnswer(index, fontSize), constraints.maxWidth)
                                       )
                                   ),
                                 ))
                             );
                       }
                   ),
-
-                  createBottomRow(),
                 ])
             )
-        ))
+          ))),
+          Padding(padding: const EdgeInsets.fromLTRB(30, 0, 30, 10), child: createBottomRow()),
+        ]))
     );
   }
 
@@ -204,7 +226,9 @@ class _ExecutionState extends State<AssTraExecutionView> {
       IconButton(onPressed: () => AssTraDialogUtil.showInfoBox(context, type, createInfoText()),
                  icon: const Icon(infoIcon, color: infoIconColor)),
       const Spacer(),
-      AssTraStringUtil.markdownStringToSizedText22("${createProgressInfoString()}  "),
+      // may shrink on narrow screens or with a large system font instead of overflowing the row
+      Flexible(child: FittedBox(fit: BoxFit.scaleDown,
+          child: AssTraStringUtil.markdownStringToSizedText22("${createProgressInfoString()}  "))),
       const Spacer(),
       Visibility(visible: widget.isPlaying,
                  child: const SizedBox(height: 20, child: iksLogoOhneSchrift)),
@@ -354,16 +378,120 @@ class _ExecutionState extends State<AssTraExecutionView> {
     Future.delayed(Duration(milliseconds: appRuntimeData.appConfigData.getMillisToWaitForNewQuest()),() => startNewQuestOrExit());
   }
 
+  /// Shows the answer text, cut to [kMaxAnswerLines] lines and marked with [kTruncPrefix]/[kTruncSuffix] if it does not fit.
+  Widget buildAnswerText(BuildContext textContext, String answer, TextStyle baseStyle, double maxWidth) {
+    // measure exactly like the Text widget renders: theme default style, system font scale, text direction
+    final defaultStyle = DefaultTextStyle.of(textContext).style;
+    final textScaler = MediaQuery.textScalerOf(textContext);
+    final textDirection = Directionality.of(textContext);
+    bool fits(TextSpan span, int lines) {
+      final painter = TextPainter(text: TextSpan(style: defaultStyle, children: [span]),
+          textDirection: textDirection, textScaler: textScaler, maxLines: lines)
+        ..layout(maxWidth: maxWidth);
+      return !painter.didExceedMaxLines;
+    }
+    // up to two lines: same line spacing as the headline, three lines need the tighter spacing to fit the button
+    if (fits(TextSpan(text: answer, style: baseStyle), 2)) {
+      truncatedAnswers.remove(answer);
+      return Text(answer, style: baseStyle, maxLines: 2);
+    }
+    final style = baseStyle.copyWith(height: kAnswerLineHeight);
+    if (fits(TextSpan(text: answer, style: style), kMaxAnswerLines)) {
+      truncatedAnswers.remove(answer);
+      return Text(answer, style: style, maxLines: kMaxAnswerLines);
+    }
+    truncatedAnswers.add(answer);
+
+    final markerStyle = style.copyWith(color: style.color ?? Colors.grey.shade600, fontWeight: FontWeight.bold);
+    // measured with exactly the spans that are rendered (bold markers are wider), so the suffix always stays visible
+    TextSpan spanFor(int length) => TextSpan(style: style, children: [
+      TextSpan(text: kTruncPrefix, style: markerStyle),
+      TextSpan(text: answer.substring(0, length).trimRight()),
+      TextSpan(text: kTruncSuffix, style: markerStyle),
+    ]);
+    int low = 0, high = answer.length;
+    while (low < high) {
+      int mid = (low + high + 1) ~/ 2;
+      if (fits(spanFor(mid), kMaxAnswerLines)) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return Text.rich(spanFor(low), maxLines: kMaxAnswerLines);
+  }
+
+  /// Shows the question (headline), cut to [kMaxQuestionLines] lines and marked with [kTruncPrefix]/[kTruncSuffix] if it does not fit.
+  Widget buildQuestionText(BuildContext textContext, String question, double maxWidth) {
+    final defaultStyle = DefaultTextStyle.of(textContext).style;
+    final textScaler = MediaQuery.textScalerOf(textContext);
+    final textDirection = Directionality.of(textContext);
+    bool fits(List<InlineSpan> spans) {
+      final painter = TextPainter(text: TextSpan(style: defaultStyle, children: spans),
+          textDirection: textDirection, textScaler: textScaler, maxLines: kMaxQuestionLines)
+        ..layout(maxWidth: maxWidth);
+      return !painter.didExceedMaxLines;
+    }
+    final fullSpans = AssTraStringUtil.toMarkdownLineSpans(question, kQuestionFontSize);
+    if (fits(fullSpans)) {
+      questionTruncated = false;
+      return Text.rich(TextSpan(children: fullSpans));
+    }
+    questionTruncated = true;
+
+    final markerStyle = TextStyle(fontSize: kQuestionFontSize, fontWeight: FontWeight.bold, color: Colors.grey.shade600);
+    List<InlineSpan> spansFor(int length) => [
+      TextSpan(text: kTruncPrefix, style: markerStyle),
+      ...AssTraStringUtil.toMarkdownLineSpans(question.substring(0, length).trimRight(), kQuestionFontSize),
+      TextSpan(text: kTruncSuffix, style: markerStyle),
+    ];
+    int low = 0, high = question.length;
+    while (low < high) {
+      int mid = (low + high + 1) ~/ 2;
+      if (fits(spansFor(mid))) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return Text.rich(TextSpan(children: spansFor(low)), maxLines: kMaxQuestionLines);
+  }
+
   Future<void> offerSkipOfAssociation(String pressedAnswer) async {
     if (widget.isPlaying || widget.questData.actualAnswer != null) return;
     if (pressedAnswer != widget.questData.correctAnswer) return;
     bool skip = await AssTraDialogUtil.showDecisionBox(context, textExecutionSkipTitle, textExecutionSkipQuestion);
     if (!mounted || widget.questData.actualAnswer != null) return;
-    if (!skip) {
+    if (skip) {
+      skipAssociation(pressedAnswer);
+    } else {
       takeAnswer(pressedAnswer);
-      return;
     }
+  }
 
+  /// Long press: full-text dialog for truncated answers, otherwise the plain skip question.
+  void onAnswerLongPress(String answer) {
+    if (truncatedAnswers.contains(answer)) {
+      showFullAnswer(answer);
+    } else {
+      offerSkipOfAssociation(answer);
+    }
+  }
+
+  Future<void> showFullAnswer(String pressedAnswer) async {
+    if (widget.questData.actualAnswer != null) return;
+    bool canSkip = !widget.isPlaying && pressedAnswer == widget.questData.correctAnswer;
+    AnswerChoice choice = await AssTraDialogUtil.showAnswerBox(context, pressedAnswer,
+        canSkip ? textExecutionSkipHint : null);
+    if (!mounted || widget.questData.actualAnswer != null) return;
+    if (choice == AnswerChoice.select) {
+      takeAnswer(pressedAnswer);
+    } else if (choice == AnswerChoice.skip) {
+      skipAssociation(pressedAnswer);
+    }
+  }
+
+  void skipAssociation(String pressedAnswer) {
     String key = widget.questData.questKey;
     if (widget.questData.directionReversed) {
       key = widget.questData.correctAnswer;
