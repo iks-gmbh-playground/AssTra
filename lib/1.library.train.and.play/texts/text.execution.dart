@@ -1,4 +1,8 @@
 const textExecutionStop = "Stop";
+const textExecutionSkipButton = "Skip";
+const textExecutionTellButton = "Tell";
+const textExecutionCorrectButton = "Correct";
+const textExecutionWrongButton = "Wrong";
 const textExecutionSkipTitle = "Really skip this?";
 const textExecutionSkipQuestion = "Do you already know this association so well that you want to skip it? It will count as learned for this training session.";
 const textExecutionSkipHint = "Skip: you already know this association so well that you want to skip it. It will count as learned for this training session.";

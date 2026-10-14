@@ -38,6 +38,8 @@ class AssTraExecutionView extends StatefulWidget {
   final Map<String, bool> keysNumberCorrectlyAnsweredDirection = {};
   final List<String> learnedAssociationKeysThisSession = List.empty(growable: true);
   bool isPlaying = false;
+  bool isLearning = false;
+  bool answerRevealed = false; // learning only: the correct answer of the current quest is shown
   bool isEndlessQuiz = false;
   QuestData questData = QuestData('', '', '', List.empty(), '', false);
   int activeSubgroupSize = -1;
@@ -53,6 +55,7 @@ class AssTraExecutionView extends StatefulWidget {
   AssTraExecutionView( {required this.knowledgeFields, required this.execConfig, super.key}) {
     reInitCollections();
     isPlaying = execConfig.startMode == StartMode.playing;
+    isLearning = execConfig.startMode == StartMode.learning;
     keyValuePassiveSubgroup.addAll(findNotYetLearnedAssociations());
     startTimestamp = (DateTime.now()).millisecondsSinceEpoch;
     if (! isPlaying) {
@@ -160,15 +163,14 @@ class _ExecutionState extends State<AssTraExecutionView> {
 
   Scaffold getInternalScaffold() {
     // never lower than needed to show all kMaxAnswerLines lines completely
-    double minHeight = kMaxAnswerLines * kAnswerFontSize * kAnswerLineHeight + kAnswerButtonVerticalReserve;
-    double height = max(MediaQuery.of(context).size.height / kAnswerButtonHeightDivisor, minHeight);
+    double height = answerButtonHeight();
     double fontSize = kAnswerFontSize;
     double yDiff = MediaQuery.of(context).size.height / kAnswerButtonGapDivisor;
 
     // the footer row is pinned to the bottom of the screen; only the question and answers scroll if they get too tall
     return Scaffold(
         body: SafeArea(child: Column(children: <Widget>[
-          Expanded(child: SingleChildScrollView(child: Align(
+          Expanded(child: widget.isLearning ? buildLearningArea() : SingleChildScrollView(child: Align(
             alignment: Alignment.topCenter,
             child: Padding(
                 padding: const EdgeInsets.all(30),
@@ -234,7 +236,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
                  child: const SizedBox(height: 20, child: iksLogoOhneSchrift)),
       Visibility(visible: ! widget.isPlaying,
                  child: ElevatedButton(onPressed: () => onPressStop(),
-                        style: okButtonStyle,
+                        style: cancelButtonStyle,
                         child: const Text(textExecutionStop)
                  ),
       )
@@ -371,11 +373,103 @@ class _ExecutionState extends State<AssTraExecutionView> {
     return TextStyle(fontSize: fontSize);
   }
 
+  /// never lower than needed to show all [kMaxAnswerLines] lines completely
+  double answerButtonHeight() {
+    double minHeight = kMaxAnswerLines * kAnswerFontSize * kAnswerLineHeight + kAnswerButtonVerticalReserve;
+    return max(MediaQuery.of(context).size.height / kAnswerButtonHeightDivisor, minHeight);
+  }
+
   void takeAnswer(String actualAnswer) {
     if (widget.questData.actualAnswer != null) return; // quest already answered, ignore further clicks
     storeAnswer(actualAnswer);
     setState(() {});
-    Future.delayed(Duration(milliseconds: appRuntimeData.appConfigData.getMillisToWaitForNewQuest()),() => startNewQuestOrExit());
+    scheduleNextQuest();
+  }
+
+  /// Training and game show the result for a moment first, learning goes on at once (the answer was already visible).
+  void scheduleNextQuest() {
+    if (widget.isLearning) {
+      startNewQuestOrExit();
+    } else {
+      Future.delayed(Duration(milliseconds: appRuntimeData.appConfigData.getMillisToWaitForNewQuest()),() => startNewQuestOrExit());
+    }
+  }
+
+  /// Learning has no answer buttons: first Skip / Tell, after revealing the answer Correct / Wrong.
+  /// The buttons always sit in the vertical middle of the area, the revealed answer is centered between question and buttons.
+  Widget buildLearningArea() {
+    const buttonHalfHeight = 24.0;
+    return LayoutBuilder(builder: (context, constraints) {
+      final topHeight = max(0.0, constraints.maxHeight / 2 - buttonHalfHeight);
+      return Stack(fit: StackFit.expand, children: [
+        Positioned(left: 0, right: 0, top: 0, height: topHeight, child: Padding(
+            padding: const EdgeInsets.fromLTRB(30, 30, 30, 0),
+            child: Column(children: [
+              GestureDetector(
+                  onTap: () { if (questionTruncated) AssTraDialogUtil.showFullTextBox(context, widget.questData.question); },
+                  child: LayoutBuilder(builder: (context, constraints) =>
+                      buildQuestionText(context, widget.questData.question, constraints.maxWidth))),
+              if (widget.answerRevealed) Expanded(child: LayoutBuilder(builder: (context, constraints) =>
+                  SingleChildScrollView(child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                      child: Center(child: buildLearningAnswer()))))),
+            ]))),
+        Center(child: buildLearningButtons()),
+      ]);
+    });
+  }
+
+  Widget buildLearningButtons() {
+    const boldText = TextStyle(fontWeight: FontWeight.bold, fontSize: 20);
+    final List<Widget> buttons;
+    if (!widget.answerRevealed) {
+      final tellStyle = ElevatedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.orange.shade800, textStyle: boldText);
+      buttons = [
+        ElevatedButton(onPressed: onLearningSkip, style: okButtonStyle, child: const Text(textExecutionSkipButton)),
+        ElevatedButton(onPressed: onTell, style: tellStyle, child: const Text(textExecutionTellButton)),
+      ];
+    } else {
+      final correctStyle = ElevatedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.green.shade600, textStyle: boldText);
+      final wrongStyle = ElevatedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.red.shade800, textStyle: boldText);
+      buttons = [
+        ElevatedButton(onPressed: () => onSelfAssessment(true), style: correctStyle, child: const Text(textExecutionCorrectButton)),
+        ElevatedButton(onPressed: () => onSelfAssessment(false), style: wrongStyle, child: const Text(textExecutionWrongButton)),
+      ];
+    }
+    // Wrap instead of Row: on narrow screens or with a large system font the buttons go to a second line
+    return Padding(padding: const EdgeInsets.symmetric(horizontal: 30), child: SizedBox(width: double.infinity,
+        child: Wrap(alignment: WrapAlignment.spaceEvenly, spacing: 20, runSpacing: 10, children: buttons)));
+  }
+
+  Widget buildLearningAnswer() {
+    final answer = widget.questData.correctAnswer;
+    return GestureDetector(
+        onTap: () { if (truncatedAnswers.contains(answer)) AssTraDialogUtil.showFullTextBox(context, answer); },
+        child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+                color: const Color.fromRGBO(220, 220, 220, 100),
+                border: Border.all(color: Colors.green.shade600, width: 5)),
+            height: answerButtonHeight(),
+            width: double.infinity,
+            child: Center(child: LayoutBuilder(builder: (context, constraints) =>
+                buildAnswerText(context, answer, const TextStyle(fontSize: kAnswerFontSize), constraints.maxWidth)))));
+  }
+
+  void onTell() {
+    setState(() => widget.answerRevealed = true);
+  }
+
+  void onLearningSkip() {
+    if (widget.questData.actualAnswer != null) return;
+    skipAssociation(widget.questData.correctAnswer);
+  }
+
+  /// The user rates himself: counts like a correct or a wrong answer in training.
+  void onSelfAssessment(bool answerOk) {
+    if (widget.questData.actualAnswer != null) return;
+    storeAnswer(answerOk ? widget.questData.correctAnswer : '', answerOk: answerOk);
+    scheduleNextQuest();
   }
 
   /// Shows the answer text, cut to [kMaxAnswerLines] lines and marked with [kTruncPrefix]/[kTruncSuffix] if it does not fit.
@@ -503,12 +597,13 @@ class _ExecutionState extends State<AssTraExecutionView> {
     widget.keyValueActiveSubgroup.remove(key);
     widget.keysNumberCorrectlyAnsweredInSequence.remove(key);
     setState(() {});
-    Future.delayed(Duration(milliseconds: appRuntimeData.appConfigData.getMillisToWaitForNewQuest()),() => startNewQuestOrExit());
+    scheduleNextQuest();
   }
 
-  void storeAnswer(String actualAnswer) {
+  /// [answerOk] overrides the comparison with the correct answer (learning: the user rates himself).
+  void storeAnswer(String actualAnswer, {bool? answerOk}) {
     widget.questData.actualAnswer = actualAnswer;
-    bool answerOk = widget.questData.correctAnswer == actualAnswer;
+    answerOk ??= widget.questData.correctAnswer == actualAnswer;
     if (answerOk) widget.questOkCounter++;
     if (widget.isEndlessQuiz) {
       saveEndlessQuizResult(answerOk);
@@ -560,6 +655,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
       bool ok = widget.fillUpActiveSubgroupIfNeeded();
       if (! ok) doneWithExecution = true;
           widget.questData = getNextQuestData();
+      widget.answerRevealed = false;
       widget.countNewStateCallAsNewQuest = true;
       setState((){});
     }

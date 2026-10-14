@@ -71,7 +71,7 @@ enum KnowledgeFieldType { oneWay, twoWay }
 enum ValidationResult  {ok, tooFewElements, oneToOneAssociationBroken, inputError}
 enum SortMode {standard, abc, zxy}
 
-enum StartMode { training('Training'), playing('Game');
+enum StartMode { training('Training'), playing('Game'), learning('Learning');
   const StartMode(this.displayValue);
   final String displayValue;
 }

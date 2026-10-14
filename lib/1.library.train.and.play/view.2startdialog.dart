@@ -16,6 +16,7 @@ class AssTraStartDialog extends StatefulWidget {
   final List<KnowledgeField> knowledgeFields;
   var trainingButtonPressed = false;
   var playingButtonPressed = false;
+  var learningButtonPressed = false;
   var forwardButtonPressed = true;
   var backwardButtonPressed = false;
   var mixedButtonPressed = false;
@@ -88,19 +89,26 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
                           icon: const Icon(infoIcon, color: infoIconColor))
                   ])),
 
-                  Visibility(visible: ! widget.isAreaMode(), child: Row (
+                  Visibility(visible: ! widget.isAreaMode(), child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row (
                       children: <Widget>[
+                        ElevatedButton(
+                            onPressed: () { onPressStartMode(StartMode.learning.name); },
+                            style: widget.learningButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                            child: Text(StartMode.learning.displayValue)),
+                        const SizedBox(width: 25),
                         ElevatedButton(
                             onPressed: () { onPressStartMode(StartMode.training.name); },
                             style: widget.trainingButtonPressed ? pressedButtonStyle : neutralButtonStyle,
                             child: Text(StartMode.training.displayValue)),
-                        const SizedBox(width: 50),
+                        const SizedBox(width: 25),
                         ElevatedButton(
                             onPressed: () { onPressStartMode(StartMode.playing.name); },
                             style: widget.playingButtonPressed ? pressedButtonStyle : neutralButtonStyle,
                             child: Text(StartMode.playing.displayValue)),
                       ]
-                  )),
+                  ))),
 
                   // second choice
                   Visibility(visible: isTwoWay ? true : false, child: const SizedBox(height: 30)),
@@ -132,8 +140,8 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
                   ))),
 
                   // third choice a
-                  Visibility(visible: widget.trainingButtonPressed ? true : false, child: const SizedBox(height: 30)),
-                  Visibility(visible: widget.trainingButtonPressed ? true : false, child: Row( children: <Widget>[
+                  Visibility(visible: showKnowledgeChoice(), child: const SizedBox(height: 30)),
+                  Visibility(visible: showKnowledgeChoice(), child: Row( children: <Widget>[
                     const Align(
                         alignment: Alignment.topLeft,
                         child: Text(textStartdialogKnowledgeQuestion, overflow: TextOverflow.ellipsis, style: standardTextStyle)
@@ -141,8 +149,8 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
                     IconButton(onPressed: () => AssTraDialogUtil.showInfoBox(context, textStartdialogKnowledgeText, currentKnowledgeText),
                         icon: const Icon(infoIcon, color: infoIconColor))
                   ])),
-                  Visibility(visible: widget.trainingButtonPressed ? true : false, child: const SizedBox(height: 10)),
-                  Visibility(visible: widget.trainingButtonPressed ? true : false, child: SingleChildScrollView(
+                  Visibility(visible: showKnowledgeChoice(), child: const SizedBox(height: 10)),
+                  Visibility(visible: showKnowledgeChoice(), child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row (
                         children: <Widget>[
@@ -230,14 +238,24 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
 
   bool showGameChoice() => widget.playingButtonPressed || widget.isAreaMode() ? true : false;
 
+  // learning asks for the current knowledge just like training does
+  bool showKnowledgeChoice() => widget.trainingButtonPressed || widget.learningButtonPressed;
+
   void onPressStartMode(String buttonName) {
     if (buttonName == StartMode.training.name) {
       widget.trainingButtonPressed = ! widget.trainingButtonPressed;
-      if (widget.playingButtonPressed) widget.playingButtonPressed = false;
+      widget.playingButtonPressed = false;
+      widget.learningButtonPressed = false;
     }
     if (buttonName == StartMode.playing.name) {
       widget.playingButtonPressed = ! widget.playingButtonPressed;
-      if (widget.trainingButtonPressed) widget.trainingButtonPressed = false;
+      widget.trainingButtonPressed = false;
+      widget.learningButtonPressed = false;
+    }
+    if (buttonName == StartMode.learning.name) {
+      widget.learningButtonPressed = ! widget.learningButtonPressed;
+      widget.trainingButtonPressed = false;
+      widget.playingButtonPressed = false;
     }
     setState(() {});
     widget.choicesComplete = areChoicesComplete();
@@ -310,7 +328,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
 
   bool areChoicesComplete() {
     if (widget.isAreaMode()) return true;
-    if (! widget.playingButtonPressed && ! widget.trainingButtonPressed) return false;
+    if (! widget.playingButtonPressed && ! showKnowledgeChoice()) return false;
     if (widget.playingButtonPressed) {
       if (! widget.raceButtonPressed && ! widget.matchButtonPressed) return false;
     } else {
@@ -355,7 +373,8 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
       } else {
         trainingMode = TrainingMode.littleToNoKnowledge;
       }
-      execConfig = TrainingConfig(directionMode, trainingMode);
+      execConfig = widget.learningButtonPressed ? LearningConfig(directionMode, trainingMode)
+                                                : TrainingConfig(directionMode, trainingMode);
     }
 
     updateLastSettings();

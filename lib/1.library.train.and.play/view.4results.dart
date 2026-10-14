@@ -44,7 +44,7 @@ class AssTraExecResultView extends StatelessWidget {
   }
 
   bool isDoneWithTraining(ExecResult execResult) {
-    if (execResult.execConfig.startMode != StartMode.training) return false;
+    if (execResult.execConfig.startMode == StartMode.playing) return false;
     KnowledgeField trainedKnowledgeField = execResult.knowledgeFields.elementAt(0);
     List<String>? learnedForwards = appRuntimeData.associationsLearned.forwardsLearned[trainedKnowledgeField.getName()];
     learnedForwards ??= List.empty();
@@ -142,11 +142,11 @@ class AssTraExecResultView extends StatelessWidget {
                 Visibility(visible: execResult.execConfig.startMode == StartMode.playing,
                            child: FieldDisplay(textResultviewFieldScore, score, style, nameWidth, fieldHeight, bkColor1, '')
                 ),
-                Visibility(visible: execResult.execConfig.startMode == StartMode.training,
+                Visibility(visible: execResult.execConfig.startMode != StartMode.playing,
                            child: FieldDisplay(textResultviewFieldAssTotal, execResult.associationsTotal.toString(),
                                                style, nameWidth, fieldHeight, bkColor1, '')
                 ),
-                Visibility(visible: execResult.execConfig.startMode == StartMode.training,
+                Visibility(visible: execResult.execConfig.startMode != StartMode.playing,
                            child: FieldDisplay(textResultviewFieldLearned, execResult.associationsLearned.toString(),
                                                style, nameWidth, fieldHeight, bkColor2, '')
                 ),
@@ -189,7 +189,7 @@ class AssTraExecResultView extends StatelessWidget {
        PlayingConfig playingConfig = execResult.execConfig as PlayingConfig;
        return playingConfig.playingMode.displayValue;
        } else {
-        return StartMode.training.displayValue;
+        return execResult.execConfig.startMode.displayValue;
      }
   }
 
@@ -215,7 +215,7 @@ class AssTraExecResultView extends StatelessWidget {
   }
 
   bool isNewHighscore() {
-    if (execResult.execConfig.startMode == StartMode.training) return false;
+    if (execResult.execConfig.startMode != StartMode.playing) return false;
     String hallOfFameName = execResult.knowledgeFields.elementAt(0).getName();
     if (isAreaMode()) {
       hallOfFameName = execResult.knowledgeFields.elementAt(0).knowledgeArea;

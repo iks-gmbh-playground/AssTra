@@ -65,7 +65,12 @@ class ExecConfig {
 
 class TrainingConfig extends ExecConfig {
   final TrainingMode trainingMode;
-  TrainingConfig(directionMode, this.trainingMode) : super(StartMode.training, directionMode);
+  TrainingConfig(directionMode, this.trainingMode, [StartMode startMode = StartMode.training]) : super(startMode, directionMode);
+}
+
+/// Behaves like training, but the answer is revealed and rated by the user instead of picked from buttons.
+class LearningConfig extends TrainingConfig {
+  LearningConfig(directionMode, trainingMode) : super(directionMode, trainingMode, StartMode.learning);
 }
 
 class PlayingConfig extends ExecConfig {
