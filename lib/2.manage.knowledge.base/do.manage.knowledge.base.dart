@@ -90,7 +90,7 @@ class KnowledgeField {
   String getBackwardQuestion(String associationValue) {
     associationValue = checkForBoldFormat(associationValue);
     String template = questionTemplateBackwards;
-    if (questionTemplateForward.isEmpty) {
+    if (questionTemplateBackwards.isEmpty) {
       template = defaultTextQuestionInQuest;
     }
     return template.replaceAll('<>', associationValue);

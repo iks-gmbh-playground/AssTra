@@ -3,7 +3,7 @@ const textMainAppTitle = 'AssTra: play, learn, know';
 
 const textMainCancelButtonText = 'Cancel';
 const textMainOkButtonText = 'OK';
-const defaultTextQuestionInQuest='What belongs to *<key>*?';
+const defaultTextQuestionInQuest='What belongs to <>?';
 
 const String textDefaultWaitStateText = 'Please wait...';
 const String textDefaultErrorText = 'Ups, sorry, an error!';
