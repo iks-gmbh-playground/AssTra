@@ -70,13 +70,13 @@ The *first line* must contains the area of the Knowledge Field and the *second l
 *For example:*
 chemistry
 chemical # formula
-What is the formula of <chemical>?
-How is <formula> called?
+What is the formula of <>?
+How is <> called?
 Oxygen # O2
 Methane # CH4
 ...
 
-Note that the questions are actually templates containing a placeholder. AssTra will replace it while training and playing.
+Note that the questions are actually templates containing the placeholder <>. AssTra will replace it while training and playing.
 ''';
 
 const textAboutFAQ_6_Title='FAQ 6. What is a quest?';
