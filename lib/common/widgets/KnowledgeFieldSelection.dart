@@ -13,16 +13,22 @@ class KnowledgeFieldSelection extends StatefulWidget {
   final Text headline;
   /// if set, only the knowledge fields of this knowledge area can be selected
   final String? knowledgeArea;
+  /// if set, only the knowledge fields named by this function can be selected (overrules [knowledgeArea])
+  final List<String> Function()? selectableNames;
+  /// if set, the number shown behind each name, otherwise the number of its associations
+  final int Function(String knowledgeFieldName)? displayedCount;
   final List<String> knowledgeFieldsToDisplay = List.empty(growable: true);
   SortMode sortMode = SortMode.standard;
   Row headRow = noRow;
 
-  KnowledgeFieldSelection({super.key, required this.onSelect, required this.headline, this.knowledgeArea, headRow}) {
+  KnowledgeFieldSelection({super.key, required this.onSelect, required this.headline, this.knowledgeArea,
+                           this.selectableNames, this.displayedCount, headRow}) {
     if (headRow != null) this.headRow = headRow;
     knowledgeFieldsToDisplay.addAll(getSelectableNames());
   }
 
   List<String> getSelectableNames() {
+    if (selectableNames != null) return selectableNames!();
     var area = knowledgeArea;
     if (area == null) return appRuntimeData.knowledgeFields.map((kf) => kf.getName()).toList();
     return appRuntimeData.getKnowledgeFieldNames(area);
@@ -100,7 +106,7 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
                           Center(child: Text(appRuntimeData.getKnowledgeField(widget.knowledgeFieldsToDisplay.elementAt(index)).knowledgeArea.substring(0,3))),
                           const Center(child: Text(' ', style: standardTextStyle)),
                           Expanded(child: Center(
-                              child: Text("${widget.knowledgeFieldsToDisplay[index]} (${appRuntimeData.getKnowledgeField(widget.knowledgeFieldsToDisplay.elementAt(index)).keyValuePairs.length})",
+                              child: Text("${widget.knowledgeFieldsToDisplay[index]} (${getDisplayedCount(widget.knowledgeFieldsToDisplay[index])})",
                                           overflow: TextOverflow.ellipsis,
                                           style: standardTextStyle))),
                           const Center(child: Text(' ', style: standardTextStyle)),
@@ -141,6 +147,11 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
     if (widget.sortMode == SortMode.abc) return const Icon(abcSortIcon, size: 44);
     if (widget.sortMode == SortMode.zxy) return const Icon(zxySortIcon, size: 44);
     return const Icon(standardSortIcon, size: 44);
+  }
+
+  int getDisplayedCount(String knowledgeFieldName) {
+    if (widget.displayedCount != null) return widget.displayedCount!(knowledgeFieldName);
+    return appRuntimeData.getKnowledgeField(knowledgeFieldName).keyValuePairs.length;
   }
 
   int getUsageIndexOf(String knowledgeFieldName) {

@@ -227,6 +227,75 @@ void main() {
     });
   });
 
+  group('recent errors', () {
+    /// adds [number] associations to the knowledge field, all of them answered wrong
+    void addRecentErrors(String knowledgeFieldName, int number) {
+      var field = appRuntimeData.getKnowledgeField(knowledgeFieldName);
+      for (var i = 0; i < number; i++) {
+        field.addKeyValuePair('key $i', 'value $i');
+        appRuntimeData.recentErrors.putIfAbsent(knowledgeFieldName, () => []).add('key $i');
+      }
+    }
+
+    testWidgets('area is not shown with three recent errors only', (WidgetTester tester) async {
+      addRecentErrors('country - capital', 2);
+      addRecentErrors('element - symbol', 1);
+      await pumpLibrary(tester);
+      expect(find.textContaining(textLibraryRecentErrorsArea), findsNothing);
+    });
+
+    testWidgets('area is shown first with more than three recent errors', (WidgetTester tester) async {
+      addRecentErrors('country - capital', 3);
+      addRecentErrors('element - symbol', 1);
+      await pumpLibrary(tester);
+      expect(find.text('$textLibraryRecentErrorsArea (2)'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('$textLibraryRecentErrorsArea (2)')).dy,
+             lessThan(tester.getTopLeft(find.text('Physics (3)')).dy));
+    });
+
+    testWidgets('recent errors of deleted associations are not counted', (WidgetTester tester) async {
+      addRecentErrors('country - capital', 4);
+      appRuntimeData.getKnowledgeField('country - capital').keyValuePairs.remove('key 0');
+      await pumpLibrary(tester);
+      expect(find.textContaining(textLibraryRecentErrorsArea), findsNothing);
+    });
+
+    testWidgets('field list shows the knowledge fields with more than three recent errors only', (WidgetTester tester) async {
+      addRecentErrors('country - capital', 4);
+      addRecentErrors('element - symbol', 3);
+      await pumpLibrary(tester);
+
+      await tester.tap(find.text('$textLibraryRecentErrorsArea (2)'));
+      await tester.pump();
+      expect(find.text('$textLibraryRecentErrorsArea:'), findsOneWidget);
+      expect(find.text('country - capital (4)'), findsOneWidget);
+      expect(find.textContaining('element - symbol'), findsNothing);
+
+      await tester.tap(find.text('country - capital (4)'));
+      await tester.pumpAndSettle();
+      var startDialog = tester.widget<AssTraStartDialog>(find.byType(AssTraStartDialog));
+      expect(startDialog.recentErrorsMode, isTrue);
+      expect(startDialog.knowledgeFields.single.getName(), 'country - capital');
+      expect(startDialog.knowledgeFields.single.keyValuePairs.keys, ['key 0', 'key 1', 'key 2', 'key 3']);
+    });
+
+    testWidgets('choosing the area as a whole opens the start dialog for all fields reduced to their recent errors', (WidgetTester tester) async {
+      addRecentErrors('country - capital', 4);
+      addRecentErrors('element - symbol', 1);
+      appRuntimeData.getKnowledgeField('element - symbol').addKeyValuePair('no error', 'value');
+      await pumpLibrary(tester);
+
+      await tapModeButton(tester, textLibraryAreaChooseAsWhole);
+      await tester.tap(find.text('$textLibraryRecentErrorsArea (2)'));
+      await tester.pumpAndSettle();
+
+      var startDialog = tester.widget<AssTraStartDialog>(find.byType(AssTraStartDialog));
+      expect(startDialog.recentErrorsMode, isTrue);
+      var pairsPerField = {for (var field in startDialog.knowledgeFields) field.getName(): field.keyValuePairs.length};
+      expect(pairsPerField, {'country - capital': 4, 'element - symbol': 1});
+    });
+  });
+
   group('field overview', () {
     testWidgets('lists all knowledge fields and leads back to the area overview', (WidgetTester tester) async {
       await pumpLibrary(tester);

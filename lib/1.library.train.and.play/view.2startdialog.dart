@@ -1,3 +1,4 @@
+import 'package:asstra/1.library.train.and.play/texts/text.library.dart';
 import 'package:asstra/1.library.train.and.play/texts/text.startdialog.dart';
 import 'package:asstra/1.library.train.and.play/view.3execution.dart';
 import 'package:asstra/common/asstra.constants.dart';
@@ -14,6 +15,8 @@ import 'do.train_and_play.dart';
 
 class AssTraStartDialog extends StatefulWidget {
   final List<KnowledgeField> knowledgeFields;
+  /// the knowledge fields are reduced to the recent errors
+  final bool recentErrorsMode;
   var trainingButtonPressed = false;
   var playingButtonPressed = false;
   var learningButtonPressed = false;
@@ -27,7 +30,7 @@ class AssTraStartDialog extends StatefulWidget {
   var raceButtonPressed = false;
   var choicesComplete = false;
 
-  AssTraStartDialog( {required this.knowledgeFields,super.key}) {
+  AssTraStartDialog( {required this.knowledgeFields, this.recentErrorsMode = false, super.key}) {
     choicesComplete = isAreaMode();
     playingButtonPressed = isAreaMode();
     matchButtonPressed = isAreaMode();
@@ -67,6 +70,9 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
     if (widget.isAreaMode()) {
       subTitle = widget.knowledgeFields.elementAt(0).knowledgeArea;
       isTwoWay = ! doesAreaContainOneWayField();
+    }
+    if (widget.recentErrorsMode) {
+      subTitle = widget.isAreaMode() ? textLibraryRecentErrorsArea : '$textLibraryRecentErrorsArea: $subTitle';
     }
 
     String currentKnowledgeText = textStartdialogInfoCurrentKnowledge.replaceFirst('x1', appRuntimeData.appConfigData.getNumberOfSubgroupsForMuchKnowledge().toString())
@@ -381,12 +387,13 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
 
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => AssTraExecutionView(knowledgeFields: widget.knowledgeFields, execConfig: execConfig)),
+      MaterialPageRoute(builder: (context) => AssTraExecutionView(knowledgeFields: widget.knowledgeFields, execConfig: execConfig,
+                                                                  recentErrorsMode: widget.recentErrorsMode)),
     );
   }
 
   void updateLastUsageOrder() {
-    if (widget.knowledgeFields.length == 1) {
+    if (widget.knowledgeFields.length == 1 && ! widget.recentErrorsMode) {
       var knowledgeField = widget.knowledgeFields.elementAt(0);
 
       var list = appRuntimeData.lastValueSetting.getLastKnowledgeUsageOrderAsList();

@@ -5,6 +5,7 @@ const dbFileName = 'AssTra.db';
 const dbBoxNameKnowledge = 'KnowledgeFields';
 const dbBoxNameHallOfFame = 'HallOfFame';
 const dbBoxNameAssociationLearned = 'AssociationLearned';
+const dbBoxNameRecentErrors = 'RecentErrors';
 /**
  * Properties based data is
  * - config settings
@@ -63,6 +64,8 @@ const maxQuestToPlayAllowed = 1000;
 const maxMinutesToPlayAllowed = 180;
 const minAnswersInQuestAllowed = 2;
 const maxAnswersInQuestAllowed = 9;
+/// the library offers "Recent Errors" (and its knowledge fields) only with more wrong answered associations than this
+const recentErrorsThreshold = 3;
 
 final ButtonStyle neutralButtonStyle = deactivatedButtonStyle;
 final ButtonStyle pressedButtonStyle = ElevatedButton.styleFrom(foregroundColor: Colors.white,

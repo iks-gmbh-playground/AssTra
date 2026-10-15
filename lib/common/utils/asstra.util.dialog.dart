@@ -30,10 +30,37 @@ class AssTraDialogUtil {
   }
 
   static Widget _answerButton(String label, Color color, AnswerChoice choice, BuildContext context) {
+    return _dialogButton(label, color, () => Navigator.pop(context, choice));
+  }
+
+  /// [onPressed] == null shows the button disabled
+  static Widget _dialogButton(String label, Color color, VoidCallback? onPressed) {
     return ElevatedButton(
         style: ElevatedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: color, padding: const EdgeInsets.symmetric(horizontal: 4)),
-        onPressed: () => Navigator.pop(context, choice),
+        onPressed: onPressed,
         child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))));
+  }
+
+  /// Shows key and value of the association at [startIndex]; "<" and ">" browse through [associations], "Back" closes.
+  static showAssociationBrowserBox(BuildContext context, List<MapEntry<String, String>> associations, int startIndex) {
+    int index = startIndex;
+    showDialog(context: context, builder: (context) => StatefulBuilder(builder: (context, setState) => AlertDialog(
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(associations[index].key, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        Text(associations[index].value, style: const TextStyle(fontSize: 22)),
+      ])),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      actions: [
+        Row(children: [
+          Expanded(child: _dialogButton("<", Colors.blue.shade700, index == 0 ? null : () => setState(() => index--))),
+          const SizedBox(width: 8),
+          Expanded(child: _dialogButton("Back", Colors.blue.shade700, () => Navigator.pop(context))),
+          const SizedBox(width: 8),
+          Expanded(child: _dialogButton(">", Colors.blue.shade700, index == associations.length - 1 ? null : () => setState(() => index++))),
+        ]),
+      ],
+    )));
   }
 
   /// Shows the complete [text] (markdown) with a single "Back" button.

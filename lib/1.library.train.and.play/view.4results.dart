@@ -13,6 +13,7 @@ import '../4.view.hall.of.fame/do.halloffame.dart';
 import '../4.view.hall.of.fame/view.halloffame.dart';
 import '../common/widgets/AssTraAppBar.dart';
 import 'do.train_and_play.dart';
+import 'view.5errors.dart';
 
 
 class AssTraExecResultView extends StatelessWidget {
@@ -45,6 +46,7 @@ class AssTraExecResultView extends StatelessWidget {
 
   bool isDoneWithTraining(ExecResult execResult) {
     if (execResult.execConfig.startMode == StartMode.playing) return false;
+    if (execResult.recentErrorsMode) return false; // learned state is not persisted for recent errors
     KnowledgeField trainedKnowledgeField = execResult.knowledgeFields.elementAt(0);
     List<String>? learnedForwards = appRuntimeData.associationsLearned.forwardsLearned[trainedKnowledgeField.getName()];
     learnedForwards ??= List.empty();
@@ -100,6 +102,7 @@ class AssTraExecResultView extends StatelessWidget {
           const SizedBox(height: 20),
           AssTraStringUtil.markdownStringToSizedText18("Great, your done with training! To continue training, reset your training result. To do so, see main menu *Manage Knowledge Base -> View/Modify*."),
           const SizedBox(height: 20),
+          createErrorButtons(context),
           Align(
             alignment: Alignment.bottomCenter,
             child: ElevatedButton(
@@ -169,6 +172,7 @@ class AssTraExecResultView extends StatelessWidget {
                   )
                 ),
                 const SizedBox(height: 20),
+                createErrorButtons(context),
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: ElevatedButton(
@@ -182,6 +186,49 @@ class AssTraExecResultView extends StatelessWidget {
           )
         )
     );
+  }
+
+  /// "Show Errors" after wrong answers, "Remove" after a recent errors execution without any
+  Widget createErrorButtons(BuildContext context) {
+    return Column(children: <Widget>[
+      Visibility(visible: execResult.wrongAssociations.isNotEmpty, child: ElevatedButton(
+          onPressed: () => onPressShowErrors(context),
+          style: cancelButtonStyle,
+          child: const Text(textResultviewShowErrorsButton))),
+      Visibility(visible: isRemoveOffered(), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
+        ElevatedButton(
+            onPressed: () => onPressRemove(context),
+            style: cancelButtonStyle,
+            child: const Text(textResultviewRemoveButton)),
+        IconButton(onPressed: () => AssTraDialogUtil.showInfoBox(context, textResultviewRemoveInfoTitle, getRemoveInfoText()),
+            icon: const Icon(infoIcon, color: infoIconColor)),
+      ])),
+      const SizedBox(height: 20),
+    ]);
+  }
+
+  bool isRemoveOffered() {
+    return execResult.recentErrorsMode && execResult.questsDone > 0 && execResult.wrongAssociations.isEmpty;
+  }
+
+  List<String> getPlayedFieldNames() {
+    return execResult.knowledgeFields.map((field) => field.getName()).toList();
+  }
+
+  String getRemoveInfoText() {
+    return textResultviewRemoveInfoText.replaceFirst('<X>', getPlayedFieldNames().map((name) => '*$name*').join('\n'));
+  }
+
+  void onPressShowErrors(BuildContext context) {
+    Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => AssTraErrorListView(wrongAssociations: execResult.wrongAssociations))
+    );
+  }
+
+  void onPressRemove(BuildContext context) {
+    appRuntimeData.removeRecentErrors(getPlayedFieldNames());
+    AssTraDialogUtil.showInfoBoxWithCallback(context, textResultviewRemovedTitle, textResultviewRemovedText, () => onPressOK(context));
   }
 
   String buildModeString(ExecResult execResult) {
@@ -216,6 +263,7 @@ class AssTraExecResultView extends StatelessWidget {
 
   bool isNewHighscore() {
     if (execResult.execConfig.startMode != StartMode.playing) return false;
+    if (execResult.recentErrorsMode) return false; // no hall of fame for recent errors
     String hallOfFameName = execResult.knowledgeFields.elementAt(0).getName();
     if (isAreaMode()) {
       hallOfFameName = execResult.knowledgeFields.elementAt(0).knowledgeArea;

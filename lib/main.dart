@@ -64,6 +64,7 @@ class AssTraApp extends StatelessWidget {
 
     appRuntimeData = AssTraRuntimeData(firstAppStart, config, lastValueSettings, appKnowledgeFieldData,
                                        appHallOfFameData, endlessQuizData, associationsLearned);
+    appRuntimeData.recentErrors = await initRecentErrors(appKnowledgeFieldData);
     return Future<AssTraRuntimeData>.value(appRuntimeData);
   }
 
@@ -152,6 +153,23 @@ class AssTraApp extends StatelessWidget {
     var persistedInstanceString = box.get(dbBoxNameAssociationLearned);
     persistedInstanceString ??= "";
     return Future<AssociationsLearned>.value(AssociationsLearned.fromString(persistedInstanceString));
+  }
+
+  Future<Map<String, List<String>>> initRecentErrors(List<KnowledgeField> appKnowledgeFieldData) async {
+    var box = await Hive.openBox(dbBoxNameRecentErrors);
+    if (resetDB) box.clear();
+    // drop recent errors of knowledge fields which do not exist anymore
+    var validNames = appKnowledgeFieldData.map((e) => e.getName()).toSet();
+    for (var key in box.keys.toList()) {
+      if (! validNames.contains(key)) box.delete(key);
+    }
+
+    Map<String, List<String>> toReturn = {};
+    for (var key in box.keys) {
+      List<dynamic> keys = box.get(key);
+      toReturn[key] = keys.map((e) => e as String).toList();
+    }
+    return toReturn;
   }
 
   Future<List<Widget>> createAppPages() {

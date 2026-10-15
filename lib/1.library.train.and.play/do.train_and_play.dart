@@ -25,6 +25,20 @@ class QuestData {
   }
 }
 
+/// An association answered wrong, always in forward orientation (key and value as in the knowledge field).
+class WrongAssociation {
+  final String knowledgeFieldName;
+  final String key;
+  final String value;
+
+  WrongAssociation(this.knowledgeFieldName, this.key, this.value);
+
+  @override
+  String toString() {
+    return 'WrongAssociation{knowledgeFieldName: $knowledgeFieldName, key: $key, value: $value}';
+  }
+}
+
 class ExecResult {
   final ExecConfig execConfig;
   final List<KnowledgeField> knowledgeFields;
@@ -33,10 +47,14 @@ class ExecResult {
   final int questsOk;
   final int associationsTotal;
   final int associationsLearned;
+  final List<WrongAssociation> wrongAssociations;
+  /// the knowledge fields are reduced to the recent errors (no hall of fame)
+  final bool recentErrorsMode;
 
   ExecResult(this.execConfig, this.knowledgeFields, this.durationInMillis,
       this.questsDone, this.questsOk,
-      this.associationsTotal, this.associationsLearned);
+      this.associationsTotal, this.associationsLearned,
+      {this.wrongAssociations = const [], this.recentErrorsMode = false});
 
   ExecResult.empty() :
         execConfig = ExecConfig.standard(),
@@ -45,7 +63,9 @@ class ExecResult {
         questsDone = 0,
         questsOk = 0,
         associationsTotal = 0,
-        associationsLearned = 0;
+        associationsLearned = 0,
+        wrongAssociations = const [],
+        recentErrorsMode = false;
 
   @override
   String toString() {

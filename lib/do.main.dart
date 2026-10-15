@@ -18,6 +18,8 @@ class AssTraRuntimeData {
   Map<String,List<HallOfFameEntry>> appHallOfFameData;
   EndlessQuizProperties endlessQuizData;
   AssociationsLearned associationsLearned;
+  /// for each KnowledgeFieldName the keys of the associations answered wrong (until removed)
+  Map<String, List<String>> recentErrors = {};
 
   AssTraRuntimeData(this.firstAppStart,
                     this.appConfigData,
@@ -72,6 +74,7 @@ class AssTraRuntimeData {
       hallOfFameBox.delete(knowledgeField.knowledgeArea);
     }
     deleteAllAssociationsLearned(knowledgeFieldName);
+    removeRecentErrors([knowledgeFieldName]);
     if (withMessage) AssTraDialogUtil.showInfoBox(context, "Note", "Knowledge field *$knowledgeFieldName* has been deleted.");
   }
 
@@ -144,6 +147,50 @@ class AssTraRuntimeData {
     var box = await Hive.openBox(dbBoxNameAssociationLearned);
     box.delete(dbBoxNameAssociationLearned);
     box.put(dbBoxNameAssociationLearned, associationsLearned.toString());
+  }
+
+  /// keys of the recent errors which still exist in the knowledge field
+  List<String> getRecentErrorKeys(String knowledgeFieldName) {
+    var keys = recentErrors[knowledgeFieldName];
+    if (keys == null || ! knowledgeFields.any((field) => field.getName() == knowledgeFieldName)) return List.empty();
+    var knowledgeField = getKnowledgeField(knowledgeFieldName);
+    return keys.where((key) => knowledgeField.doesKeyExist(key)).toList();
+  }
+
+  int getRecentErrorsTotal() {
+    return recentErrors.keys.map((name) => getRecentErrorKeys(name).length).fold(0, (a, b) => a + b);
+  }
+
+  /// names of the knowledge fields with more recent errors than [minExclusive]
+  List<String> getFieldNamesWithRecentErrors(int minExclusive) {
+    return recentErrors.keys.where((name) => getRecentErrorKeys(name).length > minExclusive).toList();
+  }
+
+  /// a copy of the knowledge field reduced to its recent errors, with the same name
+  KnowledgeField createRecentErrorsField(String knowledgeFieldName) {
+    var original = getKnowledgeField(knowledgeFieldName);
+    var toReturn = KnowledgeField(original.knowledgeArea, original.keyName, original.valueName, original.type,
+                                  original.questionTemplateForward, original.questionTemplateBackwards);
+    for (var key in getRecentErrorKeys(knowledgeFieldName)) {
+      toReturn.addKeyValuePair(key, original.keyValuePairs[key]!);
+    }
+    return toReturn;
+  }
+
+  Future<void> addRecentError(String knowledgeFieldName, String key) async {
+    var keys = recentErrors.putIfAbsent(knowledgeFieldName, () => List.empty(growable: true));
+    if (keys.contains(key)) return;
+    keys.add(key);
+    var box = await Hive.openBox(dbBoxNameRecentErrors);
+    box.put(knowledgeFieldName, List<String>.of(keys));
+  }
+
+  Future<void> removeRecentErrors(List<String> knowledgeFieldNames) async {
+    for (var name in knowledgeFieldNames) {
+      recentErrors.remove(name);
+    }
+    var box = await Hive.openBox(dbBoxNameRecentErrors);
+    box.deleteAll(knowledgeFieldNames);
   }
 }
 

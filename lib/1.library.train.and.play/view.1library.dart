@@ -26,8 +26,18 @@ class AssTraLibrary extends StatefulWidget {
   final List<String> knowledgeAreaToDisplay = List.empty(growable: true);
 
   AssTraLibrary( {required this.libraryData, super.key}) {
-    knowledgeAreaToDisplay.addAll(appRuntimeData.getKnowledgeAreas());
+    knowledgeAreaToDisplay.addAll(getAreasToDisplay());
   }
+
+  /// the knowledge areas, headed by the virtual area "Recent Errors" if there are enough of them
+  static List<String> getAreasToDisplay() {
+    List<String> toReturn = List.empty(growable: true);
+    if (appRuntimeData.getRecentErrorsTotal() > recentErrorsThreshold) toReturn.add(textLibraryRecentErrorsArea);
+    toReturn.addAll(appRuntimeData.getKnowledgeAreas());
+    return toReturn;
+  }
+
+  static bool isRecentErrorsArea(String knowledgeArea) => knowledgeArea == textLibraryRecentErrorsArea;
 
   @override
   State<AssTraLibrary> createState() => _AssTraLibraryState();
@@ -96,11 +106,12 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   }
 
 
-  void onTabKnowledgeField(KnowledgeField knowledgeField) {
+  void onTabKnowledgeField(KnowledgeField knowledgeField, {bool recentErrorsMode = false}) {
     List<KnowledgeField> fields = [knowledgeField];
+    if (recentErrorsMode) fields = [appRuntimeData.createRecentErrorsField(knowledgeField.getName())];
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => AssTraStartDialog(knowledgeFields: fields)),
+      MaterialPageRoute(builder: (context) => AssTraStartDialog(knowledgeFields: fields, recentErrorsMode: recentErrorsMode)),
     );
   }
 
@@ -112,15 +123,35 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
       return;
     }
 
-    List<KnowledgeField> fields = appRuntimeData.getKnowledgeFieldNames(knowledgeArea).map((name) => appRuntimeData.getKnowledgeField(name)).toList();
+    bool recentErrorsMode = AssTraLibrary.isRecentErrorsArea(knowledgeArea);
+    List<KnowledgeField> fields;
+    if (recentErrorsMode) {
+      // as a whole, all knowledge fields with recent errors take part
+      fields = appRuntimeData.getFieldNamesWithRecentErrors(0).map((name) => appRuntimeData.createRecentErrorsField(name)).toList();
+    } else {
+      fields = appRuntimeData.getKnowledgeFieldNames(knowledgeArea).map((name) => appRuntimeData.getKnowledgeField(name)).toList();
+    }
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => AssTraStartDialog(knowledgeFields: fields)),
+      MaterialPageRoute(builder: (context) => AssTraStartDialog(knowledgeFields: fields, recentErrorsMode: recentErrorsMode)),
     );
   }
 
 
   Widget createFieldsOfAreaSelection() {
+    Widget fieldSelection;
+    if (AssTraLibrary.isRecentErrorsArea(widget.selectedKnowledgeArea)) {
+      // only the knowledge fields with enough recent errors, the number shown is the number of recent errors
+      fieldSelection = KnowledgeFieldSelection(onSelect: (KnowledgeField knowledgeField) { onTabKnowledgeField(knowledgeField, recentErrorsMode: true); },
+                                               headline: const Text(''),
+                                               selectableNames: () => appRuntimeData.getFieldNamesWithRecentErrors(recentErrorsThreshold),
+                                               displayedCount: (name) => appRuntimeData.getRecentErrorKeys(name).length);
+    } else {
+      fieldSelection = KnowledgeFieldSelection(onSelect: (KnowledgeField knowledgeField) { onTabKnowledgeField(knowledgeField); },
+                                               headline: const Text(''),
+                                               knowledgeArea: widget.selectedKnowledgeArea);
+    }
+
     return Column(children: <Widget>[
       const SizedBox(height: 5),
       getListModeRow(),
@@ -130,9 +161,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
         Expanded(child: Text('${widget.selectedKnowledgeArea}:', style: const TextStyle(fontSize: 22)))
       ]),
       const SizedBox(height: 10),
-      Expanded(child: KnowledgeFieldSelection(onSelect: (KnowledgeField knowledgeField) { onTabKnowledgeField(knowledgeField); },
-                                              headline: const Text(''),
-                                              knowledgeArea: widget.selectedKnowledgeArea))
+      Expanded(child: fieldSelection)
     ]);
   }
 
@@ -200,9 +229,9 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   applySearchFilter(value, BuildContext context) {
     widget.knowledgeAreaToDisplay.clear();
     if (value.trim().isEmpty) {
-      widget.knowledgeAreaToDisplay.addAll(appRuntimeData.getKnowledgeAreas());
+      widget.knowledgeAreaToDisplay.addAll(AssTraLibrary.getAreasToDisplay());
     } else {
-      var matches = appRuntimeData.knowledgeFields.map((kf) => kf.knowledgeArea).where((area) => area.contains(value)).toList();
+      var matches = AssTraLibrary.getAreasToDisplay().where((area) => area.contains(value)).toList();
       widget.knowledgeAreaToDisplay.addAll(matches);
     }
     setState(() {});
@@ -246,25 +275,40 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   }
 
   String getFieldsInAreaAsString(String knowledgeArea) {
-    var knowledgeFieldNames = appRuntimeData.getKnowledgeFieldNames(knowledgeArea);
+    var knowledgeFieldNames = getFieldNamesInArea(knowledgeArea);
     AssTraStringUtil.abcSort(knowledgeFieldNames);
+    if (AssTraLibrary.isRecentErrorsArea(knowledgeArea)) {
+      knowledgeFieldNames = knowledgeFieldNames.map((name) => "$name (${appRuntimeData.getRecentErrorKeys(name).length})").toList();
+    }
     return AssTraStringUtil.listToString(knowledgeFieldNames, "  |  ");
   }
 
   String getListDisplayTextForArea(String knowledgeArea) {
-    return "$knowledgeArea (${appRuntimeData.getKnowledgeFieldNames(knowledgeArea).length})";
+    return "$knowledgeArea (${getFieldNamesInArea(knowledgeArea).length})";
+  }
+
+  /// the virtual area "Recent Errors" contains all knowledge fields with recent errors
+  List<String> getFieldNamesInArea(String knowledgeArea) {
+    if (AssTraLibrary.isRecentErrorsArea(knowledgeArea)) return appRuntimeData.getFieldNamesWithRecentErrors(0);
+    return appRuntimeData.getKnowledgeFieldNames(knowledgeArea);
   }
 
   void checkKnowledgeAreaToDisplay() {
     widget.knowledgeAreaToDisplay.clear();
-    widget.knowledgeAreaToDisplay.addAll(appRuntimeData.getKnowledgeAreas());
+    widget.knowledgeAreaToDisplay.addAll(AssTraLibrary.getAreasToDisplay());
   }
 
   /// the area of the "fields of area" view is gone when its last knowledge field has been deleted meanwhile
+  /// (or, for "Recent Errors", when no knowledge field has enough recent errors anymore)
   void checkSelectedKnowledgeArea() {
-    if (widget.libraryListMode == LibraryListMode.fieldsOfArea && ! appRuntimeData.getKnowledgeAreas().contains(widget.selectedKnowledgeArea)) {
-      widget.libraryListMode = LibraryListMode.area;
+    if (widget.libraryListMode != LibraryListMode.fieldsOfArea) return;
+    bool areaGone;
+    if (AssTraLibrary.isRecentErrorsArea(widget.selectedKnowledgeArea)) {
+      areaGone = appRuntimeData.getFieldNamesWithRecentErrors(recentErrorsThreshold).isEmpty;
+    } else {
+      areaGone = ! appRuntimeData.getKnowledgeAreas().contains(widget.selectedKnowledgeArea);
     }
+    if (areaGone) widget.libraryListMode = LibraryListMode.area;
   }
 
 }
