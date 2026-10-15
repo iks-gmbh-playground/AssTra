@@ -29,6 +29,8 @@ const textDeleteProblemDialogTitle = 'Deletion not allowed!';
 const textDeleteProblemDialogMessage = 'There would be too few associations in this knowledge field.';
 const textOverwriteQuestionDialogTitle = 'Overwrite?';
 const textOverwriteQuestionDialogMessage = 'Do you want to replace the already existing association *<XY>*?';
+const textOverwriteProblemDialogTitle = 'Overwrite not allowed!';
+const textOverwriteProblemDialogMessage = 'There would be too few different values in this knowledge field.';
 
 const textInvalidValueProblemDialogTitle = 'Value not allowed!';
 const textInvalidValueProblemDialogMessage = 'Value *<XY>* already exists. Since this Knowledge Field allows both quest directions, a value must not be ambiguous. Please enter an unique value.';

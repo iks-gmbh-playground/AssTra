@@ -23,9 +23,52 @@ void main() {
     KnowledgeField testData1 = KnowledgeField('Area', 'Land', 'Hauptstadt', KnowledgeFieldType.twoWay.name, '', '');
     testData1.put('Schweden', 'Stockholm');
     testData1.put('Norwegen', 'Oslo');
-    testData1.put('Finnland', 'Helinki');
-    testData1.put('England', 'London');
     expect(ValidationResult.tooFewElements, testData1.validate());
+  });
+
+  test('three distinct values are enough, independent of the configured number of answers', () {
+    KnowledgeField testData1 = KnowledgeField('Area', 'Land', 'Hauptstadt', KnowledgeFieldType.twoWay.name, '', '');
+    testData1.put('Schweden', 'Stockholm');
+    testData1.put('Norwegen', 'Oslo');
+    testData1.put('Finnland', 'Helinki');
+    expect(ValidationResult.ok, testData1.validate());
+  });
+
+  test('invalidate one-way KnowledgeField with many associations but too few distinct values', () {
+    KnowledgeField testData2 = KnowledgeField('Area', 'Land', 'Kontinent', KnowledgeFieldType.oneWay.name, '', '');
+    testData2.put('China', 'Asien');
+    testData2.put('Japan', 'Asien');
+    testData2.put('Indien', 'Asien');
+    testData2.put('Brasilien', 'Südamerika');
+    testData2.put('Peru', 'Südamerika');
+    expect(testData2.getNumberOfDistinctValues(), 2);
+    expect(ValidationResult.tooFewElements, testData2.validate());
+  });
+
+  test('distinct values after deleting or overwriting an association', () {
+    KnowledgeField testData2 = KnowledgeField('Area', 'Land', 'Kontinent', KnowledgeFieldType.oneWay.name, '', '');
+    testData2.put('China', 'Asien');
+    testData2.put('Japan', 'Asien');
+    testData2.put('Brasilien', 'Südamerika');
+    testData2.put('Island', 'Europa');
+    expect(testData2.getNumberOfDistinctValues(), 3);
+    expect(testData2.getNumberOfDistinctValuesAfterChange('China', null), 3); // Asien is still used by Japan
+    expect(testData2.getNumberOfDistinctValuesAfterChange('Island', null), 2);
+    expect(testData2.getNumberOfDistinctValuesAfterChange('Island', 'Asien'), 2);
+    expect(testData2.getNumberOfDistinctValuesAfterChange('China', 'Ozeanien'), 4);
+    expect(testData2.keyValuePairs.length, 4); // the field itself is unchanged
+    expect(KnowledgeField.hasEnoughDistinctValues(2), isFalse);
+    expect(KnowledgeField.hasEnoughDistinctValues(3), isTrue);
+  });
+
+  test('number of answers in quest is clamped to the allowed range', () {
+    expect(AssTraConfig.fromString('numberOfAnswersInQuest=1').getNumberOfAnswersInQuest(), minAnswersInQuestAllowed);
+    expect(AssTraConfig.fromString('numberOfAnswersInQuest=20').getNumberOfAnswersInQuest(), maxAnswersInQuestAllowed);
+    expect(AssTraConfig.fromString('numberOfAnswersInQuest=abc').getNumberOfAnswersInQuest(), 4);
+    expect(AssTraConfig.fromString('').getNumberOfAnswersInQuest(), 4);
+    var config = AssTraConfig.fromString('');
+    config.setNumberOfAnswersInQuest(7);
+    expect(AssTraConfig.fromString(config.toString()).getNumberOfAnswersInQuest(), 7);
   });
 
   test('validate one-way KnowledgeField', () {
@@ -67,8 +110,8 @@ Australien # Ozeanien
   test('transform a string to KnowledgeField object', () {
     String importString = '''Geography
 Country # Capital
-What is the capital of <Country>?
-In which country is <Capital> the capital?
+What is the capital of <>?
+In which country is <> the capital?
 # a comment line
 China # Asien
 Australien # Ozeanien''';
@@ -77,8 +120,8 @@ Australien # Ozeanien''';
 
     expect(knowledgeField.knowledgeArea, "Geography");
     expect(knowledgeField.getName(), "Country - Capital");
-    expect(knowledgeField.getForwardQuestion("Norway"), "What is the capital of Norway?");
-    expect(knowledgeField.getBackwardQuestion("Oslo"), "In which country is Oslo the capital?");
+    expect(knowledgeField.getForwardQuestion("Norway"), "What is the capital of *Norway*?");
+    expect(knowledgeField.getBackwardQuestion("Oslo"), "In which country is *Oslo* the capital?");
     expect(knowledgeField.keyValuePairs.length, 2);
     expect(knowledgeField.toString().trim().split("\n").length, 6);
 

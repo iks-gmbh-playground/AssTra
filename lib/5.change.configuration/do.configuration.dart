@@ -6,6 +6,7 @@ class AssTraConfig extends PersistentProperties {
   static const String millisToWaitForNewQuest = 'millisToWaitForNewQuest';
   static const String numberOfCorrectAnswersToJudgeLearned = 'numberOfCorrectAnswersToJudgeLearned';
   static const String errorRateLimitForHighScores = 'errorRateLimitForHighScores';
+  static const String numberOfAnswersInQuest = 'numberOfAnswersInQuest';
 
   AssTraConfig.fromString(String instanceAsString) {
     addFromStringToMap(instanceAsString, propertySeparator, properties);
@@ -16,7 +17,7 @@ class AssTraConfig extends PersistentProperties {
   }
 
   int getNumberOfAnswersInQuest() {
-    return getIntValue('numberOfAnswersInQuest', 4);
+    return getIntValue(numberOfAnswersInQuest, 4).clamp(minAnswersInQuestAllowed, maxAnswersInQuestAllowed);
   }
 
   int getNumberOfSubgroupsForMuchKnowledge() {
@@ -57,5 +58,9 @@ class AssTraConfig extends PersistentProperties {
 
   void setNumberOfCorrectAnswersToJudgeLearned(int value) {
     addProperty(numberOfCorrectAnswersToJudgeLearned, value.toString());
+  }
+
+  void setNumberOfAnswersInQuest(int value) {
+    addProperty(numberOfAnswersInQuest, value.toString());
   }
 }

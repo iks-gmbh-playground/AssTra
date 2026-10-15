@@ -21,13 +21,13 @@ void main() {
     return field;
   }
 
-  Future<AssTraExecutionView> pumpExecution(WidgetTester tester, List<String> answers, {double textScale = 1.0, double width = 400, String template = 'What is <X>?', bool learning = false}) async {
+  Future<AssTraExecutionView> pumpExecution(WidgetTester tester, List<String> answers, {double textScale = 1.0, double width = 400, String template = 'What is <X>?', bool learning = false, int numberOfAnswersInQuest = 4}) async {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     var field = fieldWithAnswers(answers, template);
     appRuntimeData = AssTraRuntimeData(false,
-        AssTraConfig.fromString("numberOfAnswersInQuest=4"),
+        AssTraConfig.fromString("numberOfAnswersInQuest=$numberOfAnswersInQuest"),
         AppLastValueSetting.fromString(""),
         [field],
         {},
@@ -74,7 +74,22 @@ void main() {
     expectTruncatedTextsFullyVisible(tester);
   });
 
-  final longTemplate = '${List.generate(40, (i) => 'word$i').join(' ')} <X>?';
+  testWidgets('configured number of answers is used', (tester) async {
+    var view = await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), numberOfAnswersInQuest: 9);
+    expect(tester.takeException(), isNull);
+    expect(view.questData.possibleAnswers, hasLength(9));
+    expect(view.questData.possibleAnswers.toSet(), hasLength(9));
+  });
+
+  testWidgets('field with fewer distinct values than configured answers shows fewer answers and does not hang', (tester) async {
+    // one-way field: 6 associations, but only 3 distinct values
+    var view = await pumpExecution(tester, ['A', 'A', 'B', 'B', 'C', 'C'], numberOfAnswersInQuest: 9);
+    expect(tester.takeException(), isNull);
+    expect(view.questData.possibleAnswers, hasLength(3));
+    expect(view.questData.possibleAnswers.toSet(), {'A', 'B', 'C'});
+  });
+
+  final longTemplate ='${List.generate(40, (i) => 'word$i').join(' ')} <X>?';
 
   testWidgets('long question is cut after five lines, footer stays visible, tap shows all text with one Back button', (tester) async {
     await pumpExecution(tester, longAnswers, template: longTemplate);

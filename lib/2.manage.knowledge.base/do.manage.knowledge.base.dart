@@ -4,8 +4,6 @@ import 'package:asstra/text.main.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:hive/hive.dart';
 
-import '../main.dart';
-
 part 'do.manage.knowledge.base.g.dart';
 
 @HiveType(typeId: 0)
@@ -123,9 +121,7 @@ class KnowledgeField {
       return ValidationResult.inputError;
     }
 
-    int limit = appRuntimeData.appConfigData.getNumberOfAnswersInQuest();
-
-    if (keyValuePairs.length <= limit) {
+    if (! hasEnoughDistinctValues(getNumberOfDistinctValues())) {
       return ValidationResult.tooFewElements;
     }
 
@@ -134,6 +130,26 @@ class KnowledgeField {
     }
 
     return ValidationResult.ok;
+  }
+
+  int getNumberOfDistinctValues() {
+    return keyValuePairs.values.toSet().length;
+  }
+
+  // number of distinct values if key is deleted (newValue == null) or set to newValue
+  int getNumberOfDistinctValuesAfterChange(String key, String? newValue) {
+    Map<String,String> changed = Map.of(keyValuePairs);
+    if (newValue == null) {
+      changed.remove(key);
+    } else {
+      changed[key] = newValue;
+    }
+    return changed.values.toSet().length;
+  }
+
+  // more distinct values than the minimal number of answers in a quest
+  static bool hasEnoughDistinctValues(int numberOfDistinctValues) {
+    return numberOfDistinctValues > minAnswersInQuestAllowed;
   }
 
   bool areValuesUnique() {

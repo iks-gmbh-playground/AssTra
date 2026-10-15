@@ -1,5 +1,6 @@
 import 'package:asstra/5.change.configuration/text.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
+import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/main.dart';
 import 'package:asstra/common/widgets/IntegerInput.dart';
@@ -45,6 +46,11 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
                                                     buttonColor: buttonColor,
                                                     minValue: 0,
                                                     maxValue: 50);
+    IntegerInput answersInQuestInput = IntegerInput(magnitude: 1,
+                                                    initValue: widget.appConfigData.getNumberOfAnswersInQuest(),
+                                                    buttonColor: buttonColor,
+                                                    minValue: minAnswersInQuestAllowed,
+                                                    maxValue: maxAnswersInQuestAllowed);
 
     return Scaffold(body:
       Padding(
@@ -59,10 +65,17 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
             const SizedBox(height: 15),
             Center(child: AssTraStringUtil.markdownStringToSizedText18(textConfigErrorRateLimit)),
             errorRateLimitInput,
+            const SizedBox(height: 15),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
+              Flexible(child: AssTraStringUtil.markdownStringToSizedText18(textConfigAnswersInQuest)),
+              IconButton(onPressed: () => AssTraDialogUtil.showInfoBox(context, textConfigAnswersInQuestInfoTitle, textConfigAnswersInQuestHelpText),
+                  icon: const Icon(infoIcon, color: infoIconColor))
+            ]),
+            answersInQuestInput,
             const SizedBox(height: 20),
             Align(
               alignment: Alignment.bottomCenter,
-              child: ElevatedButton(onPressed: () => onPressSave(millisToWaitInput, learnLimitInput, errorRateLimitInput),
+              child: ElevatedButton(onPressed: () => onPressSave(millisToWaitInput, learnLimitInput, errorRateLimitInput, answersInQuestInput),
                   style: okButtonStyle,
                   child: const Text(textConfigSaveButton)
               ),
@@ -75,8 +88,10 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
 
   onPressSave(IntegerInput millisToWaitInput,
               IntegerInput learnLimitInput,
-              IntegerInput errorRateLimitInput) {
+              IntegerInput errorRateLimitInput,
+              IntegerInput answersInQuestInput) {
     widget.appConfigData.setErrorRateLimitForHighScores(errorRateLimitInput.getValue());
+    widget.appConfigData.setNumberOfAnswersInQuest(answersInQuestInput.getValue());
     widget.appConfigData.setMillisToWaitForNewQuest(millisToWaitInput.getValue());
     widget.appConfigData.setNumberOfCorrectAnswersToJudgeLearned(learnLimitInput.getValue());
     appRuntimeData.saveConfig(widget.appConfigData);

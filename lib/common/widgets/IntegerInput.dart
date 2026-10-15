@@ -110,7 +110,7 @@ class _IntegerInputState extends State<IntegerInput> {
     int newValue = widget.value + addValue;
     if (newValue < widget.minValue) {
       newValue = widget.minValue;
-    } else if (widget.minValue < widget.maxValue && newValue > widget.maxValue) {
+    } else if (widget.minValue <= widget.maxValue &&newValue > widget.maxValue) {
       newValue = widget.maxValue;
     }
     widget.value = newValue;

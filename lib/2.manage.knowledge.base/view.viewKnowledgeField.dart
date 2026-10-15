@@ -240,11 +240,12 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   void onDeletePressed(BuildContext context) {
-    if (appRuntimeData.appConfigData.getNumberOfAnswersInQuest() == widget.knowledgeField.keyValuePairs.length-1) {
+    String toDelete = widget.associationsToDisplay.elementAt(0);
+    String keyOfToDelete = toDelete.split(" - ").elementAt(0);
+    if (! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterChange(keyOfToDelete, null))) {
       AssTraDialogUtil.showProblemBox(context, textDeleteProblemDialogTitle, textDeleteProblemDialogMessage);
       return;
     }
-    String toDelete = widget.associationsToDisplay.elementAt(0);
     AssTraDialogUtil.showDecisionBox(context, textDeleteQuestionDialogTitle, 'Association: *$toDelete*')
                     .then((ok) {
                       if (ok) {
@@ -271,10 +272,18 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   void onPressAdd2(BuildContext context) {
+    String enteredKey = inputFieldKey.getValue();
     String enteredValue = inputFieldValue.getValue();
-    var valueExists = widget.knowledgeField.doesValueExist(enteredValue);
-    if (widget.knowledgeField.type == KnowledgeFieldType.twoWay && valueExists) {
+    // the value of the overwritten association itself does not count
+    var valueExists = widget.knowledgeField.doesValueExist(enteredValue)
+                      && widget.knowledgeField.keyValuePairs[enteredKey] != enteredValue;
+    if (widget.knowledgeField.type == KnowledgeFieldType.twoWay.name && valueExists) {
       AssTraDialogUtil.showProblemBox(context, textInvalidValueProblemDialogTitle, textInvalidValueProblemDialogMessage.replaceFirst('<XY>', enteredValue));
+      return;
+    }
+    if (widget.knowledgeField.doesKeyExist(enteredKey)
+        && ! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterChange(enteredKey, enteredValue))) {
+      AssTraDialogUtil.showProblemBox(context, textOverwriteProblemDialogTitle, textOverwriteProblemDialogMessage);
       return;
     }
     widget.knowledgeField.addKeyValuePairAsFirst(inputFieldKey.value, inputFieldValue.value);

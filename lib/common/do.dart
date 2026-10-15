@@ -21,7 +21,7 @@ abstract class PersistentProperties {
       properties.addEntries({propName:defaultValue.toString()}.entries);
       toReturn = properties[propName];
     }
-    return int.parse(toReturn!);
+    return int.tryParse(toReturn!) ?? defaultValue;
   }
 
   String getStringValue(String propName, String defaultValue) {

@@ -61,6 +61,8 @@ const toListSeparator = '|';
 
 const maxQuestToPlayAllowed = 1000;
 const maxMinutesToPlayAllowed = 180;
+const minAnswersInQuestAllowed = 2;
+const maxAnswersInQuestAllowed = 9;
 
 final ButtonStyle neutralButtonStyle = deactivatedButtonStyle;
 final ButtonStyle pressedButtonStyle = ElevatedButton.styleFrom(foregroundColor: Colors.white,

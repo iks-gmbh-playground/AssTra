@@ -690,7 +690,9 @@ class _ExecutionState extends State<AssTraExecutionView> {
 
     String questCorrectValue = allKeyValuePairs[questKey]!;
     questAnswers.add(questCorrectValue);
-    var numberOfWrongAnswersNeeded = appRuntimeData.appConfigData.getNumberOfAnswersInQuest()-1;
+    // fields with few distinct values get fewer answers, otherwise the loop below would never end
+    var numberOfAnswers = min(appRuntimeData.appConfigData.getNumberOfAnswersInQuest(), allKeyValuePairs.values.toSet().length);
+    var numberOfWrongAnswersNeeded = numberOfAnswers-1;
     String value = questCorrectValue;
 
     for (var i=0; i<numberOfWrongAnswersNeeded; i++) {
