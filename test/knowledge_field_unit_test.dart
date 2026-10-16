@@ -82,7 +82,7 @@ void main() {
     expect(ValidationResult.ok, testData2.validate());
   });
 
-  test('invalidate two-way KnowledgeField', () {
+  test('validate two-way KnowledgeField with ambiguous values', () {
     KnowledgeField testData2 = KnowledgeField('Area', 'Land', 'Kontinent', KnowledgeFieldType.twoWay.name, '', '');
     testData2.put('China', 'Asien');
     testData2.put('Australien', 'Ozeanien');
@@ -90,7 +90,15 @@ void main() {
     testData2.put('Peru', 'Südamerika');
     testData2.put('Mexiko', 'Nordamerika');
     testData2.put('Island', 'Europa');
-    expect(ValidationResult.oneToOneAssociationBroken, testData2.validate());
+    expect(ValidationResult.ok, testData2.validate());
+  });
+
+  test('the type of an imported KnowledgeField follows the backward question, ambiguous values do not matter', () {
+    const header = 'Geography\nCountry # Continent\nOn which continent is <>?\n';
+    const data = '\nBrasilien # Südamerika\nPeru # Südamerika\nIsland # Europa\nChina # Asien';
+    expect(KnowledgeField.formString('${header}Name a country in <>!$data').type, KnowledgeFieldType.twoWay.name);
+    expect(KnowledgeField.formString('$header$data').type, KnowledgeFieldType.oneWay.name);
+    expect(KnowledgeField.formString('$header   $data').type, KnowledgeFieldType.oneWay.name);
   });
 
   test('transform KnowledgeField to String', () {

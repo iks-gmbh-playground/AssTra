@@ -10,18 +10,25 @@ class QuestData {
   final List<String> possibleAnswers = List.empty(growable: true);
   final String correctAnswer;
   final bool directionReversed;
+  /// forward keys of the associations the answer counts for: the asked association,
+  /// learning backwards all associations sharing the asked value
+  final List<String> associationKeys = List.empty(growable: true);
+  /// all answers that are correct, backwards several keys may share the asked value
+  final List<String> correctAnswers = List.empty(growable: true);
   String? actualAnswer;
 
   QuestData(this.knowledgeFieldName, this.question, this.questKey,
             List<String> possibleAnswers, this.correctAnswer,
-            this.directionReversed)
+            this.directionReversed, {List<String>? associationKeys, List<String>? correctAnswers})
   {
     this.possibleAnswers.addAll(possibleAnswers);
+    this.associationKeys.addAll(associationKeys ?? [directionReversed ? correctAnswer : questKey]);
+    this.correctAnswers.addAll(correctAnswers ?? [correctAnswer]);
   }
 
   @override
   String toString() {
-    return 'QuestData{knowledgeFieldName: $knowledgeFieldName, question: $question, questKey: $questKey, possibleAnswers: $possibleAnswers, correctAnswer: $correctAnswer, directionReversed: $directionReversed, actualAnswer: $actualAnswer}';
+    return 'QuestData{knowledgeFieldName: $knowledgeFieldName, question: $question, questKey: $questKey, possibleAnswers: $possibleAnswers, correctAnswer: $correctAnswer, directionReversed: $directionReversed, associationKeys: $associationKeys, correctAnswers: $correctAnswers, actualAnswer: $actualAnswer}';
   }
 }
 

@@ -90,6 +90,12 @@ class AssTraRuntimeData {
     box.put(dbEntryLastValueSettings, lastValueSetting.toString());
   }
 
+  /// persists a changed property of an already saved knowledge field (no new entry, hall of fame unchanged)
+  Future<void> updateKnowledgeField(KnowledgeField knowledgeField) async {
+    var box = await Hive.openBox(dbBoxNameKnowledge);
+    box.put(knowledgeField.getName(), knowledgeField);
+  }
+
   Future<void> saveKnowledgeField(KnowledgeField newKnowledgeField) async {
     bool createHighscoreListForArea = getKnowledgeFieldNames(newKnowledgeField.knowledgeArea).isEmpty;
     knowledgeFields.add(newKnowledgeField);
@@ -142,8 +148,9 @@ class AssTraRuntimeData {
   }
 
   Future<void> deleteAssociationLearned(String knowledgeFieldName, String keyToDelete) async {
-    associationsLearned.forwardsLearned[knowledgeFieldName]!.remove(keyToDelete);
-    associationsLearned.backwardsLearned[knowledgeFieldName]!.remove(keyToDelete);
+    // nothing learned yet in a direction: no list for the knowledge field
+    associationsLearned.forwardsLearned[knowledgeFieldName]?.remove(keyToDelete);
+    associationsLearned.backwardsLearned[knowledgeFieldName]?.remove(keyToDelete);
     var box = await Hive.openBox(dbBoxNameAssociationLearned);
     box.delete(dbBoxNameAssociationLearned);
     box.put(dbBoxNameAssociationLearned, associationsLearned.toString());

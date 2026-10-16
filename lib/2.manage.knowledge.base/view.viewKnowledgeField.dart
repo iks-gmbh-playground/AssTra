@@ -93,7 +93,14 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
               const SizedBox(height: 20),
               Center(child: AssTraStringUtil.markdownStringToSizedText22('*${widget.knowledgeField.getName()}*')),
               Center(child: AssTraStringUtil.markdownStringToSizedText22('(${widget.knowledgeField.keyValuePairs.length.toString()} associations)')),
-              const SizedBox(height: 20),
+              const SizedBox(height: 10),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                AssTraStringUtil.markdownStringToSizedText22(textTypeLabel),
+                const SizedBox(width: 10),
+                ElevatedButton.icon(onPressed: onToggleType, style: neutralButtonStyle,
+                    icon: Icon(widget.knowledgeField.getIcon()), label: Text(widget.knowledgeField.type)),
+              ]),
+              const SizedBox(height: 10),
               Row(children: [
                 const SizedBox(width: 10), const Icon(searchIcon, size: 44), const SizedBox(width: 10),
                 Expanded(child: AsstraStringInput(name: textKeyOrValue, initValue: '', onChanged: (value) => {applyTextFilter(value, context)})),
@@ -250,7 +257,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                     .then((ok) {
                       if (ok) {
                         widget.knowledgeField.deleteKeyValuePair(widget.associationsToDisplay.elementAt(0));
-                        appRuntimeData.saveKnowledgeField(widget.knowledgeField);
+                        appRuntimeData.updateKnowledgeField(widget.knowledgeField);
                         String keyToDelete = toDelete.split("-").elementAt(0).trim();
                         appRuntimeData.deleteAssociationLearned(widget.knowledgeField.getName(), keyToDelete);
                         widget.associationsToDisplay.remove(toDelete);
@@ -274,23 +281,23 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   void onPressAdd2(BuildContext context) {
     String enteredKey = inputFieldKey.getValue();
     String enteredValue = inputFieldValue.getValue();
-    // the value of the overwritten association itself does not count
-    var valueExists = widget.knowledgeField.doesValueExist(enteredValue)
-                      && widget.knowledgeField.keyValuePairs[enteredKey] != enteredValue;
-    if (widget.knowledgeField.type == KnowledgeFieldType.twoWay.name && valueExists) {
-      AssTraDialogUtil.showProblemBox(context, textInvalidValueProblemDialogTitle, textInvalidValueProblemDialogMessage.replaceFirst('<XY>', enteredValue));
-      return;
-    }
     if (widget.knowledgeField.doesKeyExist(enteredKey)
         && ! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterChange(enteredKey, enteredValue))) {
       AssTraDialogUtil.showProblemBox(context, textOverwriteProblemDialogTitle, textOverwriteProblemDialogMessage);
       return;
     }
     widget.knowledgeField.addKeyValuePairAsFirst(inputFieldKey.value, inputFieldValue.value);
-    appRuntimeData.saveKnowledgeField(widget.knowledgeField);
+    appRuntimeData.updateKnowledgeField(widget.knowledgeField);
     widget.associationsToDisplay.clear();
     widget.initAssociationsToDisplay();
     widget.isAddModeActive = false;
+    setState(() {});
+  }
+
+  void onToggleType() {
+    widget.knowledgeField.type = widget.knowledgeField.type == KnowledgeFieldType.twoWay.name
+        ? KnowledgeFieldType.oneWay.name : KnowledgeFieldType.twoWay.name;
+    appRuntimeData.updateKnowledgeField(widget.knowledgeField);
     setState(() {});
   }
 

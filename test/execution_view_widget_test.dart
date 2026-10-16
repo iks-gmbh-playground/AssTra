@@ -35,8 +35,9 @@ void main() {
     return field;
   }
 
+  /// [beforeFirstQuest] may prepare the execution state, the first quest is drawn afterwards
   Future<AssTraExecutionView> pumpExecution(WidgetTester tester, List<String> answers, {double textScale = 1.0, double width = 400, String template = 'What is <X>?', bool learning = false, int numberOfAnswersInQuest = 4,
-                                            DirectionMode direction = DirectionMode.forwards}) async {
+                                            DirectionMode direction = DirectionMode.forwards, void Function(AssTraExecutionView view)? beforeFirstQuest}) async {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -53,6 +54,7 @@ void main() {
         knowledgeFields: [field],
         execConfig: learning ? LearningConfig(direction, TrainingMode.muchKnowledge)
                              : TrainingConfig(direction, TrainingMode.muchKnowledge));
+    beforeFirstQuest?.call(view);
     await tester.pumpWidget(MaterialApp(
         home: MediaQuery(data: MediaQueryData(size: Size(width, 800), textScaler: TextScaler.linear(textScale)), child: view)));
     await tester.pump();
@@ -229,6 +231,138 @@ void main() {
     });
   });
 
+  group('backwards with ambiguous values', () {
+    final ambiguousAnswers = ['A', 'A', 'A', 'B', 'C', 'D'];
+
+    testWidgets('the drawn key is the only correct answer offered', (tester) async {
+      var view = await pumpExecution(tester, ambiguousAnswers, direction: DirectionMode.backwards);
+      var field = appRuntimeData.knowledgeFields.single;
+      for (var i = 0; i < 20; i++) {
+        var quest = view.questData;
+        expect(quest.directionReversed, isTrue);
+        expect(quest.associationKeys, [quest.correctAnswer]);
+        expect(field.keyValuePairs[quest.correctAnswer], quest.questKey);
+        var offeredWithAskedValue = quest.possibleAnswers.where((key) => field.keyValuePairs[key] == quest.questKey);
+        expect(offeredWithAskedValue, [quest.correctAnswer]);
+        expect(quest.possibleAnswers, hasLength(4));
+        await tester.tap(find.text(quest.correctAnswer));
+        await tester.pump(const Duration(seconds: 10));
+        expect(tester.takeException(), isNull);
+        if (view.keyValueActiveSubgroup.isEmpty && view.keyValuePassiveSubgroup.isEmpty) break;
+      }
+    });
+
+    testWidgets('training ends with all associations learned', (tester) async {
+      var view = await pumpExecution(tester, ambiguousAnswers, direction: DirectionMode.backwards);
+      for (var i = 0; i < 100 && (view.keyValueActiveSubgroup.isNotEmpty || view.keyValuePassiveSubgroup.isNotEmpty); i++) {
+        await tester.tap(find.text(view.questData.correctAnswer));
+        await tester.pump(const Duration(seconds: 10));
+      }
+      expect(view.keyValueActiveSubgroup, isEmpty);
+      expect(view.keyValuePassiveSubgroup, isEmpty);
+      expect(view.learnedAssociationKeysThisSession.toSet(), List.generate(6, (i) => 'key $i').toSet());
+      expect(appRuntimeData.associationsLearned.backwardsLearned['Key - Value']!.toSet(), List.generate(6, (i) => 'key $i').toSet());
+    });
+
+    testWidgets('few keys with another value give fewer answers', (tester) async {
+      var view = await pumpExecution(tester, ['A', 'A', 'A', 'A', 'B', 'C'], direction: DirectionMode.backwards, numberOfAnswersInQuest: 9);
+      var field = appRuntimeData.knowledgeFields.single;
+      var quest = view.questData;
+      var keysWithOtherValue = field.keyValuePairs.keys.where((key) => field.keyValuePairs[key] != quest.questKey).length;
+      expect(quest.possibleAnswers, hasLength(1 + keysWithOtherValue));
+    });
+
+    testWidgets('a wrong answer is collected for the drawn key', (tester) async {
+      var view = await pumpExecution(tester, ambiguousAnswers, direction: DirectionMode.backwards);
+      var quest = view.questData;
+      var wrongAnswer = quest.possibleAnswers.firstWhere((answer) => answer != quest.correctAnswer);
+      await tester.tap(find.text(wrongAnswer));
+      await tester.pump(const Duration(seconds: 10));
+      expect(view.wrongAssociationsThisSession.single.key, quest.correctAnswer);
+      expect(view.wrongAnswered.keys, [quest.correctAnswer]);
+    });
+
+    testWidgets('learning asks a value once for all its keys and shows all of them numbered', (tester) async {
+      var view = await pumpExecution(tester, ambiguousAnswers, learning: true, direction: DirectionMode.backwards);
+      String lastValue = '';
+      for (var i = 0; i < 20 && view.questData.questKey != 'A'; i++) {
+        expect(view.questData.questKey, isNot(lastValue)); // never the same value twice in a row
+        lastValue = view.questData.questKey;
+        await tester.tap(find.widgetWithText(ElevatedButton, textExecutionTellButton));
+        await tester.pump();
+        await tester.tap(find.widgetWithText(ElevatedButton, textExecutionWrongButton));
+        await tester.pump();
+      }
+      var quest = view.questData;
+      expect(quest.questKey, 'A');
+      expect(quest.associationKeys, ['key 0', 'key 1', 'key 2']);
+      await tester.tap(find.widgetWithText(ElevatedButton, textExecutionTellButton));
+      await tester.pump();
+      expect(find.textContaining('1. key 0, 2. key 1, 3. key 2', findRichText: true), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ElevatedButton, textExecutionCorrectButton));
+      await tester.pump();
+      expect(view.questOkCounter, 1);
+      for (var key in ['key 0', 'key 1', 'key 2']) {
+        expect(view.keysNumberCorrectlyAnsweredInSequence[key] ?? 0, greaterThan(0), reason: key);
+      }
+    });
+
+    testWidgets('learning mixed: the group fixes the direction of its keys, keys fixed forwards stay out', (tester) async {
+      var view = await pumpExecution(tester, ambiguousAnswers, learning: true, direction: DirectionMode.mixed,
+          beforeFirstQuest: (view) {
+            // key 0 was asked forwards before, key 1 backwards, key 2 not yet: the first quest is key 1
+            var all = Map.of(view.keyValueActiveSubgroup)..addAll(view.keyValuePassiveSubgroup);
+            view.keyValueActiveSubgroup..clear()..['key 1'] = 'A';
+            view.keyValuePassiveSubgroup..clear()..addAll(all)..remove('key 1');
+            view.keysNumberCorrectlyAnsweredDirection..['key 0'] = false..['key 1'] = true;
+          });
+      var quest = view.questData;
+      expect(quest.directionReversed, isTrue);
+      expect(quest.questKey, 'A');
+      expect(quest.associationKeys, ['key 1', 'key 2']);
+      expect(view.keysNumberCorrectlyAnsweredDirection['key 2'], isTrue);
+      expect(view.keysNumberCorrectlyAnsweredDirection['key 0'], isFalse);
+
+      // all keys of the value are shown, also the one asked forwards
+      await tester.tap(find.widgetWithText(ElevatedButton, textExecutionTellButton));
+      await tester.pump();
+      expect(find.textContaining('1. key 0, 2. key 1, 3. key 2', findRichText: true), findsOneWidget);
+
+      // later quests keep the fixed directions
+      for (var i = 0; i < 30; i++) {
+        await tester.tap(find.widgetWithText(ElevatedButton, textExecutionWrongButton));
+        await tester.pump();
+        quest = view.questData;
+        for (var key in quest.associationKeys) {
+          if (view.keysNumberCorrectlyAnsweredDirection.containsKey(key)) {
+            expect(quest.directionReversed, view.keysNumberCorrectlyAnsweredDirection[key], reason: key);
+          }
+        }
+        expect(quest.directionReversed && quest.associationKeys.contains('key 0'), isFalse);
+        await tester.tap(find.widgetWithText(ElevatedButton, textExecutionTellButton));
+        await tester.pump();
+      }
+    });
+
+    testWidgets('learning skips all keys of a value at once', (tester) async {
+      var view = await pumpExecution(tester, ambiguousAnswers, learning: true, direction: DirectionMode.backwards);
+      for (var i = 0; i < 20 && view.questData.questKey != 'A'; i++) {
+        await tester.tap(find.widgetWithText(ElevatedButton, textExecutionTellButton));
+        await tester.pump();
+        await tester.tap(find.widgetWithText(ElevatedButton, textExecutionWrongButton));
+        await tester.pump();
+      }
+      expect(view.questData.questKey, 'A');
+      await tester.tap(find.widgetWithText(ElevatedButton, textExecutionSkipButton));
+      await tester.pump();
+      expect(view.learnedAssociationKeysThisSession, containsAll(['key 0', 'key 1', 'key 2']));
+      for (var key in ['key 0', 'key 1', 'key 2']) {
+        expect(view.keyValueActiveSubgroup.containsKey(key) || view.keyValuePassiveSubgroup.containsKey(key), isFalse, reason: key);
+      }
+    });
+  });
+
   testWidgets('a game with several knowledge fields with different keys asks quests of all of them', (tester) async {
     await pumpExecution(tester, List.generate(4, (i) => 'answer $i'));
     var second = KnowledgeField('Area', 'Other', 'Thing', KnowledgeFieldType.oneWay.name, '', '');
@@ -298,6 +432,16 @@ void main() {
       expect(view.wrongAssociationsThisSession.single.key, quest.correctAnswer);
       expect(view.wrongAssociationsThisSession.single.value, quest.questKey);
       expect(view.wrongAssociationsThisSession.single.key, startsWith('key '));
+    });
+
+    testWidgets('learning backwards: a wrong rated value is collected for all keys sharing it', (tester) async {
+      var view = await pumpExecution(tester, ['A', 'A', 'B', 'C'], learning: true, direction: DirectionMode.backwards);
+      for (var i = 0; i < 20 && view.questData.questKey != 'A'; i++) {
+        await rateWrong(tester);
+      }
+      expect(view.questData.questKey, 'A');
+      await rateWrong(tester);
+      expect(view.wrongAssociationsThisSession.where((e) => e.value == 'A').map((e) => e.key).toSet(), {'key 0', 'key 1'});
     });
 
     testWidgets('recent errors mode asks the recent errors only, answers come from the complete field', (tester) async {

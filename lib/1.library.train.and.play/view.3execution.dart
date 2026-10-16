@@ -53,7 +53,7 @@ class AssTraExecutionView extends StatefulWidget {
   bool countNewStateCallAsNewQuest = true;
   late Timer countdownTimer;
   Duration timerDuration = const Duration(seconds: -1);
-  String keyInLastQuest = "";
+  List<String> keysInLastQuest = List.empty();
 
   AssTraExecutionView( {required this.knowledgeFields, required this.execConfig, this.recentErrorsMode = false, super.key}) {
     reInitCollections();
@@ -449,7 +449,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
   }
 
   Widget buildLearningAnswer() {
-    final answer = widget.questData.correctAnswer;
+    final answer = learningAnswerText(widget.questData.correctAnswers);
     return GestureDetector(
         onTap: () { if (truncatedAnswers.contains(answer)) AssTraDialogUtil.showFullTextBox(context, answer); },
         child: Container(
@@ -461,6 +461,12 @@ class _ExecutionState extends State<AssTraExecutionView> {
             width: double.infinity,
             child: Center(child: LayoutBuilder(builder: (context, constraints) =>
                 buildAnswerText(context, answer, const TextStyle(fontSize: kAnswerFontSize), constraints.maxWidth)))));
+  }
+
+  /// backwards several keys may share the asked value: all of them are shown, numbered
+  String learningAnswerText(List<String> correctAnswers) {
+    if (correctAnswers.length == 1) return correctAnswers.single;
+    return List.generate(correctAnswers.length, (i) => '${i + 1}. ${correctAnswers[i]}').join(', ');
   }
 
   void onTell() {
@@ -593,16 +599,15 @@ class _ExecutionState extends State<AssTraExecutionView> {
   }
 
   void skipAssociation(String pressedAnswer) {
-    String key = widget.questData.questKey;
-    if (widget.questData.directionReversed) {
-      key = widget.questData.correctAnswer;
-    }
     widget.questData.actualAnswer = pressedAnswer;
     widget.questOkCounter++;
-    // learned for this session only, deliberately not persisted via saveAssociationsLearned
-    widget.learnedAssociationKeysThisSession.add(widget.questData.questKey);
-    widget.keyValueActiveSubgroup.remove(key);
-    widget.keysNumberCorrectlyAnsweredInSequence.remove(key);
+    for (var key in widget.questData.associationKeys) {
+      // learned for this session only, deliberately not persisted via saveAssociationsLearned
+      widget.learnedAssociationKeysThisSession.add(key);
+      widget.keyValueActiveSubgroup.remove(key);
+      widget.keyValuePassiveSubgroup.remove(key);
+      widget.keysNumberCorrectlyAnsweredInSequence.remove(key);
+    }
     setState(() {});
     scheduleNextQuest();
   }
@@ -612,7 +617,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
     widget.questData.actualAnswer = actualAnswer;
     answerOk ??= widget.questData.correctAnswer == actualAnswer;
     if (answerOk) widget.questOkCounter++;
-    if (!answerOk) recordWrongAssociation();
+    if (!answerOk) recordWrongAssociations();
     if (widget.isEndlessQuiz) {
       saveEndlessQuizResult(answerOk);
     } else {
@@ -620,15 +625,16 @@ class _ExecutionState extends State<AssTraExecutionView> {
     }
   }
 
-  /// collects the association of the current quest for this session (once) and as recent error (persistent),
+  /// collects the associations of the current quest for this session (once) and as recent errors (persistent),
   /// training or playing the recent errors themselves leaves them unchanged
-  void recordWrongAssociation() {
+  void recordWrongAssociations() {
     String fieldName = widget.questData.knowledgeFieldName;
-    String key = widget.questData.directionReversed ? widget.questData.correctAnswer : widget.questData.questKey;
-    if (widget.wrongAssociationsThisSession.any((e) => e.knowledgeFieldName == fieldName && e.key == key)) return;
-    String value = appRuntimeData.getKnowledgeField(fieldName).keyValuePairs[key]!;
-    widget.wrongAssociationsThisSession.add(WrongAssociation(fieldName, key, value));
-    if (! widget.recentErrorsMode) appRuntimeData.addRecentError(fieldName, key);
+    for (var key in widget.questData.associationKeys) {
+      if (widget.wrongAssociationsThisSession.any((e) => e.knowledgeFieldName == fieldName && e.key == key)) continue;
+      String value = appRuntimeData.getKnowledgeField(fieldName).keyValuePairs[key]!;
+      widget.wrongAssociationsThisSession.add(WrongAssociation(fieldName, key, value));
+      if (! widget.recentErrorsMode) appRuntimeData.addRecentError(fieldName, key);
+    }
   }
 
   void saveEndlessQuizResult(bool answerOk) {
@@ -638,22 +644,19 @@ class _ExecutionState extends State<AssTraExecutionView> {
   }
 
   void storeTrainingResult(bool answerOk, String actualAnswer) {
-    String key = widget.questData.questKey;
-    if (widget.questData.directionReversed) {
-      key = widget.questData.correctAnswer;
-    }
+    for (var key in widget.questData.associationKeys) {
+      if ( ! widget.keysNumberCorrectlyAnsweredDirection.containsKey(key)) {
+        bool value = widget.questData.directionReversed;
+        widget.keysNumberCorrectlyAnsweredDirection.addEntries({key:value}.entries);
+      }
 
-    if ( ! widget.keysNumberCorrectlyAnsweredDirection.containsKey(key)) {
-      bool value = widget.questData.directionReversed;
-      widget.keysNumberCorrectlyAnsweredDirection.addEntries({key:value}.entries);
-    }
-
-    if (answerOk) {
-      increaseNumberInMap(widget.keysNumberCorrectlyAnsweredInSequence, key);
-      checkLearnSuccess(key);
-    } else {
-      increaseNumberInMap(widget.wrongAnswered, key);
-      resetNumberCorrectAnsweredInSequence(key);
+      if (answerOk) {
+        increaseNumberInMap(widget.keysNumberCorrectlyAnsweredInSequence, key);
+        checkLearnSuccess(key);
+      } else {
+        increaseNumberInMap(widget.wrongAnswered, key);
+        resetNumberCorrectAnsweredInSequence(key);
+      }
     }
   }
 
@@ -661,8 +664,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
   void startNewQuestOrExit() {
     bool doneWithExecution = false;
     if (widget.isPlaying) {
-      var removed = widget.keyValueActiveSubgroup.remove(widget.questData.questKey);
-      removed ??= widget.keyValueActiveSubgroup.remove(widget.questData.correctAnswer);
+      widget.questData.associationKeys.forEach(widget.keyValueActiveSubgroup.remove);
       doneWithExecution = checkPlayingDone();
     } else {
       doneWithExecution = widget.keyValueActiveSubgroup.isEmpty && widget.keyValuePassiveSubgroup.isEmpty;
@@ -690,48 +692,60 @@ class _ExecutionState extends State<AssTraExecutionView> {
     var activeKeyValuePairs = widget.keyValueActiveSubgroup;
     // several knowledge fields: the active subgroup holds the first field only, the quest must come from the chosen one
     if (widget.isEndlessQuiz || (widget.isPlaying && widget.knowledgeFields.length > 1)) activeKeyValuePairs = knowledgeField.keyValuePairs;
-    List<String> questAnswers = List.empty(growable: true);
 
-    String questKey = widget.keyInLastQuest;
-    if (activeKeyValuePairs.length == 1) {
-      index = 0;
-      questKey = activeKeyValuePairs.keys.elementAt(index);
-    } else {
-      while (questKey == widget.keyInLastQuest || questKey.isEmpty) {
-        index = widget.random.nextInt(activeKeyValuePairs.length);
-        questKey = activeKeyValuePairs.keys.elementAt(index);
-      }
-    }
-
-    widget.keyInLastQuest = questKey; // always the forward key, independent of the quest direction
-    bool reversedDirection = isDirectionReversed(knowledgeField.type, questKey);
+    String associationKey = drawAssociationKey(activeKeyValuePairs);
+    String associationValue = knowledgeField.keyValuePairs[associationKey]!;
+    bool reversedDirection = isDirectionReversed(knowledgeField.type, associationKey);
+    List<String> associationKeys = [associationKey];
+    String questKey = associationKey;
+    String correctAnswer = associationValue;
+    List<String> correctAnswers = [associationValue];
+    List<String> wrongAnswerCandidates;
     if (reversedDirection) {
-      allKeyValuePairs = allKeyValuePairs.map( (k, v) => MapEntry(v, k) );
-      questKey = knowledgeField.keyValuePairs[questKey]!;
+      // several keys may share the asked value: the drawn key is the correct answer, the others are never offered as wrong answers
+      questKey = associationValue;
+      correctAnswer = associationKey;
+      correctAnswers = allKeyValuePairs.keys.where((key) => allKeyValuePairs[key] == associationValue).toList();
+      wrongAnswerCandidates = allKeyValuePairs.keys.where((key) => allKeyValuePairs[key] != associationValue).toList();
+      if (widget.isLearning) associationKeys = findBackwardsLearningGroup(knowledgeField, associationKey);
+    } else {
+      wrongAnswerCandidates = allKeyValuePairs.values.where((value) => value != associationValue).toSet().toList();
     }
+    widget.keysInLastQuest = associationKeys;
 
-    String questCorrectValue = allKeyValuePairs[questKey]!;
-    questAnswers.add(questCorrectValue);
-    // fields with few distinct values get fewer answers, otherwise the loop below would never end
-    var numberOfAnswers = min(appRuntimeData.appConfigData.getNumberOfAnswersInQuest(), allKeyValuePairs.values.toSet().length);
-    var numberOfWrongAnswersNeeded = numberOfAnswers-1;
-    String value = questCorrectValue;
-
-    for (var i=0; i<numberOfWrongAnswersNeeded; i++) {
-      while (questAnswers.contains(value)) {
-        index = widget.random.nextInt(allKeyValuePairs.length);
-        String key = allKeyValuePairs.keys.elementAt(index);
-        value = allKeyValuePairs[key]!;
-      }
-      questAnswers.add(value);
-    }
+    // fields with few distinct values get fewer answers
+    wrongAnswerCandidates.shuffle(widget.random);
+    var numberOfWrongAnswers = min(appRuntimeData.appConfigData.getNumberOfAnswersInQuest() - 1, wrongAnswerCandidates.length);
+    List<String> questAnswers = [correctAnswer, ...wrongAnswerCandidates.take(numberOfWrongAnswers)];
 
     String question = knowledgeField.getForwardQuestion(questKey);
     if (reversedDirection) question = knowledgeField.getBackwardQuestion(questKey);
 
     questAnswers.shuffle(widget.random);
     return QuestData(knowledgeField.getName(), question, questKey,
-                     questAnswers, questCorrectValue, reversedDirection);
+                     questAnswers, correctAnswer, reversedDirection,
+                     associationKeys: associationKeys, correctAnswers: correctAnswers);
+  }
+
+  /// not the same association (learning backwards: the same group) twice in a row, if there is an alternative
+  String drawAssociationKey(Map<String,String> activeKeyValuePairs) {
+    var candidates = activeKeyValuePairs.keys.where((key) => !widget.keysInLastQuest.contains(key)).toList();
+    if (candidates.isEmpty) candidates = activeKeyValuePairs.keys.toList();
+    return candidates.elementAt(widget.random.nextInt(candidates.length));
+  }
+
+  /// Learning backwards asks a value once for all keys sharing it, as far as they are still to be learned backwards.
+  /// Their direction is fixed together, so in mixed mode none of them is asked forwards later.
+  List<String> findBackwardsLearningGroup(KnowledgeField knowledgeField, String associationKey) {
+    String value = knowledgeField.keyValuePairs[associationKey]!;
+    List<String> group = knowledgeField.keyValuePairs.keys.where((key) => key == associationKey
+        || (knowledgeField.keyValuePairs[key] == value
+            && (widget.keyValueActiveSubgroup.containsKey(key) || widget.keyValuePassiveSubgroup.containsKey(key))
+            && widget.keysNumberCorrectlyAnsweredDirection[key] != false)).toList();
+    for (var key in group) {
+      widget.keysNumberCorrectlyAnsweredDirection.putIfAbsent(key, () => true);
+    }
+    return group;
   }
 
   bool isDirectionReversed(String type, String key) {
@@ -810,7 +824,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
     print("-----------------");
 */
     if (appRuntimeData.appConfigData.getNumberOfCorrectAnswersToJudgeLearned() == numberOfCorrectAnswersInSequence) {
-      widget.learnedAssociationKeysThisSession.add(widget.questData.questKey);
+      widget.learnedAssociationKeysThisSession.add(learnedAssociationKey);
       // recent errors are learned for this session only
       if (! widget.recentErrorsMode) {
         appRuntimeData.saveAssociationsLearned(widget.questData.knowledgeFieldName,
@@ -818,6 +832,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
                                                learnedAssociationKey);
       }
       widget.keyValueActiveSubgroup.remove(learnedAssociationKey);
+      widget.keyValuePassiveSubgroup.remove(learnedAssociationKey); // learning backwards: shares its value with the asked key
       widget.keysNumberCorrectlyAnsweredInSequence.remove(learnedAssociationKey);
     }
   }

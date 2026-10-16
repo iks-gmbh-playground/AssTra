@@ -1,5 +1,5 @@
 const textMainmenuGotoAbout = 'read *about* AssTra';
-const textAboutPreText='How can an ass (the animal not the body part!) reach for the stars (lat. astra)? No idea, but training and knowledge might help.';
+const textAboutPreText='How can an ass (the animal not the body part!) reach for the stars (lat. astra)? No idea, but learning, training and knowledge might help.';
 const textAboutTitle='*About AssTra*';
 const textAboutVersion='v0.2';
 const textAboutBackButton='Back';
@@ -11,11 +11,11 @@ const textPoweredBy='''AssTra is powered by IKS GmbH
 
 const textAboutDescription='''AssTra stands for *Association Trainer*. It works that way:
 
-  a) For an interesting knowledge field create a text file which contains associations as pairs of data items
+  a) For an interesting knowledge field create a text file which contains associations as pairs of data items (e.g. country - capital)
   
   b) Import this file as new Knowledge Field into the library of AssTra
   
-  c) Train those associations with Asstra like using a set of flash cards
+  c) Learn those associations with Asstra or train them like using a set of flash cards
   
   d) Play AssTra like playing a quiz, which gives you a rating
   
@@ -44,12 +44,12 @@ The first data item of an association is called *key*, the second *value*.
 
 const textAboutFAQ_2_Title='FAQ 2. What is the direction of an association?';
 const textAboutFAQ_2_Text='''
-When you have a key and are looking for a value, then you follow the *forward* direction. The *backward* direction (finding the key for a given value) is only available, if each key has its own (unambiguous) value. 
+When you have a key and are looking for a value, then you follow the *forward* direction. In the *backward* direction you are looking for the key of a given value. Several keys may share the same value: a quest then offers only one of them as answer, learning shows all of them.
 ''';
 
 const textAboutFAQ_3_Title='FAQ 3. What is a Knowledge Field?';
 const textAboutFAQ_3_Text='''
-In AssTra this is a collection of associations for topics as mentioned in FAQ 1. A Knowledge Field is defined by the combination of key name and value name. Knowledge Fields for which the backward direction is not available (see FAQ 2) are labelled as one-way. Otherwise two-way. 
+In AssTra this is a collection of associations for topics as mentioned in FAQ 1. A Knowledge Field is defined by the combination of key name and value name. Knowledge Fields that are played in forward direction only are labelled as one-way, otherwise two-way. A Knowledge Field imported without backward question is one-way. You can switch the type when importing and when viewing the Knowledge Field.
 ''';
 
 const textAboutFAQ_4_Title='FAQ 4. What is a Knowledge Area?';
@@ -65,7 +65,7 @@ Those three Knowledge Fields could represent the Knowledge Area 'Physics'. You d
 
 const textAboutFAQ_5_Title='FAQ 5. What must an import file look like?';
 const textAboutFAQ_5_Text='''
-The *first line* must contains the area of the Knowledge Field and the *second line* key name and value name separated by a hash tag. The *third line* represents the question that is asked in the forward direction, the *fourth line* the question for the backward question. For oneWay-KnowledgeFields the third line is supposed to be empty. The following lines contain the data item pairs separated by the # symbol. It is recommended to have at least 10 associations in your knowledge field.
+The *first line* must contains the area of the Knowledge Field and the *second line* key name and value name separated by a hash tag. The *third line* represents the question that is asked in the forward direction, the *fourth line* the question for the backward question. For oneWay-KnowledgeFields the fourth line is supposed to be empty. The following lines contain the data item pairs separated by the # symbol. It is recommended to have at least 10 associations in your knowledge field.
 
 *For example:*
 chemistry

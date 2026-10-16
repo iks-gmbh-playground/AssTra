@@ -19,7 +19,7 @@ class KnowledgeField {
   @HiveField(4)
   late final String valueName;
   @HiveField(5)
-  late final String type;
+  late String type;
   @HiveField(6)
   final Map<String,String> keyValuePairs = {};
 
@@ -48,10 +48,6 @@ class KnowledgeField {
 
   bool doesKeyExist(String key) {
     return keyValuePairs.containsKey(key);
-  }
-
-  bool doesValueExist(String value) {
-    return keyValuePairs.containsValue(value);
   }
 
   String getAssociationAsString(int index) {
@@ -125,10 +121,6 @@ class KnowledgeField {
       return ValidationResult.tooFewElements;
     }
 
-    if (type == KnowledgeFieldType.twoWay.name && ! areValuesUnique()) {
-      return ValidationResult.oneToOneAssociationBroken;
-    }
-
     return ValidationResult.ok;
   }
 
@@ -150,20 +142,6 @@ class KnowledgeField {
   // more distinct values than the minimal number of answers in a quest
   static bool hasEnoughDistinctValues(int numberOfDistinctValues) {
     return numberOfDistinctValues > minAnswersInQuestAllowed;
-  }
-
-  bool areValuesUnique() {
-    List uniqueValues = List.empty(growable: true);
-    keyValuePairs.values.where((element) => !uniqueValues.contains(element)).forEach((element) {uniqueValues.add(element);});
-    return uniqueValues.length == keyValuePairs.length;
-  }
-
-  // values used by more than one key, each with the keys using it
-  Map<String, List<String>> getAmbiguousValues() {
-    Map<String, List<String>> keysPerValue = {};
-    keyValuePairs.forEach((key, value) { keysPerValue.putIfAbsent(value, () => List.empty(growable: true)).add(key); });
-    keysPerValue.removeWhere((value, keys) => keys.length < 2);
-    return keysPerValue;
   }
 
   @override
@@ -193,11 +171,16 @@ class KnowledgeField {
 
   List<String> toKeyValuePair(String line) => line.split(propertySeparator);
 
+  /// a field without backward question is one-way, also ambiguous values allow both directions
   String determineDirectionType() {
-    if (areValuesUnique()) {
-      return KnowledgeFieldType.twoWay.name;
+    return directionTypeFor(questionTemplateBackwards);
+  }
+
+  static String directionTypeFor(String questionTemplateBackwards) {
+    if (questionTemplateBackwards.trim().isEmpty) {
+      return KnowledgeFieldType.oneWay.name;
     }
-    return KnowledgeFieldType.oneWay.name;
+    return KnowledgeFieldType.twoWay.name;
   }
 
   List<String> getKeyMatches(String searchString) {

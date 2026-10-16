@@ -18,6 +18,8 @@ class AssTraImportView extends StatelessWidget {
   late AsstraStringInput valueNameInput;
   late AsstraStringInput forwardQuestionInput;
   late AsstraStringInput backwardQuestionInput;
+  /// follows the backwards question (empty: one-way), can be switched explicitly as well
+  final ValueNotifier<String> type = ValueNotifier(KnowledgeFieldType.oneWay.name);
 
   AssTraImportView(this.knowledgeField, {super.key}) {
     setKnowledgeField(knowledgeField);
@@ -25,11 +27,17 @@ class AssTraImportView extends StatelessWidget {
 
   setKnowledgeField(KnowledgeField aKnowledgeField) {
     knowledgeField = aKnowledgeField;
+    type.value = knowledgeField.type;
     areaNameInput = AsstraStringInput(name: 'Key Name', initValue: knowledgeField.knowledgeArea);
     keyNameInput = AsstraStringInput(name: 'Key Name', initValue: knowledgeField.keyName);
     valueNameInput = AsstraStringInput(name: 'Value Name', initValue: knowledgeField.valueName);
     forwardQuestionInput = AsstraStringInput(name: 'Forwards Question', initValue: knowledgeField.questionTemplateForward);
-    backwardQuestionInput = AsstraStringInput(name: 'Backwards Question', initValue: knowledgeField.questionTemplateBackwards);
+    backwardQuestionInput = AsstraStringInput(name: 'Backwards Question', initValue: knowledgeField.questionTemplateBackwards,
+                                              onChanged: (value) => type.value = KnowledgeField.directionTypeFor(value));
+  }
+
+  void toggleType() {
+    type.value = type.value == KnowledgeFieldType.twoWay.name ? KnowledgeFieldType.oneWay.name : KnowledgeFieldType.twoWay.name;
   }
 
   @override
@@ -55,15 +63,13 @@ class AssTraImportView extends StatelessWidget {
               const SizedBox(height: 20),
               forwardQuestionInput,
               const SizedBox(height: 20),
-              Visibility(
-                visible: knowledgeField.questionTemplateBackwards.isNotEmpty,
-                  child: backwardQuestionInput
-              ),
+              backwardQuestionInput,
               const SizedBox(height: 10),
-              Row(children: [
-                Expanded (flex: 80, child: FieldDisplay('Type:', knowledgeField.type, standardTextStyle, 170, 30, Colors.white10, '')),
-                Expanded (flex: 20, child: Icon(knowledgeField.getIcon())),
-                ]),
+              ValueListenableBuilder<String>(valueListenable: type, builder: (context, currentType, child) => Row(children: [
+                Expanded (flex: 80, child: FieldDisplay(textTypeLabel, currentType, standardTextStyle, 170, 30, Colors.white10, '')),
+                Expanded (flex: 20, child: IconButton(onPressed: toggleType,
+                    icon: Icon(currentType == KnowledgeFieldType.twoWay.name ? twoWayArrow : oneWayArrow))),
+                ])),
               const SizedBox(height: 20),
               FieldDisplay('# Associations:', knowledgeField.keyValuePairs.length.toString(), standardTextStyle, 170, 30, Colors.white10, ''),
               const SizedBox(height: 30),
@@ -119,7 +125,7 @@ class AssTraImportView extends StatelessWidget {
   onPressOk(BuildContext context) {
     KnowledgeField newKnowledgeField = KnowledgeField(areaNameInput.value,
                                                       keyNameInput.value, valueNameInput.value,
-                                                      knowledgeField.type,
+                                                      type.value,
                                                       forwardQuestionInput.value, backwardQuestionInput.value);
     knowledgeField.keyValuePairs.forEach((key, value) {newKnowledgeField.addKeyValuePair(key, value);});
     bool isNew = appRuntimeData.isKnowledgeFieldNew(newKnowledgeField);
