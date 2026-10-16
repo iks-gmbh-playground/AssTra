@@ -65,7 +65,7 @@ Those three Knowledge Fields could represent the Knowledge Area 'Physics'. You d
 
 const textAboutFAQ_5_Title='FAQ 5. What must an import file look like?';
 const textAboutFAQ_5_Text='''
-The *first line* must contains the area of the Knowledge Field and the *second line* key name and value name separated by a hash tag. The *third line* represents the question that is asked in the forward direction, the *fourth line* the question for the backward question. For oneWay-KnowledgeFields the fourth line is supposed to be empty. The following lines contain the data item pairs separated by the # symbol. It is recommended to have at least 10 associations in your knowledge field.
+The *first line* must contains the area of the Knowledge Field and the *second line* key name and value name separated by a hash tag. The *third line* represents the question that is asked in the forward direction, the *fourth line* the question for the backward question. For oneWay-KnowledgeFields the fourth line is supposed to be empty. The following lines contain the data item pairs separated by the # symbol. An import file that contains both a key with several values and a value with several keys is not valid. If only keys have several values, the file can only be imported reversed: keys become values and vice versa. It is recommended to have at least 10 associations in your knowledge field.
 
 *For example:*
 chemistry

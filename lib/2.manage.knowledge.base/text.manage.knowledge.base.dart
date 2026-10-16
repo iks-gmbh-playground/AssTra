@@ -10,7 +10,13 @@ const textViewModifySelection = 'Choose to view / modify:';
 
 const textImportSubtitle = 'Import Knowledge Field';
 
+const textImportCheckDataOf = 'Check import data of';
+const textImportCheckReversedDataOf = 'Check reversed data of';
 const textImportTooViewAssociations = 'Too few associations!';
+const textImportFormatProblem = 'This import file has at least one format problem and cannot be used for import.';
+const textImportAmbiguousBothDirections = "The file contains both ambiguous keys and ambiguous values. This kind of data is not allowed. Example:\nThe key '<K>' has several values: '<KV>'.\nThe value '<V>' has several keys: '<VK>'.";
+const textImportAmbiguousKeys = 'This import file has ambiguous keys, which can only be handled, when you allow AssTra to reverse the direction. Example:';
+const textImportReverseButtonText = 'Reverse';
 
 const textExportOkDialogTitle = "Export successful!";
 const textExportOkDialogMessage = "Export file *<XY>* has been saved.";

@@ -195,10 +195,11 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
       String fileContent = await file.readAsString();
       await AssTraIoUtil.clearPickedFiles(file);
       KnowledgeField toReturn = KnowledgeField.formString(fileContent);
+      toReturn.importFileName = file.uri.pathSegments.last;
       return Future.value(toReturn);
     } catch (exception) {
       KnowledgeField toReturn = KnowledgeField.empty();
-      toReturn.addKeyValuePair("Error", "Invalid file format!");
+      toReturn.addKeyValuePair("Error", textImportFormatProblem);
       return Future.value(toReturn);
     }
   }

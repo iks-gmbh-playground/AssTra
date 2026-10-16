@@ -101,6 +101,62 @@ void main() {
     expect(KnowledgeField.formString('$header   $data').type, KnowledgeFieldType.oneWay.name);
   });
 
+  test('an import file may be ambiguous in one direction only', () {
+    const header = 'Geography\nCountry # Continent\nOn which continent is <>?\nName a country in <>!\n';
+    const data = 'Brasilien # Südamerika\nIsland # Europa\nChina # Asien\nAustralien # Ozeanien\n';
+
+    KnowledgeField sharedValue = KnowledgeField.formString('$header${data}Peru # Südamerika');
+    expect(sharedValue.ambiguousKeyExample, isNull);
+    expect(sharedValue.ambiguousValueExample!.key, 'Südamerika');
+    expect(sharedValue.ambiguousValueExample!.value, {'Brasilien', 'Peru'});
+    expect(sharedValue.validate(), ValidationResult.ok);
+
+    KnowledgeField sharedKey = KnowledgeField.formString('$header${data}China # Antarktis');
+    expect(sharedKey.ambiguousKeyExample!.key, 'China');
+    expect(sharedKey.ambiguousKeyExample!.value, {'Asien', 'Antarktis'});
+    expect(sharedKey.ambiguousValueExample, isNull);
+    expect(sharedKey.validate(), ValidationResult.ok);
+
+    // identical lines are no ambiguity
+    expect(KnowledgeField.formString('$header${data}China # Asien').ambiguousKeyExample, isNull);
+
+    KnowledgeField both = KnowledgeField.formString('$header${data}Peru # Südamerika\nChina # Antarktis');
+    expect(both.isAmbiguousInBothDirections(), isTrue);
+    expect(both.validate(), ValidationResult.ambiguousBothDirections);
+  });
+
+  test('a reversed import keeps all lines, also those with an ambiguous key', () {
+    KnowledgeField original = KnowledgeField.formString('Geography\nContinent # Country\nName a country in <>!\nOn which continent is <>?\n'
+        'Südamerika # Brasilien\nSüdamerika # Peru\nEuropa # Island\nAsien # China\nAsien # China');
+    expect(original.isAmbiguousInForwardDirectionOnly(), isTrue);
+    expect(original.keyValuePairs, hasLength(3)); // only the last value of a key
+
+    KnowledgeField reversed = original.reversed();
+    expect(reversed.knowledgeArea, 'Geography');
+    expect(reversed.getName(), 'Country - Continent');
+    expect(reversed.questionTemplateForward, 'On which continent is <>?');
+    expect(reversed.questionTemplateBackwards, 'Name a country in <>!');
+    expect(reversed.type, KnowledgeFieldType.twoWay.name);
+    expect(reversed.keyValuePairs, {'Brasilien': 'Südamerika', 'Peru': 'Südamerika', 'Island': 'Europa', 'China': 'Asien'});
+    expect(reversed.isAmbiguousInForwardDirectionOnly(), isFalse);
+    expect(reversed.ambiguousValueExample!.key, 'Südamerika');
+    expect(reversed.validate(), ValidationResult.ok);
+
+    // changed header data is swapped instead of the imported one
+    KnowledgeField reversedChanged = original.reversed(area: 'Geo', keyName: 'Kontinent', valueName: 'Land',
+                                                       questionForward: '', questionBackwards: 'Wo liegt <>?');
+    expect(reversedChanged.knowledgeArea, 'Geo');
+    expect(reversedChanged.getName(), 'Land - Kontinent');
+    expect(reversedChanged.questionTemplateForward, 'Wo liegt <>?');
+    expect(reversedChanged.questionTemplateBackwards, '');
+    expect(reversedChanged.type, KnowledgeFieldType.oneWay.name);
+    expect(reversedChanged.keyValuePairs, hasLength(4));
+
+    // without forward question the reversed field has no backward question
+    expect(KnowledgeField.formString('Geography\nContinent # Country\n\nOn which continent is <>?\nAsien # China').reversed().type,
+           KnowledgeFieldType.oneWay.name);
+  });
+
   test('transform KnowledgeField to String', () {
     KnowledgeField knowledgeField = KnowledgeField('Area', 'Land', 'Kontinent', KnowledgeFieldType.twoWay.name, 'Q1?', 'Q2?');
     knowledgeField.put('China', 'Asien');

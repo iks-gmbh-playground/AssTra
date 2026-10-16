@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
+import 'package:asstra/2.manage.knowledge.base/text.manage.knowledge.base.dart';
 import 'package:asstra/2.manage.knowledge.base/view.importKnowledgeField.dart';
 import 'package:asstra/2.manage.knowledge.base/view.viewKnowledgeField.dart';
 import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
@@ -107,6 +108,111 @@ void main() {
       await tester.pump();
       expect(find.text(twoWay), findsOneWidget);
       expect(view.type.value, twoWay);
+    });
+
+    testWidgets('a file ambiguous in both directions is rejected with an example for each direction', (tester) async {
+      initRuntimeData([]);
+      var field = KnowledgeField.formString('Geography\nCountry # Continent\nOn which continent is <>?\nName a country in <>!\n'
+          'Brasilien # Südamerika\nPeru # Südamerika\nIsland # Europa\nChina # Asien\nChina # Antarktis\nAustralien # Ozeanien');
+      await pumpView(tester, AssTraImportView(field));
+      expect(tester.takeException(), isNull);
+      expect(find.widgetWithText(ElevatedButton, textMainOkButtonText), findsNothing);
+      expect(find.text("The file contains both ambiguous keys and ambiguous values. This kind of data is not allowed. Example:\n"
+          "The key 'China' has several values: 'Asien', 'Antarktis'.\n"
+          "The value 'Südamerika' has several keys: 'Brasilien', 'Peru'."), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, textImportReverseButtonText), findsNothing);
+      expect(find.widgetWithText(ElevatedButton, textMainCancelButtonText), findsOneWidget);
+      // only key name and value name are shown
+      expect(find.byType(AsstraStringInput), findsNWidgets(2));
+      expect(find.widgetWithText(TextFormField, 'Country'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Continent'), findsOneWidget);
+      expect(find.text(textTypeLabel), findsNothing);
+      expect(find.text('# Associations:'), findsNothing);
+    });
+
+    testWidgets('a file with format problem shows only the error message and Cancel', (tester) async {
+      initRuntimeData([]);
+      var field = KnowledgeField.empty();
+      field.addKeyValuePair('Error', textImportFormatProblem);
+      await pumpView(tester, AssTraImportView(field));
+      expect(tester.takeException(), isNull);
+      expect(find.text(textImportFormatProblem), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, textMainCancelButtonText), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, textMainOkButtonText), findsNothing);
+      expect(find.byType(AsstraStringInput), findsNothing);
+      expect(find.textContaining(textImportCheckDataOf), findsNothing);
+      expect(find.text('# Associations:'), findsNothing);
+    });
+
+    testWidgets('the page scrolls if the screen is too small, error messages have a margin', (tester) async {
+      initRuntimeData([]);
+      var field = KnowledgeField.formString('Geography\nCountry # Continent\nOn which continent is <>?\nName a country in <>!\n'
+          'Brasilien # Südamerika\nPeru # Südamerika\nIsland # Europa\nChina # Asien\nChina # Antarktis\nAustralien # Ozeanien');
+      tester.view.physicalSize = const Size(800, 500);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(home: AssTraImportView(field)));
+      await tester.pump();
+      expect(tester.takeException(), isNull); // no overflow
+
+      Finder cancelButton = find.widgetWithText(ElevatedButton, textMainCancelButtonText);
+      expect(tester.getTopLeft(cancelButton).dy, greaterThan(500));
+      await tester.scrollUntilVisible(cancelButton, 100, scrollable: find.byType(Scrollable).last);
+      expect(tester.getTopLeft(cancelButton).dy, lessThan(500));
+
+      Finder message = find.textContaining('both ambiguous keys and ambiguous values');
+      expect(tester.getTopLeft(message).dx, greaterThanOrEqualTo(16));
+      expect(tester.getTopRight(message).dx, lessThanOrEqualTo(800 - 16));
+    });
+
+    testWidgets('the title names the import file, not the area', (tester) async {
+      initRuntimeData([]);
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      field.importFileName = 'countries.dat';
+      await pumpView(tester, AssTraImportView(field));
+      expect(find.textContaining('$textImportCheckDataOf\ncountries.dat', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Geography', findRichText: true), findsNothing);
+    });
+
+    testWidgets('a file with ambiguous keys shows examples and can only be reversed', (tester) async {
+      initRuntimeData([]);
+      var field = KnowledgeField.formString('Geography\nContinent # Country\nName a country in <>!\nOn which continent is <>?\n'
+          'Südamerika # Brasilien\nSüdamerika # Peru\nEuropa # Island\nAsien # China\nOzeanien # Australien');
+      field.importFileName = 'continents.dat';
+      await pumpView(tester, AssTraImportView(field));
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('$textImportCheckDataOf\ncontinents.dat', findRichText: true), findsOneWidget);
+      expect(find.text(textImportAmbiguousKeys), findsOneWidget);
+      expect(tester.widget<Text>(find.text('Südamerika # Brasilien\nSüdamerika # Peru')).style!.color, Colors.red);
+      expect(tester.widget<Text>(find.text('Brasilien # Südamerika\nPeru # Südamerika')).style!.color, Colors.green.shade700);
+      // only key name and value name, no import as it is
+      expect(find.byType(AsstraStringInput), findsNWidgets(2));
+      expect(find.text('# Associations:'), findsNothing);
+      expect(find.widgetWithText(ElevatedButton, textMainOkButtonText), findsNothing);
+      expect(find.widgetWithText(ElevatedButton, textImportReverseButtonText), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, textMainCancelButtonText), findsOneWidget);
+
+      // inputs changed before reversing are taken over and swapped
+      await tester.enterText(find.widgetWithText(TextFormField, 'Country'), 'State');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textImportReverseButtonText));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('$textImportCheckReversedDataOf\ncontinents.dat', findRichText: true), findsOneWidget);
+      expect(find.text(textImportAmbiguousKeys), findsNothing);
+      expect(find.widgetWithText(ElevatedButton, textImportReverseButtonText), findsNothing);
+      expect(find.widgetWithText(ElevatedButton, textMainOkButtonText), findsOneWidget);
+      expect(find.text('5'), findsOneWidget); // # Associations
+
+      List<String> inputValues = tester.widgetList<AsstraStringInput>(find.byType(AsstraStringInput)).map((input) => input.value).toList();
+      expect(inputValues, ['State', 'Continent', 'On which continent is <>?', 'Name a country in <>!']);
+    });
+
+    testWidgets('a file without ambiguous keys offers no reversal', (tester) async {
+      initRuntimeData([]);
+      await pumpView(tester, AssTraImportView(fieldWithAmbiguousValues('Name a country in <>!')));
+      expect(find.widgetWithText(ElevatedButton, textImportReverseButtonText), findsNothing);
+      expect(find.textContaining('several values'), findsNothing);
     });
   });
 

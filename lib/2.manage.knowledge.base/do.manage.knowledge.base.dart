@@ -22,6 +22,11 @@ class KnowledgeField {
   late String type;
   @HiveField(6)
   final Map<String,String> keyValuePairs = {};
+  /// import only, not persisted: all lines of the import file, a key with several values and a value with several keys found in it
+  final List<MapEntry<String,String>> importedPairs = [];
+  String importFileName = '';
+  MapEntry<String, Set<String>>? ambiguousKeyExample;
+  MapEntry<String, Set<String>>? ambiguousValueExample;
 
   KnowledgeField(this.knowledgeArea, this.keyName, this.valueName, this.type, this.questionTemplateForward, this.questionTemplateBackwards);
 
@@ -68,8 +73,57 @@ class KnowledgeField {
     lines.removeAt(2);
     lines.removeAt(1);
     lines.removeAt(0);
-    for (var line in lines) {addAsKeyValuePair(line);}
+    for (var line in lines) {
+      MapEntry<String,String>? pair = addAsKeyValuePair(line);
+      if (pair != null) importedPairs.add(pair);
+    }
+    determineAmbiguities();
     type = determineDirectionType();
+  }
+
+  /// key and value, key name and value name as well as both questions swapped, based on all imported lines;
+  /// header data changed in the import view replaces the imported one before swapping
+  KnowledgeField reversed({String? area, String? keyName, String? valueName, String? questionForward, String? questionBackwards}) {
+    questionForward ??= questionTemplateForward;
+    questionBackwards ??= questionTemplateBackwards;
+    KnowledgeField toReturn = KnowledgeField(area ?? knowledgeArea, valueName ?? this.valueName, keyName ?? this.keyName,
+                                             directionTypeFor(questionForward), questionBackwards, questionForward);
+    toReturn.importFileName = importFileName;
+    for (var pair in importedPairs) {
+      toReturn.addKeyValuePair(pair.value, pair.key);
+      toReturn.importedPairs.add(MapEntry(pair.value, pair.key));
+    }
+    toReturn.determineAmbiguities();
+    return toReturn;
+  }
+
+  // the map keeps only the last value of a key, so the ambiguities are collected from all imported lines
+  void determineAmbiguities() {
+    Map<String, Set<String>> valuesPerKey = {};
+    Map<String, Set<String>> keysPerValue = {};
+    for (var pair in importedPairs) {
+      valuesPerKey.putIfAbsent(pair.key, () => {}).add(pair.value);
+      keysPerValue.putIfAbsent(pair.value, () => {}).add(pair.key);
+    }
+    ambiguousKeyExample = firstAmbiguity(valuesPerKey);
+    ambiguousValueExample = firstAmbiguity(keysPerValue);
+  }
+
+  static MapEntry<String, Set<String>>? firstAmbiguity(Map<String, Set<String>> map) {
+    for (var entry in map.entries) {
+      if (entry.value.length > 1) return entry;
+    }
+    return null;
+  }
+
+  /// an import file may be ambiguous in one direction only
+  bool isAmbiguousInBothDirections() {
+    return ambiguousKeyExample != null && ambiguousValueExample != null;
+  }
+
+  /// only the last value of each key would be imported, reversed the import is complete
+  bool isAmbiguousInForwardDirectionOnly() {
+    return ambiguousKeyExample != null && ambiguousValueExample == null;
   }
 
   String getForwardQuestion(String associationKey) {
@@ -117,6 +171,10 @@ class KnowledgeField {
       return ValidationResult.inputError;
     }
 
+    if (isAmbiguousInBothDirections()) {
+      return ValidationResult.ambiguousBothDirections;
+    }
+
     if (! hasEnoughDistinctValues(getNumberOfDistinctValues())) {
       return ValidationResult.tooFewElements;
     }
@@ -159,14 +217,17 @@ class KnowledgeField {
     return buffer.toString();
   }
 
-  void addAsKeyValuePair(String line) {
-    if (line.startsWith("#")) return; // ignore comment lines
+  /// returns the added pair, null if the line contains none
+  MapEntry<String,String>? addAsKeyValuePair(String line) {
+    if (line.startsWith("#")) return null; // ignore comment lines
     List<String> splitResult = toKeyValuePair(line);
     if (splitResult.length == 2) {
       String key = splitResult.elementAt(0).trim();
       String value = splitResult.elementAt(1).trim();
       keyValuePairs.addEntries({key:value}.entries);
+      return MapEntry(key, value);
     }
+    return null;
   }
 
   List<String> toKeyValuePair(String line) => line.split(propertySeparator);

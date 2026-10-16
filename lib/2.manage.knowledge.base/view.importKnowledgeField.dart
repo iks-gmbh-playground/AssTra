@@ -20,8 +20,10 @@ class AssTraImportView extends StatelessWidget {
   late AsstraStringInput backwardQuestionInput;
   /// follows the backwards question (empty: one-way), can be switched explicitly as well
   final ValueNotifier<String> type = ValueNotifier(KnowledgeFieldType.oneWay.name);
+  /// the import data has been reversed by the user
+  final bool isReversed;
 
-  AssTraImportView(this.knowledgeField, {super.key}) {
+  AssTraImportView(this.knowledgeField, {this.isReversed = false, super.key}) {
     setKnowledgeField(knowledgeField);
   }
 
@@ -47,39 +49,62 @@ class AssTraImportView extends StatelessWidget {
       // nothing to import
       WidgetsBinding.instance.addPostFrameCallback((_) { onPressCancel(context); });
     }
-
+    ValidationResult result = knowledgeField.validate();
+    // a format problem shows nothing of the file, ambiguities only the field name
+    bool formatProblem = result == ValidationResult.inputError;
+    bool ambiguousBothDirections = result == ValidationResult.ambiguousBothDirections;
+    bool ambiguousKeys = ! formatProblem && ! ambiguousBothDirections && knowledgeField.isAmbiguousInForwardDirectionOnly();
+    bool showAllData = ! formatProblem && ! ambiguousBothDirections && ! ambiguousKeys;
+    String title = isReversed ? textImportCheckReversedDataOf : textImportCheckDataOf;
 
     return Scaffold(
         appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
         body: Scaffold(
             appBar: AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textImportSubtitle, withFlowControlIcon: true),
-            body: SingleChildScrollView(child: Column(children: [
+            body: Scrollbar(child: SingleChildScrollView(child: Column(children: [
               const SizedBox(height: 20),
-              AssTraStringUtil.markdownStringToSizedText22("Check Import data:"),
-              const SizedBox(height: 20),
-              keyNameInput,
-              const SizedBox(height: 20),
-              valueNameInput,
-              const SizedBox(height: 20),
-              forwardQuestionInput,
-              const SizedBox(height: 20),
-              backwardQuestionInput,
-              const SizedBox(height: 10),
-              ValueListenableBuilder<String>(valueListenable: type, builder: (context, currentType, child) => Row(children: [
-                Expanded (flex: 80, child: FieldDisplay(textTypeLabel, currentType, standardTextStyle, 170, 30, Colors.white10, '')),
-                Expanded (flex: 20, child: IconButton(onPressed: toggleType,
-                    icon: Icon(currentType == KnowledgeFieldType.twoWay.name ? twoWayArrow : oneWayArrow))),
-                ])),
-              const SizedBox(height: 20),
-              FieldDisplay('# Associations:', knowledgeField.keyValuePairs.length.toString(), standardTextStyle, 170, 30, Colors.white10, ''),
+              if (! formatProblem) ...[
+                Text.rich(TextSpan(children: AssTraStringUtil.toMarkdownLineSpans("$title\n*${knowledgeField.importFileName}*", 22)),
+                          textAlign: TextAlign.center),
+                const SizedBox(height: 20),
+                keyNameInput,
+                const SizedBox(height: 20),
+                valueNameInput,
+                const SizedBox(height: 20),
+              ],
+              if (showAllData) ...[
+                forwardQuestionInput,
+                const SizedBox(height: 20),
+                backwardQuestionInput,
+                const SizedBox(height: 10),
+                ValueListenableBuilder<String>(valueListenable: type, builder: (context, currentType, child) => Row(children: [
+                  Expanded (flex: 80, child: FieldDisplay(textTypeLabel, currentType, standardTextStyle, 170, 30, Colors.white10, '')),
+                  Expanded (flex: 20, child: IconButton(onPressed: toggleType,
+                      icon: Icon(currentType == KnowledgeFieldType.twoWay.name ? twoWayArrow : oneWayArrow))),
+                  ])),
+                const SizedBox(height: 20),
+                FieldDisplay('# Associations:', knowledgeField.keyValuePairs.length.toString(), standardTextStyle, 170, 30, Colors.white10, ''),
+              ] else if (ambiguousKeys) ...[
+                ...ambiguousKeysWidgets(),
+              ] else ...[
+                errorTextWidget(errorText),
+              ],
               const SizedBox(height: 30),
               Row(children: [
                 const Spacer(),
-                if (knowledgeField.validate() == ValidationResult.ok) ...[
+                if (showAllData && result == ValidationResult.ok) ...[
                   ElevatedButton(
                       onPressed: () => onPressOk(context),
                       style: okButtonStyle,
                       child: const Text(textMainOkButtonText)
+                  ),
+                  const Spacer(),
+                ],
+                if (ambiguousKeys) ...[
+                  ElevatedButton(
+                      onPressed: () => onPressReverse(context),
+                      style: okButtonStyle,
+                      child: const Text(textImportReverseButtonText)
                   ),
                   const Spacer(),
                 ],
@@ -91,18 +116,41 @@ class AssTraImportView extends StatelessWidget {
                 const Spacer()
               ]),
               const SizedBox(height: 20),
-              Visibility(
-                  visible: errorText != '-',
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Text(errorText, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 22)
-                  ),
-                )
-              ),
-              const SizedBox(height: 20)
+              if (showAllData && errorText != '-') ...[
+                errorTextWidget(errorText),
+                const SizedBox(height: 20)
+              ],
             ],)
-            )
+            ))
         ));
+  }
+
+  /// explanation, the lines of an ambiguous key as found in the file (red) and as they are after reversing (green)
+  List<Widget> ambiguousKeysWidgets() {
+    var keyExample = knowledgeField.ambiguousKeyExample!;
+    const exampleStyle = TextStyle(fontWeight: FontWeight.bold, fontSize: 22);
+    return [
+      const Padding(padding: messageMargin,
+          child: Text(textImportAmbiguousKeys, style: TextStyle(fontSize: 22), textAlign: TextAlign.center)),
+      const SizedBox(height: 20),
+      Padding(padding: messageMargin,
+          child: Text(keyExample.value.map((value) => '${keyExample.key} # $value').join('\n'),
+                      style: exampleStyle.copyWith(color: Colors.red), textAlign: TextAlign.center)),
+      const SizedBox(height: 20),
+      Padding(padding: messageMargin,
+          child: Text(keyExample.value.map((value) => '$value # ${keyExample.key}').join('\n'),
+                      style: exampleStyle.copyWith(color: Colors.green.shade700), textAlign: TextAlign.center)),
+    ];
+  }
+
+  static const messageMargin = EdgeInsets.symmetric(horizontal: 16);
+
+  Widget errorTextWidget(String text) {
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(padding: messageMargin,
+          child: Text(text, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 22))),
+    );
   }
 
   String checkErrorText() {
@@ -111,10 +159,31 @@ class AssTraImportView extends StatelessWidget {
     if (result == ValidationResult.inputError) {
       return knowledgeField.keyValuePairs['Error']!;
     }
+    if (result == ValidationResult.ambiguousBothDirections) {
+      return ambiguityErrorText();
+    }
     if (result == ValidationResult.tooFewElements) {
       return textImportTooViewAssociations;
     }
     return '-';
+  }
+
+  String ambiguityErrorText() {
+    var keyExample = knowledgeField.ambiguousKeyExample!;
+    var valueExample = knowledgeField.ambiguousValueExample!;
+    return textImportAmbiguousBothDirections
+        .replaceFirst('<KV>', keyExample.value.join("', '"))
+        .replaceFirst('<K>', keyExample.key)
+        .replaceFirst('<VK>', valueExample.value.join("', '"))
+        .replaceFirst('<V>', valueExample.key);
+  }
+
+  // shows the reversed import data including the current inputs for checking, the import itself still needs OK
+  onPressReverse(BuildContext context) {
+    KnowledgeField reversed = knowledgeField.reversed(area: areaNameInput.value,
+                                                      keyName: keyNameInput.value, valueName: valueNameInput.value,
+                                                      questionForward: forwardQuestionInput.value, questionBackwards: backwardQuestionInput.value);
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => AssTraImportView(reversed, isReversed: true)));
   }
 
   // back to the app main page, which still shows the knowledge management overview

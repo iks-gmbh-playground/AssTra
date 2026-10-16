@@ -73,7 +73,7 @@ final ButtonStyle pressedButtonStyle = ElevatedButton.styleFrom(foregroundColor:
                                                                 textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16));
 
 enum KnowledgeFieldType { oneWay, twoWay }
-enum ValidationResult  {ok, tooFewElements, inputError}
+enum ValidationResult  {ok, tooFewElements, inputError, ambiguousBothDirections}
 enum SortMode {standard, abc, zxy}
 
 enum StartMode { training('Training'), playing('Game'), learning('Learning');
