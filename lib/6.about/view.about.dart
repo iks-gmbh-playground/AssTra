@@ -24,6 +24,14 @@ class AssTraAboutView extends StatefulWidget {
 class _AssTraAboutViewState extends State<AssTraAboutView> {
   _AssTraAboutViewState();
 
+  final ScrollController scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    scrollController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     String lineSeparator = '----------------';
@@ -80,13 +88,19 @@ class _AssTraAboutViewState extends State<AssTraAboutView> {
       ];
     }
 
-    ScrollController scrollController = ScrollController();
     if (widget.faqNumber == -1) {
       WidgetsBinding.instance
           .addPostFrameCallback((_){
         scrollController.animateTo(scrollController.position.maxScrollExtent-120,
             duration: const Duration(milliseconds: 100),
             curve: Curves.ease);
+      });
+    } else if (widget.faqNumber > 0) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_){
+        if (scrollController.hasClients) {
+          scrollController.jumpTo(0);
+        }
       });
     }
 
