@@ -197,6 +197,14 @@ class KnowledgeField {
     return changed.values.toSet().length;
   }
 
+  // number of distinct values if the pair of oldKey is replaced by newKey and newValue
+  int getNumberOfDistinctValuesAfterReplace(String oldKey, String newKey, String newValue) {
+    Map<String,String> changed = Map.of(keyValuePairs);
+    changed.remove(oldKey);
+    changed[newKey] = newValue;
+    return changed.values.toSet().length;
+  }
+
   // more distinct values than the minimal number of answers in a quest
   static bool hasEnoughDistinctValues(int numberOfDistinctValues) {
     return numberOfDistinctValues > minAnswersInQuestAllowed;
@@ -252,6 +260,27 @@ class KnowledgeField {
   List<String> getValueMatches(String searchString) {
     List<String> matches = keyValuePairs.keys.where((element) => keyValuePairs[element] != null && keyValuePairs[element]!.startsWith(searchString)).toList();
     return matches.map((e) => "$e - ${keyValuePairs[e]!}").toList();
+  }
+
+  /// the key of a displayed association "key - value", independent of hyphens in key or value
+  String? keyOfAssociation(String association) {
+    for (var entry in keyValuePairs.entries) {
+      if ("${entry.key} - ${entry.value}" == association) return entry.key;
+    }
+    return null;
+  }
+
+  /// replaces the pair at its position, another pair with newKey is removed
+  void replaceKeyValuePair(String oldKey, String newKey, String newValue) {
+    Map<String,String> temp = Map.of(keyValuePairs);
+    keyValuePairs.clear();
+    for (var entry in temp.entries) {
+      if (entry.key == oldKey) {
+        keyValuePairs[newKey] = newValue;
+      } else if (entry.key != newKey) {
+        keyValuePairs[entry.key] = entry.value;
+      }
+    }
   }
 
   void deleteKeyValuePair(String toDelete) {

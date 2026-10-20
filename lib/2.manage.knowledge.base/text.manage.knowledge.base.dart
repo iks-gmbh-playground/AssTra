@@ -33,6 +33,7 @@ const textOverwriteProblemDialogMessage = 'There would be too few different valu
 const textTypeLabel = 'Type:';
 
 const textNewAssociation = 'Add new association for';
+const textEditAssociation = 'Edit association of';
 
 const textDialogOverwriteTitle= 'Really Overwrite?';
 const textDialogNewKnowledgeFieldOverwritten = 'The Knowledge Field *<XY>* already exists and its data will be overwritten.';

@@ -272,5 +272,109 @@ void main() {
       expect(field.keyValuePairs, hasLength(4));
       expect(appRuntimeData.knowledgeFields, hasLength(1)); // persisted, but not added a second time
     });
+
+    testWidgets('tapping an association opens the edit page, changing the value keeps the position', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.tap(find.text('Peru'));
+      await tester.pump();
+      expect(find.text(textEditAssociation), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Peru'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Südamerika'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField).at(1), 'Afrika');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textMainOkButtonText));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(field.keyValuePairs.keys.toList(), ['Brasilien', 'Peru', 'Island', 'China', 'Japan']);
+      expect(field.keyValuePairs['Peru'], 'Afrika');
+      expect(find.text(textEditAssociation), findsNothing);
+      expect(find.text('Afrika'), findsOneWidget);
+    });
+
+    testWidgets('changing the key of an association keeps the position and forgets the learned state of the old key', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      appRuntimeData.associationsLearned.forwardsLearned[field.getName()] = ['Peru'];
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.tap(find.text('Peru'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextFormField).at(0), 'Chile');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textMainOkButtonText));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(field.keyValuePairs.keys.toList(), ['Brasilien', 'Chile', 'Island', 'China', 'Japan']);
+      expect(appRuntimeData.associationsLearned.forwardsLearned[field.getName()] ?? [], isNot(contains('Peru')));
+    });
+
+    testWidgets('cancel leaves the edit page without a change', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.tap(find.text('Peru'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextFormField).at(1), 'Afrika');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textMainCancelButtonText));
+      await tester.pump();
+
+      expect(find.text(textEditAssociation), findsNothing);
+      expect(field.keyValuePairs['Peru'], 'Südamerika');
+    });
+
+    testWidgets('the edit fields are text areas that grow with the number of lines', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.tap(find.text('Peru'));
+      await tester.pump();
+      var before = tester.getSize(find.byType(TextFormField).at(1)).height;
+      await tester.enterText(find.byType(TextFormField).at(1), 'line 1\nline 2\nline 3\nline 4');
+      await tester.pump();
+
+      var fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
+      expect(fields.every((textField) => textField.maxLines == null), isTrue);
+      expect(tester.getSize(find.byType(TextFormField).at(1)).height, greaterThan(before));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('long keys and values are abbreviated in the list without an exception', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      field.addKeyValuePairAsFirst('K' * 300, 'a very long value ' * 30);
+      field.addKeyValuePairAsFirst('multi\nline\nkey', 'multi\nline\nvalue');
+      initRuntimeData([field]);
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      expect(tester.takeException(), isNull);
+      for (var text in [tester.widget<Text>(find.text('multi line key')), tester.widget<Text>(find.text('multi line value'))]) {
+        expect(text.overflow, TextOverflow.ellipsis);
+        expect(text.maxLines, 1);
+      }
+      // the hyphen stays in the middle, key and value use one half each
+      var hyphens = find.text(' - ');
+      for (var i = 0; i < hyphens.evaluate().length; i++) {
+        expect(tester.getCenter(hyphens.at(i)).dx, closeTo(400, 1));
+      }
+      var longKey = tester.getRect(find.text('K' * 300));
+      expect(longKey.right, lessThanOrEqualTo(400));
+    });
+
+    testWidgets('short key and value are shown around the hyphen in the middle', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      expect(tester.getRect(find.text('Peru')).right, lessThanOrEqualTo(400));
+      expect(tester.getRect(find.text('Südamerika').last).left, greaterThanOrEqualTo(400));
+    });
   });
 }

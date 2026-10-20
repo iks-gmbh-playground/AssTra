@@ -19,6 +19,28 @@ void main() {
     expect(ValidationResult.ok, testData1.validate());
   });
 
+  test('the key of a displayed association is found even if it contains hyphens', () {
+    KnowledgeField field = KnowledgeField('Area', 'Name', 'Value', KnowledgeFieldType.oneWay.name, '', '');
+    field.put('Jean-Paul', 'a - b');
+    field.put('Anna', 'c');
+    expect(field.keyOfAssociation('Jean-Paul - a - b'), 'Jean-Paul');
+    expect(field.keyOfAssociation('Anna - c'), 'Anna');
+    expect(field.keyOfAssociation('Unknown - c'), isNull);
+  });
+
+  test('replacing a pair keeps its position and removes another pair with the new key', () {
+    KnowledgeField field = KnowledgeField('Area', 'Name', 'Value', KnowledgeFieldType.oneWay.name, '', '');
+    field.put('a', '1');
+    field.put('b', '2');
+    field.put('c', '3');
+    field.replaceKeyValuePair('b', 'x', '20');
+    expect(field.keyValuePairs.keys.toList(), ['a', 'x', 'c']);
+    expect(field.keyValuePairs['x'], '20');
+    field.replaceKeyValuePair('x', 'c', '30');
+    expect(field.keyValuePairs.keys.toList(), ['a', 'c']);
+    expect(field.keyValuePairs['c'], '30');
+  });
+
   test('invalidate KnowledgeField due to size', () {
     KnowledgeField testData1 = KnowledgeField('Area', 'Land', 'Hauptstadt', KnowledgeFieldType.twoWay.name, '', '');
     testData1.put('Schweden', 'Stockholm');

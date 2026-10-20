@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 class AsstraStringInput extends StatefulWidget {
   final String name;
   final String initValue;
+  /// a text area that grows with the number of lines of the entered text
+  final bool multiline;
 
   ValueChanged<String>? onChanged;
   String value = '';
@@ -12,6 +14,7 @@ class AsstraStringInput extends StatefulWidget {
   AsstraStringInput( {required this.name,
                       required this.initValue,
                       this.onChanged,
+                      this.multiline = false,
                       super.key} ) {
     value = initValue;
   }
@@ -36,7 +39,7 @@ class _AsstraStringInputState extends State<AsstraStringInput> {
                 labelText: widget.name,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(25.0),
+                  borderRadius: BorderRadius.circular(widget.multiline ? 12.0 : 25.0),
                   borderSide: const BorderSide(),
                 )
             ),
@@ -47,7 +50,9 @@ class _AsstraStringInputState extends State<AsstraStringInput> {
                 return null;
               }
             },
-            keyboardType: TextInputType.text,
+            keyboardType: widget.multiline ? TextInputType.multiline : TextInputType.text,
+            minLines: widget.multiline ? 1 : null,
+            maxLines: widget.multiline ? null : 1,
             style: const TextStyle(),
         )
     );

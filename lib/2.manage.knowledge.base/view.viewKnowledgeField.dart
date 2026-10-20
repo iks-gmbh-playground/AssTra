@@ -17,6 +17,8 @@ class AssTraViewKnowledgeFieldView extends StatefulWidget {
   final List<String> associationsToDisplay = List.empty(growable: true);
   bool isDeleteModeActive = false;
   bool isAddModeActive = false;
+  bool isEditModeActive = false;
+  String editedOldKey = '';
   bool isOkAllowed = false;
   String enteredKey = '';
   String enteredValue = '';
@@ -46,17 +48,17 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
 
   @override
   Widget build(BuildContext context) {
-    if (widget.isAddModeActive) {
+    if (widget.isAddModeActive || widget.isEditModeActive) {
 
-      inputFieldKey = AsstraStringInput(name: 'Key', initValue: widget.enteredKey, onChanged: (value) => {checkOkAllowed()});
-      inputFieldValue = AsstraStringInput(name: 'Value', initValue: widget.enteredValue, onChanged: (value) => {checkOkAllowed()});
+      inputFieldKey = AsstraStringInput(name: 'Key', initValue: widget.enteredKey, multiline: true, onChanged: (value) => {checkOkAllowed()});
+      inputFieldValue = AsstraStringInput(name: 'Value', initValue: widget.enteredValue, multiline: true, onChanged: (value) => {checkOkAllowed()});
       return Scaffold(
           appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
           body: Scaffold(
               appBar: AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textViewModifySubtitle, withFlowControlIcon: true),
-              body: Column(children: [
+              body: SingleChildScrollView(child: Column(children: [
                   const SizedBox(height: 20),
-                  Center(child: AssTraStringUtil.markdownStringToSizedText22(textNewAssociation)),
+                  Center(child: AssTraStringUtil.markdownStringToSizedText22(widget.isEditModeActive ? textEditAssociation : textNewAssociation)),
                   Center(child: AssTraStringUtil.markdownStringToSizedText22('*${widget.knowledgeField.getName()}*')),
                   const SizedBox(height: 20),
                   inputFieldKey,
@@ -78,7 +80,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                     ),
                     const Spacer()
                   ])
-              ])
+              ]))
           ));
     }
 
@@ -129,17 +131,20 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
               Expanded(child: ListView.builder(
                   itemCount: widget.associationsToDisplay.length,
                   itemBuilder: (BuildContext context, int index) {
-                    return Container(
-                        height: 50,
-                        decoration: BoxDecoration(
-                            color: const Color.fromRGBO(220, 220, 220, 100),
-                            border: Border.all(
-                                color: Colors.purple,
-                                width: 1
-                            )
-                        ),
-                        child: createListRowCenter(widget.associationsToDisplay.elementAt(index))
-                    );
+                    String association = widget.associationsToDisplay.elementAt(index);
+                    return InkWell(
+                        onTap: () => onEditPressed(association),
+                        child: Container(
+                            height: 50,
+                            decoration: BoxDecoration(
+                                color: const Color.fromRGBO(220, 220, 220, 100),
+                                border: Border.all(
+                                    color: Colors.purple,
+                                    width: 1
+                                )
+                            ),
+                            child: createListRowCenter(association)
+                        ));
                   }
               )),
             ])
@@ -266,7 +271,54 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                     });
   }
 
+  void onEditPressed(String association) {
+    String? key = widget.knowledgeField.keyOfAssociation(association);
+    if (key == null) return;
+    widget.editedOldKey = key;
+    widget.enteredKey = key;
+    widget.enteredValue = widget.knowledgeField.keyValuePairs[key]!;
+    widget.isOkAllowed = true;
+    widget.isEditModeActive = true;
+    setState(() {});
+  }
+
+  void onPressSaveEdit(BuildContext context) {
+    String newKey = inputFieldKey.getValue();
+    if (newKey != widget.editedOldKey && widget.knowledgeField.doesKeyExist(newKey)) {
+      String? existingValue = widget.knowledgeField.keyValuePairs[newKey];
+      AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$newKey - $existingValue'))
+                      .then((ok) { if (ok) {onPressSaveEdit2(context);} });
+      return;
+    }
+    onPressSaveEdit2(context);
+  }
+
+  void onPressSaveEdit2(BuildContext context) {
+    String oldKey = widget.editedOldKey;
+    String newKey = inputFieldKey.getValue();
+    String newValue = inputFieldValue.getValue();
+    if (! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterReplace(oldKey, newKey, newValue))) {
+      AssTraDialogUtil.showProblemBox(context, textOverwriteProblemDialogTitle, textOverwriteProblemDialogMessage);
+      return;
+    }
+    widget.knowledgeField.replaceKeyValuePair(oldKey, newKey, newValue);
+    appRuntimeData.updateKnowledgeField(widget.knowledgeField);
+    if (newKey != oldKey) {
+      appRuntimeData.deleteAssociationLearned(widget.knowledgeField.getName(), oldKey);
+    }
+    widget.associationsToDisplay.clear();
+    widget.associationsToDisplayTextFilter.clear();
+    widget.initAssociationsToDisplay();
+    widget.isEditModeActive = false;
+    widget.isDeleteModeActive = false; // the text filter is empty again
+    setState(() {});
+  }
+
   onPressOk(BuildContext context) {
+    if (widget.isEditModeActive) {
+      onPressSaveEdit(context);
+      return;
+    }
     String enteredKey = inputFieldKey.getValue();
     var keyExists = widget.knowledgeField.doesKeyExist(enteredKey);
     if (keyExists) {
@@ -305,6 +357,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     inputFieldKey.value = '';
     inputFieldValue.value = '';
     widget.isAddModeActive = false;
+    widget.isEditModeActive = false;
     setState(() {});
   }
 
@@ -373,7 +426,8 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   Row createListRowCenter(String association) {
     String learnedForward = " ";
     String learnedBackward = " ";
-    String key = association.split("-").elementAt(0).trim();
+    String key = widget.knowledgeField.keyOfAssociation(association) ?? association.split("-").elementAt(0).trim();
+    String value = widget.knowledgeField.keyValuePairs[key] ?? '';
     List<String>? forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.getName()];
     if (forwardsLearned != null && forwardsLearned.contains(key)) {
       learnedForward = "F ";
@@ -383,13 +437,21 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
       learnedBackward = " B";
     }
 
+    // the hyphen stays in the middle, key and value each get one half and are abbreviated if they do not fit
     return Row(children: [
-      Text(learnedBackward),
-      const Spacer(),
-      Text(association, style: standardTextStyle),
-      const Spacer(),
-      Text(learnedForward)
+      SizedBox(width: learnedMarkerWidth, child: Text(learnedBackward)),
+      Expanded(child: singleLineText(key, TextAlign.right)),
+      const Text(' - ', style: standardTextStyle),
+      Expanded(child: singleLineText(value, TextAlign.left)),
+      SizedBox(width: learnedMarkerWidth, child: Text(learnedForward, textAlign: TextAlign.right))
     ]);
+  }
+
+  static const double learnedMarkerWidth = 24;
+
+  Text singleLineText(String text, TextAlign textAlign) {
+    return Text(text.replaceAll(RegExp(r'\s*[\r\n]+\s*'), ' '),
+        style: standardTextStyle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: textAlign);
   }
 
 }
