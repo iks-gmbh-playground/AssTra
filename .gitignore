@@ -43,3 +43,11 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 /android/key.properties
+# Release signing keystore (never commit)
+/keystore/
+
+# Local IDE MCP server config (port changes)
+/.mcp.json
+
+# Built APK copied here by /build_apk
+/AssTra.apk
