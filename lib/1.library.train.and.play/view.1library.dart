@@ -71,13 +71,13 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   }
 
   Row getListModeRow() {
-    String text = textLibraryListKnowledgeArea;
-    if (widget.libraryListMode == LibraryListMode.field) text = textLibraryListKnowledgeField;
+    String text = '*$textLibraryListKnowledgeArea*';
+    if (widget.libraryListMode == LibraryListMode.field) text = '*$textLibraryListKnowledgeField*';
     if (widget.libraryListMode == LibraryListMode.fieldsOfArea) text = textLibraryListKnowledgeFieldOfArea;
     return Row(children: [
       const SizedBox(width: 5),
-      Expanded(child: AssTraStringUtil.markdownStringToSizedText22(text)),
-      Center(child: IconButton(onPressed: () => onListModeChange(), icon: getViewModeIcon()))
+      Expanded(child: AssTraStringUtil.markdownStringToSizedText20(text)),
+      Center(child: IconButton(onPressed: () => onListModeChange(), icon: getViewModeIcon(), padding: EdgeInsets.zero, constraints: const BoxConstraints()))
     ]);
   }
 
@@ -155,12 +155,15 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     return Column(children: <Widget>[
       const SizedBox(height: 5),
       getListModeRow(),
-      const SizedBox(height: 5),
       Row(children: [
         const SizedBox(width: 5),
-        Expanded(child: Text('${widget.selectedKnowledgeArea}:', style: const TextStyle(fontSize: 22)))
+        Expanded(child: Text.rich(TextSpan(style: const TextStyle(fontSize: 20), children: [
+          const TextSpan(text: '"'),
+          TextSpan(text: widget.selectedKnowledgeArea, style: const TextStyle(fontWeight: FontWeight.bold)),
+          const TextSpan(text: '":')
+        ])))
       ]),
-      const SizedBox(height: 10),
+      const SizedBox(height: 20),
       Expanded(child: fieldSelection)
     ]);
   }
