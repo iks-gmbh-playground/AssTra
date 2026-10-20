@@ -21,15 +21,15 @@ class AssTraConfig extends PersistentProperties {
   }
 
   int getNumberOfSubgroupsForMuchKnowledge() {
-    return getIntValue('numberOfSubgroupsForMuchKnowledge', 32);
+    return getIntValue('numberOfSubgroupsForMuchKnowledge', 50);
   }
 
   int getNumberOfSubgroupsForSomeKnowledge() {
-    return getIntValue('numberOfSubgroupsForSomeKnowledge', 16);
+    return getIntValue('numberOfSubgroupsForSomeKnowledge', 25);
   }
 
   int getNumberOfSubgroupsForLittleKnowledge() {
-    return getIntValue('numberOfSubgroupsForLittleKnowledge', 8);
+    return getIntValue('numberOfSubgroupsForLittleKnowledge', 7);
   }
 
   int getMinListSizeToShowSearchField() {
