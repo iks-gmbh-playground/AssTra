@@ -88,6 +88,46 @@ class AssTraStringUtil {
   }
 
 
+  /// Levenshtein distance (number of single character edits), ignoring upper/lower case.
+  static int levenshteinDistance(String a, String b) {
+    a = a.toLowerCase();
+    b = b.toLowerCase();
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+
+    List<int> previous = List.generate(b.length + 1, (j) => j);
+    List<int> current = List.filled(b.length + 1, 0);
+    for (int i = 1; i <= a.length; i++) {
+      current[0] = i;
+      for (int j = 1; j <= b.length; j++) {
+        int substitutionCost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+        current[j] = [previous[j] + 1, current[j - 1] + 1, previous[j - 1] + substitutionCost].reduce((x, y) => x < y ? x : y);
+      }
+      var swap = previous;
+      previous = current;
+      current = swap;
+    }
+    return previous[b.length];
+  }
+
+  /// The candidate most similar to [target] without being identical (ignoring upper/lower case), null if there is none.
+  /// On a tie the first of the candidates wins.
+  static String? findMostSimilar(String target, List<String> candidates) {
+    String? mostSimilar;
+    int smallestDistance = -1;
+    for (var candidate in candidates) {
+      int distance = levenshteinDistance(target, candidate);
+      if (distance == 0) continue;
+      if (smallestDistance == -1 || distance < smallestDistance) {
+        smallestDistance = distance;
+        mostSimilar = candidate;
+      }
+    }
+    return mostSimilar;
+  }
+
+
   static String millisToDurationString(int millis) {
     int millisPerHour = 1000 * 60 * 60;
     int hourCounter = 0;

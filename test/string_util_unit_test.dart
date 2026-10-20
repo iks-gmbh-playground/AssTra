@@ -83,6 +83,33 @@ void main() {
   });
 
 
+  test('levenshteinDistance', () {
+    expect(AssTraStringUtil.levenshteinDistance('kitten', 'sitting'), 3);
+    expect(AssTraStringUtil.levenshteinDistance('abc', 'abc'), 0);
+    expect(AssTraStringUtil.levenshteinDistance('Paris', 'paris'), 0);
+    expect(AssTraStringUtil.levenshteinDistance('', 'abc'), 3);
+    expect(AssTraStringUtil.levenshteinDistance('abc', ''), 3);
+    expect(AssTraStringUtil.levenshteinDistance('', ''), 0);
+  });
+
+  test('findMostSimilar picks the nearest candidate', () {
+    expect(AssTraStringUtil.findMostSimilar('Rome', ['Berlin', 'Roma', 'Paris']), 'Roma');
+  });
+
+  test('findMostSimilar skips identical candidates', () {
+    expect(AssTraStringUtil.findMostSimilar('Rome', ['Rome', 'rome', 'Roma', 'Paris']), 'Roma');
+  });
+
+  test('findMostSimilar returns null without a different candidate', () {
+    expect(AssTraStringUtil.findMostSimilar('Rome', []), isNull);
+    expect(AssTraStringUtil.findMostSimilar('Rome', ['Rome', 'ROME']), isNull);
+  });
+
+  test('findMostSimilar takes the first candidate on a tie', () {
+    expect(AssTraStringUtil.findMostSimilar('abc', ['abd', 'abe']), 'abd');
+    expect(AssTraStringUtil.findMostSimilar('abc', ['abe', 'abd']), 'abe');
+  });
+
   test('format millis to duration string', () {
     expect(AssTraStringUtil.millisToDurationString(123), '123 millis');
     expect(AssTraStringUtil.millisToDurationString(1230), '1,230 secs');

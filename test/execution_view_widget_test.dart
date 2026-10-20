@@ -107,6 +107,15 @@ void main() {
     expect(view.questData.possibleAnswers.toSet(), {'A', 'B', 'C'});
   });
 
+  testWidgets('the first wrong answer is the one most similar to the correct answer', (tester) async {
+    const mostSimilar = {'Rome': 'Roma', 'Roma': 'Rome', 'Berlin': 'Bern', 'Bern': 'Berlin'};
+    for (var i = 0; i < 20; i++) { // the drawn association is random
+      var view = await pumpExecution(tester, mostSimilar.keys.toList(), numberOfAnswersInQuest: 2);
+      var quest = view.questData;
+      expect(quest.possibleAnswers.toSet(), {quest.correctAnswer, mostSimilar[quest.correctAnswer]});
+    }
+  });
+
   final longTemplate ='${List.generate(40, (i) => 'word$i').join(' ')} <X>?';
 
   testWidgets('long question is cut after five lines, footer stays visible, tap shows all text with one Back button', (tester) async {

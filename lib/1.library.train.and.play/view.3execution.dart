@@ -715,6 +715,12 @@ class _ExecutionState extends State<AssTraExecutionView> {
 
     // fields with few distinct values get fewer answers
     wrongAnswerCandidates.shuffle(widget.random);
+    // the first wrong answer is the one most similar to the correct answer, the others stay random
+    var mostSimilar = AssTraStringUtil.findMostSimilar(correctAnswer, wrongAnswerCandidates);
+    if (mostSimilar != null) {
+      wrongAnswerCandidates.remove(mostSimilar);
+      wrongAnswerCandidates.insert(0, mostSimilar);
+    }
     var numberOfWrongAnswers = min(appRuntimeData.appConfigData.getNumberOfAnswersInQuest() - 1, wrongAnswerCandidates.length);
     List<String> questAnswers = [correctAnswer, ...wrongAnswerCandidates.take(numberOfWrongAnswers)];
 
