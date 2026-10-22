@@ -287,7 +287,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     if (newKey != widget.editedOldKey && widget.knowledgeField.doesKeyExist(newKey)) {
       String? existingValue = widget.knowledgeField.keyValuePairs[newKey];
       AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$newKey - $existingValue'))
-                      .then((ok) { if (ok) {onPressSaveEdit2(context);} });
+                      .then((ok) { if (ok && context.mounted) {onPressSaveEdit2(context);} });
       return;
     }
     onPressSaveEdit2(context);
@@ -324,7 +324,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     if (keyExists) {
       String? oldValue = widget.knowledgeField.keyValuePairs[enteredKey];
       AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$enteredKey - $oldValue'))
-                      .then((ok) { if (ok) {onPressAdd2(context);} });
+                      .then((ok) { if (ok && context.mounted) {onPressAdd2(context);} });
       return;
     }
     onPressAdd2(context);

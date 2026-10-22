@@ -38,6 +38,8 @@ class AssTraExecutionView extends StatefulWidget {
   final Map<String, bool> keysNumberCorrectlyAnsweredDirection = {};
   final List<String> learnedAssociationKeysThisSession = List.empty(growable: true);
   final List<WrongAssociation> wrongAssociationsThisSession = List.empty(growable: true);
+  /// knowledge field name -> association key -> whether its last quest was answered correctly
+  final Map<String, Map<String, bool>> lastAnswerOkThisSession = {};
   /// the knowledge fields are reduced to the recent errors: learned state is neither used nor persisted
   final bool recentErrorsMode;
   bool isPlaying = false;
@@ -111,6 +113,26 @@ class AssTraExecutionView extends StatefulWidget {
     learnedAssociationKeysThisSession.clear();
     keysNumberCorrectlyAnsweredDirection.clear();
     wrongAssociationsThisSession.clear();
+    lastAnswerOkThisSession.clear();
+  }
+
+  /// number of associations learned in this execution in the given direction
+  int getLearnedThisSession(bool reversed) {
+    return learnedAssociationKeysThisSession.toSet()
+        .where((key) => (keysNumberCorrectlyAnsweredDirection[key] ?? false) == reversed).length;
+  }
+
+  /// recent errors mode only: the associations whose last quest was answered correctly
+  List<WrongAssociation> getRemovableRecentErrors() {
+    if (! recentErrorsMode) return const [];
+    List<WrongAssociation> toReturn = [];
+    lastAnswerOkThisSession.forEach((fieldName, lastAnswers) {
+      var keyValuePairs = appRuntimeData.getKnowledgeField(fieldName).keyValuePairs;
+      for (var key in lastAnswers.keys.where((key) => lastAnswers[key]!)) {
+        toReturn.add(WrongAssociation(fieldName, key, keyValuePairs[key]!));
+      }
+    });
+    return toReturn;
   }
 
   Map<String, String> findNotYetLearnedAssociations() {
@@ -269,19 +291,26 @@ class _ExecutionState extends State<AssTraExecutionView> {
                                   .replaceFirst("<Z>", appRuntimeData.endlessQuizData.getLastTotalScore().toString());
       }
     } else {
-      String mapKey = widget.questData.knowledgeFieldName;
-      String numForward = "0";
-      List<String>? list = appRuntimeData.associationsLearned.forwardsLearned[mapKey];
-      if (list != null) numForward = list!.length.toString();
-      String numBackward = "0";
-      list = appRuntimeData.associationsLearned.backwardsLearned[mapKey];
-      if (list != null) numBackward = list!.length.toString();
-
+      var progress = getLearnProgress();
       return textInfoTraining.replaceFirst("<X>", widget.knowledgeFields.elementAt(0).getName())
-                             .replaceFirst("<Y>", widget.knowledgeFields.elementAt(0).keyValuePairs.length.toString())
-                             .replaceFirst("<Z>", numForward)
-                             .replaceFirst("<V>", numBackward);
+                             .replaceFirst("<Y>", progress.total.toString())
+                             .replaceFirst("<Z>", progress.forward.toString())
+                             .replaceFirst("<V>", progress.backward.toString());
     }
+  }
+
+  /// training and learning: the saved learned state of the knowledge field,
+  /// for recent errors (never saved) the progress of this execution
+  ({int total, int forward, int backward}) getLearnProgress() {
+    if (widget.recentErrorsMode) {
+      return (total: widget.knowledgeFields.elementAt(0).keyValuePairs.length,
+              forward: widget.getLearnedThisSession(false),
+              backward: widget.getLearnedThisSession(true));
+    }
+    var knowledgeFieldName = widget.questData.knowledgeFieldName;
+    return (total: appRuntimeData.getKnowledgeField(knowledgeFieldName).keyValuePairs.length,
+            forward: appRuntimeData.associationsLearned.forwardsLearned[knowledgeFieldName]?.length ?? 0,
+            backward: appRuntimeData.associationsLearned.backwardsLearned[knowledgeFieldName]?.length ?? 0);
   }
 
   String createProgressInfoString() {
@@ -295,21 +324,8 @@ class _ExecutionState extends State<AssTraExecutionView> {
         return appRuntimeData.endlessQuizData.getLastTotalScore().toString();
       }
     } else {
-      var knowledgeFieldName = widget.questData.knowledgeFieldName;
-      List<String>? forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[knowledgeFieldName];
-      int forward = 0;
-      if (forwardsLearned != null) {
-        forward = forwardsLearned.length;
-      }
-      List<String>? backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[knowledgeFieldName];
-      int backward = 0;
-      if (backwardsLearned != null) {
-        backward = backwardsLearned.length;
-      }
-
-      return "${appRuntimeData.getKnowledgeField(knowledgeFieldName).keyValuePairs.length} | "
-             "$forward | "
-             "$backward";
+      var progress = getLearnProgress();
+      return "${progress.total} | ${progress.forward} | ${progress.backward}";
     }
   }
 
@@ -320,7 +336,8 @@ class _ExecutionState extends State<AssTraExecutionView> {
                                    duration, widget.questCounter, widget.questOkCounter,
                                    getTotalAssNumber(), getLearnedAssNumber(),
                                    wrongAssociations: widget.wrongAssociationsThisSession,
-                                   recentErrorsMode: widget.recentErrorsMode);
+                                   recentErrorsMode: widget.recentErrorsMode,
+                                   removableRecentErrors: widget.getRemovableRecentErrors());
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => AssTraExecResultView(execResult: result)),
@@ -601,9 +618,11 @@ class _ExecutionState extends State<AssTraExecutionView> {
   void skipAssociation(String pressedAnswer) {
     widget.questData.actualAnswer = pressedAnswer;
     widget.questOkCounter++;
+    recordLastAnswer(true);
     for (var key in widget.questData.associationKeys) {
       // learned for this session only, deliberately not persisted via saveAssociationsLearned
       widget.learnedAssociationKeysThisSession.add(key);
+      widget.keysNumberCorrectlyAnsweredDirection.putIfAbsent(key, () => widget.questData.directionReversed);
       widget.keyValueActiveSubgroup.remove(key);
       widget.keyValuePassiveSubgroup.remove(key);
       widget.keysNumberCorrectlyAnsweredInSequence.remove(key);
@@ -617,6 +636,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
     widget.questData.actualAnswer = actualAnswer;
     answerOk ??= widget.questData.correctAnswer == actualAnswer;
     if (answerOk) widget.questOkCounter++;
+    recordLastAnswer(answerOk);
     if (!answerOk) recordWrongAssociations();
     if (widget.isEndlessQuiz) {
       saveEndlessQuizResult(answerOk);
@@ -634,6 +654,14 @@ class _ExecutionState extends State<AssTraExecutionView> {
       String value = appRuntimeData.getKnowledgeField(fieldName).keyValuePairs[key]!;
       widget.wrongAssociationsThisSession.add(WrongAssociation(fieldName, key, value));
       if (! widget.recentErrorsMode) appRuntimeData.addRecentError(fieldName, key);
+    }
+  }
+
+  /// a later quest of the same association overrides the earlier result
+  void recordLastAnswer(bool answerOk) {
+    var lastAnswers = widget.lastAnswerOkThisSession.putIfAbsent(widget.questData.knowledgeFieldName, () => {});
+    for (var key in widget.questData.associationKeys) {
+      lastAnswers[key] = answerOk;
     }
   }
 
@@ -848,7 +876,8 @@ class _ExecutionState extends State<AssTraExecutionView> {
         0, widget.questCounter, widget.questOkCounter,
         getTotalAssNumber(), getLearnedAssNumber(),
         wrongAssociations: widget.wrongAssociationsThisSession,
-        recentErrorsMode: widget.recentErrorsMode);
+        recentErrorsMode: widget.recentErrorsMode,
+        removableRecentErrors: widget.getRemovableRecentErrors());
 
     return AssTraExecResultView(execResult: result);
   }

@@ -30,31 +30,28 @@ class _AsstraStringInputState extends State<AsstraStringInput> {
   @override
   Widget build(BuildContext context) {
 
-    return RawKeyboardListener(
-        focusNode: FocusNode(),
-        child: TextFormField(
-            onChanged: (value) => {onChanged(value)},
-            initialValue: widget.initValue,
-            decoration: InputDecoration(
-                labelText: widget.name,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(widget.multiline ? 12.0 : 25.0),
-                  borderSide: const BorderSide(),
-                )
-            ),
-            validator: (val) {
-              if (widget.value.isEmpty) {
-                return "Name cannot be empty";
-              } else {
-                return null;
-              }
-            },
-            keyboardType: widget.multiline ? TextInputType.multiline : TextInputType.text,
-            minLines: widget.multiline ? 1 : null,
-            maxLines: widget.multiline ? null : 1,
-            style: const TextStyle(),
-        )
+    return TextFormField(
+        onChanged: (value) => {onChanged(value)},
+        initialValue: widget.initValue,
+        decoration: InputDecoration(
+            labelText: widget.name,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(widget.multiline ? 12.0 : 25.0),
+              borderSide: const BorderSide(),
+            )
+        ),
+        validator: (val) {
+          if (widget.value.isEmpty) {
+            return "Name cannot be empty";
+          } else {
+            return null;
+          }
+        },
+        keyboardType: widget.multiline ? TextInputType.multiline : TextInputType.text,
+        minLines: widget.multiline ? 1 : null,
+        maxLines: widget.multiline ? null : 1,
+        style: const TextStyle(),
     );
   }
 

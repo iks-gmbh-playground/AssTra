@@ -7,7 +7,8 @@ import 'package:flutter/material.dart';
 import '../common/widgets/AssTraAppBar.dart';
 import 'do.train_and_play.dart';
 
-/// all associations answered wrong in the last execution as key-value table
+/// associations as key-value table: the ones answered wrong in the last execution,
+/// or, with [onOk], the old errors to be removed after confirmation
 class AssTraErrorListView extends StatelessWidget {
   static const style = TextStyle(fontSize: 20);
   static const rowHeight = 50.0;
@@ -15,15 +16,18 @@ class AssTraErrorListView extends StatelessWidget {
   static const bkColor2 = Color.fromRGBO(222, 222, 222, 100);
 
   final List<WrongAssociation> wrongAssociations;
+  final String subTitle;
+  /// != null offers the additional green "OK" button
+  final void Function(BuildContext context)? onOk;
 
-  const AssTraErrorListView({required this.wrongAssociations, super.key});
+  const AssTraErrorListView({required this.wrongAssociations, this.subTitle = textErrorsSubtitle, this.onOk, super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
         appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
         body: Scaffold(
-            appBar: AssTraAppBar(mainTitle: '', subTitle: textErrorsSubtitle, subTitleSubLine: textErrorsSubtitleSubLine, withFlowControlIcon: false),
+            appBar: AssTraAppBar(mainTitle: '', subTitle: subTitle, subTitleSubLine: textErrorsSubtitleSubLine, withFlowControlIcon: false),
             body: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(children: <Widget>[
@@ -38,10 +42,19 @@ class AssTraErrorListView extends StatelessWidget {
                             child: createRow(association.key, association.value, index.isEven ? bkColor1 : bkColor2, style));
                       })),
                   const SizedBox(height: 20),
-                  ElevatedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: cancelButtonStyle,
-                      child: const Text(textErrorsBackButton)),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
+                    ElevatedButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: cancelButtonStyle,
+                        child: const Text(textErrorsBackButton)),
+                    if (onOk != null) ...[
+                      const SizedBox(width: 20),
+                      ElevatedButton(
+                          onPressed: () => onOk!(context),
+                          style: okButtonStyle,
+                          child: const Text(textErrorsOkButton)),
+                    ],
+                  ]),
                 ])
             )
         )

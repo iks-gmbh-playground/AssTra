@@ -1,6 +1,5 @@
 import '../common/asstra.constants.dart';
 import '../common/do.dart';
-import '../common/utils/asstra.util.string.dart';
 
 class AssTraConfig extends PersistentProperties {
   static const String millisToWaitForNewQuest = 'millisToWaitForNewQuest';

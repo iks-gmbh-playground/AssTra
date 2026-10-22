@@ -13,6 +13,9 @@ analyzer:
     - android/**
     - web/**
     - windows/**
+  errors:
+    # by design, the views and input widgets keep their state in widget fields
+    must_be_immutable: ignore
 include: package:flutter_lints/flutter.yaml
 
 linter:

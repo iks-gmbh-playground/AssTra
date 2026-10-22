@@ -192,6 +192,20 @@ class AssTraRuntimeData {
     box.put(knowledgeFieldName, List<String>.of(keys));
   }
 
+  /// a knowledge field without any recent errors left is dropped
+  Future<void> removeRecentErrorKeys(String knowledgeFieldName, List<String> keysToRemove) async {
+    var keys = recentErrors[knowledgeFieldName];
+    if (keys == null) return;
+    keys.removeWhere(keysToRemove.contains);
+    if (keys.isEmpty) recentErrors.remove(knowledgeFieldName);
+    var box = await Hive.openBox(dbBoxNameRecentErrors);
+    if (keys.isEmpty) {
+      box.delete(knowledgeFieldName);
+    } else {
+      box.put(knowledgeFieldName, List<String>.of(keys));
+    }
+  }
+
   Future<void> removeRecentErrors(List<String> knowledgeFieldNames) async {
     for (var name in knowledgeFieldNames) {
       recentErrors.remove(name);

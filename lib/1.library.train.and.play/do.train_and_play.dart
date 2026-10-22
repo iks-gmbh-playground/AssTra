@@ -57,11 +57,13 @@ class ExecResult {
   final List<WrongAssociation> wrongAssociations;
   /// the knowledge fields are reduced to the recent errors (no hall of fame)
   final bool recentErrorsMode;
+  /// recent errors whose last quest in this execution was answered correctly
+  final List<WrongAssociation> removableRecentErrors;
 
   ExecResult(this.execConfig, this.knowledgeFields, this.durationInMillis,
       this.questsDone, this.questsOk,
       this.associationsTotal, this.associationsLearned,
-      {this.wrongAssociations = const [], this.recentErrorsMode = false});
+      {this.wrongAssociations = const [], this.recentErrorsMode = false, this.removableRecentErrors = const []});
 
   ExecResult.empty() :
         execConfig = ExecConfig.standard(),
@@ -72,7 +74,8 @@ class ExecResult {
         associationsTotal = 0,
         associationsLearned = 0,
         wrongAssociations = const [],
-        recentErrorsMode = false;
+        recentErrorsMode = false,
+        removableRecentErrors = const [];
 
   @override
   String toString() {

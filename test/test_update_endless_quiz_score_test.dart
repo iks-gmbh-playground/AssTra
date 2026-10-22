@@ -1,4 +1,3 @@
-import 'package:asstra/1.library.train.and.play/view.3execution.dart';
 import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
 import 'package:asstra/3.endless.quiz/view.quizExecution.dart';
 import 'package:asstra/common/asstra.constants.dart';

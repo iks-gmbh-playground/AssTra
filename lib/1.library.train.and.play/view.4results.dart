@@ -1,4 +1,5 @@
 import 'package:animated_text_kit/animated_text_kit.dart';
+import 'package:asstra/1.library.train.and.play/texts/text.errors.dart';
 import 'package:asstra/1.library.train.and.play/texts/text.resultview.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/text.main.dart';
@@ -73,10 +74,10 @@ class AssTraExecResultView extends StatelessWidget {
     var knowledgeFieldName = execResult.knowledgeFields.elementAt(0).getName();
     String numForward = "0";
     List<String>? list = appRuntimeData.associationsLearned.forwardsLearned[knowledgeFieldName];
-    if (list != null) numForward = list!.length.toString();
+    if (list != null) numForward = list.length.toString();
     String numBackward = "0";
     list = appRuntimeData.associationsLearned.backwardsLearned[knowledgeFieldName];
-    if (list != null) numBackward = list!.length.toString();
+    if (list != null) numBackward = list.length.toString();
 
     return Scaffold(
         appBar: AssTraAppBar(mainTitle: '', subTitle: textResultviewSubtitleLine2, subTitleSubLine: '', withFlowControlIcon: false),
@@ -188,35 +189,24 @@ class AssTraExecResultView extends StatelessWidget {
     );
   }
 
-  /// "Show Errors" after wrong answers, "Remove" after a recent errors execution without any
+  /// "Show new errors" after wrong answers, "Remove old errors" after a recent errors execution with finally correct answers
   Widget createErrorButtons(BuildContext context) {
     return Column(children: <Widget>[
       Visibility(visible: execResult.wrongAssociations.isNotEmpty, child: ElevatedButton(
           onPressed: () => onPressShowErrors(context),
           style: cancelButtonStyle,
-          child: const Text(textResultviewShowErrorsButton))),
-      Visibility(visible: isRemoveOffered(), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-        ElevatedButton(
-            onPressed: () => onPressRemove(context),
-            style: cancelButtonStyle,
-            child: const Text(textResultviewRemoveButton)),
-        IconButton(onPressed: () => AssTraDialogUtil.showInfoBox(context, textResultviewRemoveInfoTitle, getRemoveInfoText()),
-            icon: const Icon(infoIcon, color: infoIconColor)),
-      ])),
+          child: const Text(textResultviewShowErrorsButton, style: TextStyle(fontWeight: FontWeight.normal)))),
+      Visibility(visible: isRemoveOffered(), child: ElevatedButton(
+          onPressed: () => onPressRemove(context),
+          style: cancelButtonStyle,
+          child: const Text(textResultviewRemoveButton, style: TextStyle(fontWeight: FontWeight.normal)))),
       const SizedBox(height: 20),
     ]);
   }
 
+  /// the last quest of an association decides whether it can be removed from the recent errors
   bool isRemoveOffered() {
-    return execResult.recentErrorsMode && execResult.questsDone > 0 && execResult.wrongAssociations.isEmpty;
-  }
-
-  List<String> getPlayedFieldNames() {
-    return execResult.knowledgeFields.map((field) => field.getName()).toList();
-  }
-
-  String getRemoveInfoText() {
-    return textResultviewRemoveInfoText.replaceFirst('<X>', getPlayedFieldNames().map((name) => '*$name*').join('\n'));
+    return execResult.recentErrorsMode && execResult.removableRecentErrors.isNotEmpty;
   }
 
   void onPressShowErrors(BuildContext context) {
@@ -226,9 +216,23 @@ class AssTraExecResultView extends StatelessWidget {
     );
   }
 
+  /// lists the old errors to be removed, "OK" removes them, "Back" keeps them
   void onPressRemove(BuildContext context) {
-    appRuntimeData.removeRecentErrors(getPlayedFieldNames());
-    AssTraDialogUtil.showInfoBoxWithCallback(context, textResultviewRemovedTitle, textResultviewRemovedText, () => onPressOK(context));
+    Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => AssTraErrorListView(wrongAssociations: execResult.removableRecentErrors,
+                                                                    subTitle: textErrorsRemoveSubtitle,
+                                                                    onOk: removeOldErrors))
+    );
+  }
+
+  Future<void> removeOldErrors(BuildContext context) async {
+    var removable = execResult.removableRecentErrors;
+    for (var fieldName in removable.map((association) => association.knowledgeFieldName).toSet()) {
+      await appRuntimeData.removeRecentErrorKeys(fieldName,
+          removable.where((association) => association.knowledgeFieldName == fieldName).map((association) => association.key).toList());
+    }
+    if (context.mounted) onPressOK(context);
   }
 
   String buildModeString(ExecResult execResult) {

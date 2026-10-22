@@ -191,16 +191,17 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
       if (file == null) {
         KnowledgeField toReturn = KnowledgeField.empty();
         toReturn.addKeyValuePair("Error", "Cannot access file!");
-        return Future.value(toReturn);      }
+        return toReturn;
+      }
       String fileContent = await file.readAsString();
       await AssTraIoUtil.clearPickedFiles(file);
       KnowledgeField toReturn = KnowledgeField.formString(fileContent);
       toReturn.importFileName = file.uri.pathSegments.last;
-      return Future.value(toReturn);
+      return toReturn;
     } catch (exception) {
       KnowledgeField toReturn = KnowledgeField.empty();
       toReturn.addKeyValuePair("Error", textImportFormatProblem);
-      return Future.value(toReturn);
+      return toReturn;
     }
   }
 
@@ -220,6 +221,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
 
   void doDelete(BuildContext context, KnowledgeField? knowledgeField) {
     AssTraDialogUtil.showDecisionBox(context, textDeleteQuestionDialogTitle, 'Knowledge Field *${knowledgeField?.getName()}*').then((ok) {
+      if (!context.mounted) return;
       if (ok) {
         appRuntimeData.deleteKnowledgeField(knowledgeField!.getName(), context, true);
         Navigator.push(context, MaterialPageRoute(builder: (context) => appMainPage.getDefaultPage()));

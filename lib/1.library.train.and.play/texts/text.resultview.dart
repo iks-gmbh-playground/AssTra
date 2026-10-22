@@ -1,5 +1,3 @@
-import 'package:asstra/common/asstra.constants.dart';
-
 const textResultviewSubtitleLine1 = 'Your execution result';
 const textResultviewSubtitleLine2 = 'Your training result';
 const textResultviewFieldTrained = 'Learned';
@@ -23,18 +21,8 @@ const infoTextContentTraining = '''$textResultviewInfoTextContent
 The value *Ass. total* shows you the number of associations covered in the training so far. 
 The *Ass. learned* value represents the number of associations you just handled correctly xx times in a sequence.''';
 
-const textResultviewShowErrorsButton = 'Show Errors';
-const textResultviewRemoveButton = 'Remove';
-const textResultviewRemoveInfoTitle = 'Remove recent errors';
-const textResultviewRemoveInfoText = '''You answered all quests correctly.
-
-*Remove* deletes the collected recent errors of these knowledge fields:
-
-<X>
-
-New wrong answers will be collected again. With no more than $recentErrorsThreshold recent errors left, *Recent Errors* disappears from the library.''';
-const textResultviewRemovedTitle = 'Removed';
-const textResultviewRemovedText = 'The recent errors have been removed.';
+const textResultviewShowErrorsButton = 'Show new errors';
+const textResultviewRemoveButton = 'Remove old errors';
 
 const textResultviewCongratsText = '!!! Congrats !!!';
 const textResultviewQualifiedText = 'You qualified for a new high score!';

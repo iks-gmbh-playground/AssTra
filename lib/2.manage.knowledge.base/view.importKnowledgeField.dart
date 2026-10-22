@@ -201,6 +201,7 @@ class AssTraImportView extends StatelessWidget {
     if (! isNew) {
       String message = textDialogNewKnowledgeFieldOverwritten.replaceFirst("<XY>", newKnowledgeField.getName());
       AssTraDialogUtil.showDecisionBox(context, textDialogOverwriteTitle, message).then((ok) {
+        if (!context.mounted) return;
         if (ok) {
           appRuntimeData.deleteKnowledgeField(newKnowledgeField.getName(), context, false);
           appRuntimeData.saveKnowledgeField(newKnowledgeField);

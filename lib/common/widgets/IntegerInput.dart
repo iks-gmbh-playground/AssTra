@@ -48,13 +48,13 @@ class _IntegerInputState extends State<IntegerInput> {
     );
 
     ButtonStyle buttonStyle = ButtonStyle(
-        padding: MaterialStateProperty.all(EdgeInsets.zero),
-        minimumSize: MaterialStateProperty.all(const Size(40, 10)),
-      shape: MaterialStateProperty.all<RoundedRectangleBorder>(
+        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+        minimumSize: const WidgetStatePropertyAll(Size(40, 10)),
+      shape: WidgetStatePropertyAll<RoundedRectangleBorder>(
           RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(0),
           )),
-      backgroundColor: MaterialStateProperty.all(widget.buttonColor)
+      backgroundColor: WidgetStatePropertyAll(widget.buttonColor)
     );
 
     return SingleChildScrollView(

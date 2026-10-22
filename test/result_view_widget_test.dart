@@ -46,13 +46,13 @@ void main() {
 
   final wrongAssociations = List.generate(3, (i) => WrongAssociation('Key - Value', 'key $i', 'value $i'));
 
-  Future<void> pumpResult(WidgetTester tester, {List<WrongAssociation> wrong = const [], bool recentErrorsMode = false, int questsDone = 5}) async {
+  Future<void> pumpResult(WidgetTester tester, {List<WrongAssociation> wrong = const [], List<WrongAssociation> removable = const [], bool recentErrorsMode = false, int questsDone = 5}) async {
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     var result = ExecResult(TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge), [field],
                             1000, questsDone, questsDone - wrong.length, 6, 0,
-                            wrongAssociations: wrong, recentErrorsMode: recentErrorsMode);
+                            wrongAssociations: wrong, recentErrorsMode: recentErrorsMode, removableRecentErrors: removable);
     await tester.pumpWidget(MaterialApp(home: AssTraExecResultView(execResult: result)));
   }
 
@@ -68,10 +68,14 @@ void main() {
     testWidgets('button opens the table of wrong associations', (tester) async {
       await pumpResult(tester, wrong: wrongAssociations);
       expect(showErrorsButton.hitTestable(), findsOneWidget);
+      var text = tester.widget<Text>(find.descendant(of: showErrorsButton, matching: find.text(textResultviewShowErrorsButton)));
+      expect(text.style?.fontWeight, FontWeight.normal);
       await tester.tap(showErrorsButton);
       await tester.pumpAndSettle();
 
       expect(find.byType(AssTraErrorListView), findsOneWidget);
+      expect(find.text(textErrorsSubtitle), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, textErrorsOkButton), findsNothing); // nothing to confirm
       expect(find.text(textErrorsColumnKey), findsOneWidget);
       expect(find.text(textErrorsColumnValue), findsOneWidget);
       for (var association in wrongAssociations) {
@@ -121,38 +125,73 @@ void main() {
     });
   });
 
-  group('remove', () {
-    testWidgets('is offered after a recent errors execution without wrong answers only', (tester) async {
-      await pumpResult(tester, recentErrorsMode: true);
+  group('remove old errors', () {
+    final removable = [WrongAssociation('Key - Value', 'key 1', 'value 1'), WrongAssociation('Key - Value', 'key 3', 'value 3')];
+    final page = find.byType(AssTraErrorListView);
+    final okButton = find.widgetWithText(ElevatedButton, textErrorsOkButton);
+
+    testWidgets('is offered after a recent errors execution with finally correct answered associations only', (tester) async {
+      await pumpResult(tester, recentErrorsMode: true, removable: removable);
       expect(removeButton.hitTestable(), findsOneWidget);
-      expect(showErrorsButton.hitTestable(), findsNothing);
+
+      // wrong answers before do not matter
+      await pumpResult(tester, recentErrorsMode: true, wrong: wrongAssociations, removable: removable);
+      expect(removeButton.hitTestable(), findsOneWidget);
 
       await pumpResult(tester, recentErrorsMode: true, wrong: wrongAssociations);
       expect(removeButton.hitTestable(), findsNothing);
 
-      await pumpResult(tester, recentErrorsMode: true, questsDone: 0);
-      expect(removeButton.hitTestable(), findsNothing);
-
-      await pumpResult(tester);
+      await pumpResult(tester, removable: removable);
       expect(removeButton.hitTestable(), findsNothing);
     });
 
-    testWidgets('info icon explains which recent errors are removed', (tester) async {
+    testWidgets('has no info icon and a text which is not bold', (tester) async {
       await pumpResult(tester, recentErrorsMode: true);
-      final infoButton = find.descendant(of: find.ancestor(of: removeButton, matching: find.byType(Row)), matching: find.byIcon(infoIcon));
-      await tester.tap(infoButton.first);
-      await tester.pumpAndSettle();
-      expect(find.textContaining(textResultviewRemoveInfoTitle), findsOneWidget);
-      expect(find.textContaining('Key - Value', findRichText: true), findsOneWidget);
+      var infoIconsWithoutButton = find.byIcon(infoIcon).evaluate().length;
+      await pumpResult(tester, recentErrorsMode: true, removable: removable);
+      expect(find.byIcon(infoIcon), findsNWidgets(infoIconsWithoutButton));
+      var text = tester.widget<Text>(find.descendant(of: removeButton, matching: find.text(textResultviewRemoveButton)));
+      expect(text.style?.fontWeight, FontWeight.normal);
     });
 
-    testWidgets('removes the recent errors of the played knowledge fields', (tester) async {
-      appRuntimeData.recentErrors = {'Key - Value': ['key 0', 'key 1', 'key 2', 'key 3'], 'Other - Field': ['x']};
-      await pumpResult(tester, recentErrorsMode: true);
+    testWidgets('lists the associations to be removed on the error page, Back keeps them', (tester) async {
+      appRuntimeData.recentErrors = {'Key - Value': ['key 0', 'key 1', 'key 3']};
+      await pumpResult(tester, recentErrorsMode: true, removable: removable);
       await tester.tap(removeButton);
       await tester.pumpAndSettle();
+
+      expect(page, findsOneWidget);
+      expect(find.text(textErrorsRemoveSubtitle), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(okButton).style?.backgroundColor?.resolve({}), Colors.green.shade700);
+      expect(find.text('key 1'), findsOneWidget);
+      expect(find.text('value 3'), findsOneWidget);
+      expect(find.text('key 0'), findsNothing);
+
+      await tester.tap(find.widgetWithText(ElevatedButton, textErrorsBackButton));
+      await tester.pumpAndSettle();
+      expect(page, findsNothing);
+      expect(appRuntimeData.recentErrors, {'Key - Value': ['key 0', 'key 1', 'key 3']});
+      expect(find.byType(AssTraExecResultView), findsOneWidget);
+    });
+
+    testWidgets('OK removes the listed associations only', (tester) async {
+      appRuntimeData.recentErrors = {'Key - Value': ['key 0', 'key 1', 'key 3'], 'Other - Field': ['x']};
+      await pumpResult(tester, recentErrorsMode: true, removable: removable);
+      await tester.tap(removeButton);
+      await tester.pumpAndSettle();
+      await tester.tap(okButton);
+      await tester.pump();
+      expect(appRuntimeData.recentErrors, {'Key - Value': ['key 0'], 'Other - Field': ['x']});
+    });
+
+    testWidgets('a knowledge field without recent errors left is dropped', (tester) async {
+      appRuntimeData.recentErrors = {'Key - Value': ['key 1', 'key 3'], 'Other - Field': ['x']};
+      await pumpResult(tester, recentErrorsMode: true, removable: removable);
+      await tester.tap(removeButton);
+      await tester.pumpAndSettle();
+      await tester.tap(okButton);
+      await tester.pump();
       expect(appRuntimeData.recentErrors.keys, ['Other - Field']);
-      expect(find.textContaining(textResultviewRemovedText, findRichText: true), findsOneWidget);
     });
   });
 }

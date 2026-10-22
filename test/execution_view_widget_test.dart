@@ -483,5 +483,75 @@ void main() {
       expect(view.wrongAssociationsThisSession.single.key, askedKey);
       expect(appRuntimeData.recentErrors, {original.getName(): ['key 3', 'key 7']});
     });
+
+    testWidgets('recent errors mode: the last quest of an association decides whether it is removable', (tester) async {
+      await pumpExecution(tester, List.generate(12, (i) => 'answer $i'));
+      var original = appRuntimeData.knowledgeFields.single;
+      appRuntimeData.recentErrors = {original.getName(): ['key 3', 'key 7']};
+      var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
+                                     execConfig: LearningConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
+                                     recentErrorsMode: true);
+      await tester.pumpWidget(MaterialApp(home: view));
+      await tester.pump();
+
+      Future<void> rateCorrect() async {
+        await tester.tap(find.widgetWithText(ElevatedButton, textExecutionTellButton));
+        await tester.pump();
+        await tester.tap(find.widgetWithText(ElevatedButton, textExecutionCorrectButton));
+        await tester.pump();
+      }
+
+      // with two associations, they are asked alternately
+      var firstKey = view.questData.questKey;
+      await rateWrong(tester);
+      var secondKey = view.questData.questKey;
+      expect(secondKey, isNot(firstKey));
+      await rateCorrect();
+      expect(view.questData.questKey, firstKey);
+      await rateCorrect();
+      expect(view.questData.questKey, secondKey);
+      await rateWrong(tester);
+
+      var removable = view.getRemovableRecentErrors();
+      expect(removable, hasLength(1));
+      expect(removable.single.knowledgeFieldName, original.getName());
+      expect(removable.single.key, firstKey);
+      expect(removable.single.value, original.keyValuePairs[firstKey]);
+    });
+
+    for (var direction in [DirectionMode.forwards, DirectionMode.backwards]) {
+      testWidgets('recent errors mode: the footer shows the progress of this execution (${direction.name})', (tester) async {
+        await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), direction: direction);
+        var original = appRuntimeData.knowledgeFields.single;
+        appRuntimeData.recentErrors = {original.getName(): ['key 3', 'key 7']};
+        var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
+                                       execConfig: LearningConfig(direction, TrainingMode.muchKnowledge),
+                                       recentErrorsMode: true);
+        await tester.pumpWidget(MaterialApp(home: view));
+        await tester.pump();
+        Finder footer(String text) => find.textContaining(RegExp('^${RegExp.escape(text)}\\s*\$'), findRichText: true);
+        expect(footer('2 | 0 | 0'), findsOneWidget);
+
+        // the two associations are asked alternately, the first one is learned with its third correct answer
+        for (var i = 0; i < 5; i++) {
+          await tester.tap(find.widgetWithText(ElevatedButton, textExecutionTellButton));
+          await tester.pump();
+          await tester.tap(find.widgetWithText(ElevatedButton, textExecutionCorrectButton));
+          await tester.pump();
+        }
+        expect(footer(direction == DirectionMode.forwards ? '2 | 1 | 0' : '2 | 0 | 1'), findsOneWidget);
+        expect(appRuntimeData.associationsLearned.forwardsLearned[original.getName()], isNull); // still not saved
+        expect(appRuntimeData.associationsLearned.backwardsLearned[original.getName()], isNull);
+      });
+    }
+
+    testWidgets('outside recent errors mode nothing is removable', (tester) async {
+      var view = await pumpExecution(tester, shortAnswers, learning: true);
+      await tester.tap(find.widgetWithText(ElevatedButton, textExecutionTellButton));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textExecutionCorrectButton));
+      await tester.pump();
+      expect(view.getRemovableRecentErrors(), isEmpty);
+    });
   });
 }

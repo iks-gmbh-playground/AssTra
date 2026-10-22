@@ -53,11 +53,11 @@ class AssTraDialogUtil {
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       actions: [
         Row(children: [
-          Expanded(child: _dialogButton("<", Colors.blue.shade700, index == 0 ? null : () => setState(() => index--))),
+          Expanded(child: _dialogButton("<", Colors.orange.shade700, index == 0 ? null : () => setState(() => index--))),
           const SizedBox(width: 8),
           Expanded(child: _dialogButton("Back", Colors.blue.shade700, () => Navigator.pop(context))),
           const SizedBox(width: 8),
-          Expanded(child: _dialogButton(">", Colors.blue.shade700, index == associations.length - 1 ? null : () => setState(() => index++))),
+          Expanded(child: _dialogButton(">", Colors.orange.shade700, index == associations.length - 1 ? null : () => setState(() => index++))),
         ]),
       ],
     )));

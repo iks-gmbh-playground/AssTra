@@ -1,7 +1,6 @@
 
 import 'package:asstra/6.about/text.about.dart';
 import 'package:asstra/common/widgets/AssTraAppBar.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../common/asstra.constants.dart';
