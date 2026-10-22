@@ -61,7 +61,9 @@ const propertySeparator = '#';
 const toListSeparator = '|';
 
 const maxQuestToPlayAllowed = 1000;
-const maxMinutesToPlayAllowed = 180;
+const maxSecondsToPlayAllowed = 180 * 60;
+const minSecondsToPlayAllowed = 5;
+const secondsStepToPlay = 5;
 const minAnswersInQuestAllowed = 2;
 const maxAnswersInQuestAllowed = 9;
 /// the library offers "Recent Errors" (and its knowledge fields) only with more wrong answered associations than this

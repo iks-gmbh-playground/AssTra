@@ -161,6 +161,15 @@ class AssTraStringUtil {
 
   }
 
+  /// 90 -> '1m 30s', 120 -> '2m', 30 -> '30s'
+  static String secondsToShortString(int totalSeconds) {
+    int minutes = totalSeconds ~/ 60;
+    int seconds = totalSeconds % 60;
+    if (minutes == 0) return '${seconds}s';
+    if (seconds == 0) return '${minutes}m';
+    return '${minutes}m ${seconds}s';
+  }
+
   static String durationToString(Duration duration) {
     String seconds = duration.inSeconds.remainder(60).toString();
     if (seconds.length == 1) seconds = '0$seconds';

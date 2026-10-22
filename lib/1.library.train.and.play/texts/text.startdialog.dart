@@ -7,8 +7,11 @@ const textStartdialogKnowledgeText = 'State of knowledge';
 const textStartdialogGameTypeQuestion = 'Which type of game?';
 const textStartdialogGameTypeText = 'Type of Game';
 const textStartdialogQuestNumberQuestions = 'How many quests?';
-const textStartdialogMinutesNumberQuestions = 'How many minutes?';
+const textStartdialogMinutesNumberQuestions = 'How long?';
 const textStartdialogStartButton = 'Start';
+const textStartdialogTitle = 'Start your activity';
+const textStartdialogFieldInfo = 'Knowledge Field: ';
+const textStartdialogAreaInfo = '<X> associations from <Y> fields';
 
 const textStartdialogForwards = 'Forwards';
 const textStartdialogBackwards = 'Backwards';

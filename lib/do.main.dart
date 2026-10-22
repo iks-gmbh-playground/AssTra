@@ -219,7 +219,7 @@ class AppLastValueSetting extends PersistentProperties {
   static const String lastKnowledgeFieldAction = 'lastKnowledgeFieldAction';
   static const String lastKnowledgeUsageOrder = 'lastKnowledgeUsageOrder';
   static const String lastNumberOfQuestsToPlayInMatch = 'lastNumberOfQuestsToPlayInMatch';
-  static const String lastNumberOfMinutesToPlayInRace = 'lastNumberOfMinutesToPlayInRace';
+  static const String lastNumberOfSecondsToPlayInRace = 'lastSecondsToPlayInRace';
   static const String lastLibraryFilterMode = 'lastLibraryFilterMode';
 
   AppLastValueSetting.fromString(String instanceAsString) {
@@ -234,12 +234,12 @@ class AppLastValueSetting extends PersistentProperties {
     addProperty(lastLibraryFilterMode, value);
   }
 
-  int getLastNumberOfMinutesToPlayInRace() {
-    return getIntValue(lastNumberOfMinutesToPlayInRace, 10);
+  int getLastNumberOfSecondsToPlayInRace() {
+    return getIntValue(lastNumberOfSecondsToPlayInRace, 60);
   }
 
-  void setLastNumberOfMinutesToPlayInRace(String value) {
-    addProperty(lastNumberOfMinutesToPlayInRace, value);
+  void setLastNumberOfSecondsToPlayInRace(String value) {
+    addProperty(lastNumberOfSecondsToPlayInRace, value);
   }
 
   int getLastNumberOfQuestsToPlayInMatch() {

@@ -279,7 +279,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
       }
       if (playingConfig.playingMode == PlayingMode.race) {
         return textInfoRace.replaceFirst("<X>", knowledgeString)
-                           .replaceFirst("<Y>", playingConfig.duration.toString());
+                           .replaceFirst("<Y>", AssTraStringUtil.secondsToShortString(playingConfig.duration));
       } else if (playingConfig.playingMode == PlayingMode.match) {
         return textInfoMatch.replaceFirst("<X>", knowledgeString)
                             .replaceFirst("<Y>", (widget.questCounter-1).toString())
@@ -806,8 +806,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
   }
 
   void startTimer() {
-    var durationInSeconds = (widget.execConfig as PlayingConfig).duration * 60;
-    widget.timerDuration = Duration(seconds: durationInSeconds);
+    widget.timerDuration = Duration(seconds: (widget.execConfig as PlayingConfig).duration);
     widget.countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {setCountDown();});
   }
 

@@ -105,6 +105,7 @@ class LearningConfig extends TrainingConfig {
 
 class PlayingConfig extends ExecConfig {
   final PlayingMode playingMode;
+  /// race: seconds to play, match: number of quests
   final int duration;
   PlayingConfig( directionMode, this.playingMode, this.duration) : super(StartMode.playing, directionMode);
 }

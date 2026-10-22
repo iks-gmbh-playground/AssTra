@@ -1,6 +1,7 @@
 import 'package:asstra/1.library.train.and.play/texts/text.library.dart';
 import 'package:asstra/1.library.train.and.play/view.2startdialog.dart';
 import 'package:asstra/common/asstra.constants.dart';
+import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/common/widgets/KnowledgeFieldSelection.dart';
 import 'package:asstra/text.main.dart';
@@ -140,7 +141,8 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
 
   Widget createFieldsOfAreaSelection() {
     Widget fieldSelection;
-    if (AssTraLibrary.isRecentErrorsArea(widget.selectedKnowledgeArea)) {
+    bool recentErrorsArea = AssTraLibrary.isRecentErrorsArea(widget.selectedKnowledgeArea);
+    if (recentErrorsArea) {
       // only the knowledge fields with enough recent errors, the number shown is the number of recent errors
       fieldSelection = KnowledgeFieldSelection(onSelect: (KnowledgeField knowledgeField) { onTabKnowledgeField(knowledgeField, recentErrorsMode: true); },
                                                headline: const Text(''),
@@ -164,8 +166,24 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
         ])))
       ]),
       const SizedBox(height: 20),
-      Expanded(child: fieldSelection)
+      Expanded(child: fieldSelection),
+      if (recentErrorsArea) ...[
+        const SizedBox(height: 10),
+        ElevatedButton(
+            onPressed: () => onPressRemoveAllRecentErrors(),
+            style: cancelButtonStyle,
+            child: const Text(textLibraryRemoveAllErrorsButton)),
+        const SizedBox(height: 10)
+      ]
     ]);
+  }
+
+  Future<void> onPressRemoveAllRecentErrors() async {
+    bool confirmed = await AssTraDialogUtil.showDecisionBox(context, textLibraryRemoveAllErrorsTitle, textLibraryRemoveAllErrorsQuestion);
+    if (! confirmed) return;
+    await appRuntimeData.removeRecentErrors(appRuntimeData.getFieldNamesWithRecentErrors(0));
+    // build() leaves the "Recent Errors" view as soon as the area is gone
+    if (mounted) setState(() {});
   }
 
   Widget createKnowledgeAreaSelection() {

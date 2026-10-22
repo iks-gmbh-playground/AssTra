@@ -41,11 +41,33 @@ void main() {
   Finder startButton() => find.widgetWithText(ElevatedButton, textStartdialogStartButton);
   bool startEnabled(WidgetTester tester) => tester.widget<ElevatedButton>(startButton()).onPressed != null;
 
+  testWidgets('Training and Match are preselected for a knowledge field', (tester) async {
+    var dialog = await pumpStartDialog(tester, [oneWayField('field')]);
+    expect([dialog.trainingButtonPressed, dialog.playingButtonPressed, dialog.learningButtonPressed], [true, false, false]);
+    expect(dialog.matchButtonPressed, isTrue);
+    expect(startEnabled(tester), isTrue);
+
+    await tester.tap(modeButton(StartMode.playing));
+    await tester.pump();
+    expect(dialog.matchButtonPressed, isTrue);
+    expect(startEnabled(tester), isTrue);
+  });
+
+  testWidgets('The start page names the knowledge area and the chosen field or area', (tester) async {
+    await pumpStartDialog(tester, [oneWayField('field')]);
+    expect(find.text(textStartdialogTitle), findsOneWidget);
+    expect(find.text('Area'), findsOneWidget);
+    expect(find.textContaining('${textStartdialogFieldInfo}field - Value (4)', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('The start page of a knowledge area sums up the associations and fields', (tester) async {
+    await pumpStartDialog(tester, [oneWayField('field 1'), oneWayField('field 2')]);
+    expect(find.text('8 associations from 2 fields'), findsOneWidget);
+  });
+
   testWidgets('Learning button asks for the current knowledge and enables Start', (tester) async {
     var dialog = await pumpStartDialog(tester, [oneWayField('field')]);
     expect(modeButton(StartMode.learning), findsOneWidget);
-    expect(find.text(textStartdialogKnowledgeQuestion), findsNothing);
-    expect(startEnabled(tester), isFalse);
 
     await tester.tap(modeButton(StartMode.learning));
     await tester.pump();
