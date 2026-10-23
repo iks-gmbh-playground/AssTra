@@ -92,6 +92,32 @@ void main() {
     expectTruncatedTextsFullyVisible(tester);
   });
 
+  /// the vertical gaps between the answer buttons (the ones with the purple/green/red border)
+  List<double> answerButtonGaps(WidgetTester tester) {
+    final buttons = find.byType(InkWell).evaluate().toList();
+    final rects = buttons.map((e) => tester.getRect(find.byWidget(e.widget))).where((rect) => rect.width > 200).toList();
+    return [for (var i = 1; i < rects.length; i++) rects[i].top - rects[i - 1].bottom];
+  }
+
+  testWidgets('answer buttons are distributed evenly over free space', (tester) async {
+    await pumpExecution(tester, List.generate(4, (i) => 'answer $i'), numberOfAnswersInQuest: 4);
+    var fewGaps = answerButtonGaps(tester);
+    expect(fewGaps, hasLength(3));
+    // fewer buttons than fit: the gaps are larger than the regular one (height / kAnswerButtonGapDivisor + 5) and equal
+    for (var gap in fewGaps) {
+      expect(gap, greaterThan(800 / kAnswerButtonGapDivisor + 5 + 1));
+      expect(gap, closeTo(fewGaps.first, 1.5));
+    }
+
+    await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), numberOfAnswersInQuest: 9);
+    var manyGaps = answerButtonGaps(tester);
+    expect(manyGaps, hasLength(8));
+    // more buttons than fit: the regular gap, the area scrolls
+    for (var gap in manyGaps) {
+      expect(gap, closeTo(800 / kAnswerButtonGapDivisor + 5, 0.01));
+    }
+  });
+
   testWidgets('configured number of answers is used', (tester) async {
     var view = await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), numberOfAnswersInQuest: 9);
     expect(tester.takeException(), isNull);
@@ -170,7 +196,7 @@ void main() {
     });
 
     testWidgets('Tell hides Skip and Tell, shows the answer, Correct and Wrong', (tester) async {
-      var view = await pumpExecution(tester, shortAnswers, learning: true);
+      var view = await pumpExecution(tester, shortAnswers, learning: true, width: 600);
       await tester.tap(tellButton);
       await tester.pump();
       expect(tester.takeException(), isNull);

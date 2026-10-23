@@ -21,6 +21,8 @@ const double kAnswerFontSize = 22; // same as the question headline
 const double kAnswerLineHeight = 1.1;
 const double kAnswerButtonVerticalReserve = 16; // padding + widest border (8) on both sides
 const double kAnswerButtonGapDivisor = 40;
+const double kLearningButtonWidth = 140; // two buttons still fit next to each other on a 360 dp wide screen
+const double kLearningButtonHeight = 64;
 const int kMaxAnswerLines = 3;
 const int kMaxQuestionLines = 5;
 const double kQuestionFontSize = 22; // as in AssTraStringUtil.markdownStringToSizedText22
@@ -197,50 +199,46 @@ class _ExecutionState extends State<AssTraExecutionView> {
     // the footer row is pinned to the bottom of the screen; only the question and answers scroll if they get too tall
     return Scaffold(
         body: SafeArea(child: Column(children: <Widget>[
-          Expanded(child: widget.isLearning ? buildLearningArea() : SingleChildScrollView(child: Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
+          Expanded(child: widget.isLearning ? buildLearningArea() : CustomScrollView(slivers: <Widget>[
+            SliverToBoxAdapter(child: Padding(
                 padding: const EdgeInsets.all(30),
-                child: Column(children: <Widget>[
-                  GestureDetector(
-                      onTap: () { if (questionTruncated) AssTraDialogUtil.showFullTextBox(context, widget.questData.question); },
-                      child: LayoutBuilder(builder: (context, constraints) =>
-                          buildQuestionText(context, widget.questData.question, constraints.maxWidth))),
-                  const SizedBox(height: 30),
-                  ListView.builder(
-                      physics: const NeverScrollableScrollPhysics(),
-                      shrinkWrap: true,
-                      itemCount: widget.questData.possibleAnswers.length,
-                      itemBuilder: (BuildContext context, int index) {
-                        return Padding(
-                            padding: EdgeInsets.fromLTRB(10, 5, 10, yDiff),
-                            child: InkWell(
-                                onTap: () {
-                                  takeAnswer(widget.questData.possibleAnswers[index]);
-                                },
-                                onLongPress: () => onAnswerLongPress(widget.questData.possibleAnswers[index]),
-                                splashColor: Colors.purple,
-                                radius: 15,
-                                child: Container(
-                                  padding: const EdgeInsets.all(5),
-                                  decoration: BoxDecoration(
-                                      color: const Color.fromRGBO(220, 220, 220, 100),
-                                      border: getBorderForAnswer(index)
-                                  ),
-                                  height: height,
-                                  child: Center(
-                                      child: LayoutBuilder(builder: (context, constraints) =>
-                                          buildAnswerText(context, widget.questData.possibleAnswers[index],
-                                              getTextStyleForAnswer(index, fontSize), constraints.maxWidth)
-                                      )
-                                  ),
-                                ))
-                            );
-                      }
-                  ),
-                ])
-            )
-          ))),
+                child: GestureDetector(
+                    onTap: () { if (questionTruncated) AssTraDialogUtil.showFullTextBox(context, widget.questData.question); },
+                    child: LayoutBuilder(builder: (context, constraints) =>
+                        buildQuestionText(context, widget.questData.question, constraints.maxWidth))))),
+            // Free space below the question is distributed evenly around the answers (on top of the regular gap);
+            // if the answers need more than the available space, they keep the regular gap and the area scrolls.
+            SliverPadding(
+                padding: const EdgeInsets.fromLTRB(30, 0, 30, 30),
+                sliver: SliverFillRemaining(hasScrollBody: false, child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: List.generate(widget.questData.possibleAnswers.length, (index) => Padding(
+                        padding: EdgeInsets.fromLTRB(10, 5, 10, yDiff),
+                        child: InkWell(
+                            onTap: () {
+                              takeAnswer(widget.questData.possibleAnswers[index]);
+                            },
+                            onLongPress: () => onAnswerLongPress(widget.questData.possibleAnswers[index]),
+                            splashColor: Colors.purple,
+                            radius: 15,
+                            child: Container(
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                  color: getColorForAnswer(index),
+                                  border: getBorderForAnswer(index)
+                              ),
+                              height: height,
+                              child: Center(
+                                  child: LayoutBuilder(builder: (context, constraints) =>
+                                      buildAnswerText(context, widget.questData.possibleAnswers[index],
+                                          getTextStyleForAnswer(index, fontSize), constraints.maxWidth)
+                                  )
+                              ),
+                            ))
+                    ))
+                ))),
+          ])),
           Padding(padding: const EdgeInsets.fromLTRB(30, 0, 30, 10), child: createBottomRow()),
         ]))
     );
@@ -376,24 +374,21 @@ class _ExecutionState extends State<AssTraExecutionView> {
     return Border.all(color: Colors.purple, width: 2);
   }
 
-  TextStyle getTextStyleForAnswer(int index, double? fontSize) {
-    if (widget.questData.actualAnswer == null) {
-      return TextStyle(fontSize: fontSize);
-    }
+  /// the correct answer is green, a wrong chosen one red: the whole button is filled, a text background would leave thin gaps between the lines
+  Color getColorForAnswer(int index) {
+    const neutral = Color.fromRGBO(220, 220, 220, 100);
+    if (widget.questData.actualAnswer == null) return neutral;
 
     String? answerForIndex = widget.questData.possibleAnswers.elementAt(index);
-    if (answerForIndex == widget.questData.correctAnswer) {
-      return TextStyle(color: Colors.white,
-          backgroundColor: Colors.green,
-          fontSize: fontSize);
-    }
+    if (answerForIndex == widget.questData.correctAnswer) return Colors.green;
+    if (answerForIndex == widget.questData.actualAnswer) return Colors.red;
+    return neutral;
+  }
 
-    if (answerForIndex == widget.questData.actualAnswer) {
-      return TextStyle(color: Colors.white,
-          backgroundColor: Colors.red,
-          fontSize: fontSize);
+  TextStyle getTextStyleForAnswer(int index, double? fontSize) {
+    if (getColorForAnswer(index) == Colors.green || getColorForAnswer(index) == Colors.red) {
+      return TextStyle(color: Colors.white, fontSize: fontSize);
     }
-
     return TextStyle(fontSize: fontSize);
   }
 
@@ -422,7 +417,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
   /// Learning has no answer buttons: first Skip / Tell, after revealing the answer Correct / Wrong.
   /// The buttons always sit in the vertical middle of the area, the revealed answer is centered between question and buttons.
   Widget buildLearningArea() {
-    const buttonHalfHeight = 24.0;
+    const buttonHalfHeight = kLearningButtonHeight / 2;
     return LayoutBuilder(builder: (context, constraints) {
       final topHeight = max(0.0, constraints.maxHeight / 2 - buttonHalfHeight);
       return Stack(fit: StackFit.expand, children: [
@@ -445,19 +440,20 @@ class _ExecutionState extends State<AssTraExecutionView> {
 
   Widget buildLearningButtons() {
     const boldText = TextStyle(fontWeight: FontWeight.bold, fontSize: 20);
+    final bigSize = ElevatedButton.styleFrom(minimumSize: const Size(kLearningButtonWidth, kLearningButtonHeight));
     final List<Widget> buttons;
     if (!widget.answerRevealed) {
       final tellStyle = ElevatedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.orange.shade800, textStyle: boldText);
       buttons = [
-        ElevatedButton(onPressed: onLearningSkip, style: okButtonStyle, child: const Text(textExecutionSkipButton)),
-        ElevatedButton(onPressed: onTell, style: tellStyle, child: const Text(textExecutionTellButton)),
+        ElevatedButton(onPressed: onLearningSkip, style: okButtonStyle.merge(bigSize), child: const Text(textExecutionSkipButton)),
+        ElevatedButton(onPressed: onTell, style: tellStyle.merge(bigSize), child: const Text(textExecutionTellButton)),
       ];
     } else {
       final correctStyle = ElevatedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.green.shade600, textStyle: boldText);
       final wrongStyle = ElevatedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.red.shade800, textStyle: boldText);
       buttons = [
-        ElevatedButton(onPressed: () => onSelfAssessment(true), style: correctStyle, child: const Text(textExecutionCorrectButton)),
-        ElevatedButton(onPressed: () => onSelfAssessment(false), style: wrongStyle, child: const Text(textExecutionWrongButton)),
+        ElevatedButton(onPressed: () => onSelfAssessment(true), style: correctStyle.merge(bigSize), child: const Text(textExecutionCorrectButton)),
+        ElevatedButton(onPressed: () => onSelfAssessment(false), style: wrongStyle.merge(bigSize), child: const Text(textExecutionWrongButton)),
       ];
     }
     // Wrap instead of Row: on narrow screens or with a large system font the buttons go to a second line
