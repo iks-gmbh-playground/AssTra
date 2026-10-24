@@ -16,18 +16,19 @@ class AssTraErrorListView extends StatelessWidget {
   static const bkColor2 = Color.fromRGBO(222, 222, 222, 100);
 
   final List<WrongAssociation> wrongAssociations;
-  final String subTitle;
+  /// null: "Your Errors (<number of errors>)"
+  final String? subTitle;
   /// != null offers the additional green "OK" button
   final void Function(BuildContext context)? onOk;
 
-  const AssTraErrorListView({required this.wrongAssociations, this.subTitle = textErrorsSubtitle, this.onOk, super.key});
+  const AssTraErrorListView({required this.wrongAssociations, this.subTitle, this.onOk, super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
         appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
         body: Scaffold(
-            appBar: AssTraAppBar(mainTitle: '', subTitle: subTitle, subTitleSubLine: textErrorsSubtitleSubLine, withFlowControlIcon: false),
+            appBar: AssTraAppBar(mainTitle: '', subTitle: subTitle ?? '$textErrorsSubtitle (${wrongAssociations.length})', subTitleSubLine: textErrorsSubtitleSubLine, withFlowControlIcon: false),
             body: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(children: <Widget>[
@@ -67,7 +68,7 @@ class AssTraErrorListView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 5),
         decoration: BoxDecoration(color: color, border: Border.all(color: Colors.purple, width: 1)),
         child: Row(children: <Widget>[
-          Expanded(child: Text(key, overflow: TextOverflow.ellipsis, style: textStyle.copyWith(fontWeight: FontWeight.bold))),
+          Expanded(child: Text(key, overflow: TextOverflow.ellipsis, style: textStyle)),
           // separates the key and the value column
           const VerticalDivider(width: 11, thickness: 1, color: Colors.purple),
           Expanded(child: Text(value, overflow: TextOverflow.ellipsis, style: textStyle)),

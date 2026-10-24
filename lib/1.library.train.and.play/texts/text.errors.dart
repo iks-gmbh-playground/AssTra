@@ -1,4 +1,4 @@
-const textErrorsSubtitle = 'Your errors';
+const textErrorsSubtitle = 'Your Errors';
 const textErrorsRemoveSubtitle = 'Old errors to remove';
 const textErrorsSubtitleSubLine = 'Tap a line for details';
 const textErrorsColumnKey = 'Key';

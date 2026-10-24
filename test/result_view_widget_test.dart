@@ -74,8 +74,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AssTraErrorListView), findsOneWidget);
-      expect(find.text(textErrorsSubtitle), findsOneWidget);
+      expect(find.text('$textErrorsSubtitle (${wrongAssociations.length})'), findsOneWidget);
       expect(find.widgetWithText(ElevatedButton, textErrorsOkButton), findsNothing); // nothing to confirm
+      // the keys are not bold
+      expect(tester.widget<Text>(find.text(wrongAssociations.first.key)).style?.fontWeight, isNot(FontWeight.bold));
       expect(find.text(textErrorsColumnKey), findsOneWidget);
       expect(find.text(textErrorsColumnValue), findsOneWidget);
       for (var association in wrongAssociations) {
