@@ -51,6 +51,10 @@ var cancelButtonStyle = ElevatedButton.styleFrom(foregroundColor: Colors.white,
     backgroundColor: Colors.blue.shade700,
     textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20));
 
+var resetButtonStyle = ElevatedButton.styleFrom(foregroundColor: Colors.white,
+    backgroundColor: Colors.orange.shade800,
+    textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20));
+
 const TextStyle standardTextStyle = TextStyle(fontFamily: 'Bold', fontSize: 20.0, color: Colors.purple);
 const TextStyle smallTextStyle = TextStyle(fontFamily: 'Plain', fontSize: 16.0, color: Colors.black);
 const animatedTextStyle = TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Colors.red);

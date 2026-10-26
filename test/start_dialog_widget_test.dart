@@ -41,14 +41,40 @@ void main() {
   Finder startButton() => find.widgetWithText(ElevatedButton, textStartdialogStartButton);
   bool startEnabled(WidgetTester tester) => tester.widget<ElevatedButton>(startButton()).onPressed != null;
 
-  testWidgets('Training and Match are preselected for a knowledge field', (tester) async {
+  testWidgets('Nothing is preselected without last choices', (tester) async {
     var dialog = await pumpStartDialog(tester, [oneWayField('field')]);
-    expect([dialog.trainingButtonPressed, dialog.playingButtonPressed, dialog.learningButtonPressed], [true, false, false]);
-    expect(dialog.matchButtonPressed, isTrue);
-    expect(startEnabled(tester), isTrue);
+    expect([dialog.trainingButtonPressed, dialog.playingButtonPressed, dialog.learningButtonPressed], [false, false, false]);
+    expect([dialog.muchButtonPressed, dialog.someButtonPressed, dialog.littleButtonPressed], [false, false, false]);
+    expect([dialog.matchButtonPressed, dialog.raceButtonPressed], [false, false]);
+    expect(startEnabled(tester), isFalse);
 
     await tester.tap(modeButton(StartMode.playing));
     await tester.pump();
+    expect(dialog.matchButtonPressed, isFalse);
+    expect(startEnabled(tester), isFalse);
+  });
+
+  testWidgets('The last choices are preselected', (tester) async {
+    appRuntimeData.lastValueSetting.setLastStartMode(StartMode.learning.name);
+    appRuntimeData.lastValueSetting.setLastDirectionMode(DirectionMode.mixed.name);
+    appRuntimeData.lastValueSetting.setLastTrainingMode(TrainingMode.littleToNoKnowledge.name);
+    appRuntimeData.lastValueSetting.setLastPlayingMode(PlayingMode.race.name);
+    var dialog = await pumpStartDialog(tester, [oneWayField('field')]);
+    expect([dialog.trainingButtonPressed, dialog.playingButtonPressed, dialog.learningButtonPressed], [false, false, true]);
+    expect([dialog.muchButtonPressed, dialog.someButtonPressed, dialog.littleButtonPressed], [false, false, true]);
+    expect(dialog.raceButtonPressed, isTrue);
+    expect(startEnabled(tester), isTrue);
+  });
+
+  testWidgets('A knowledge area is played, Start needs a game type', (tester) async {
+    var dialog = await pumpStartDialog(tester, [oneWayField('field 1'), oneWayField('field 2')]);
+    expect(dialog.playingButtonPressed, isTrue);
+    expect(startEnabled(tester), isFalse);
+  });
+
+  testWidgets('A knowledge area preselects the last game type', (tester) async {
+    appRuntimeData.lastValueSetting.setLastPlayingMode(PlayingMode.match.name);
+    var dialog = await pumpStartDialog(tester, [oneWayField('field 1'), oneWayField('field 2')]);
     expect(dialog.matchButtonPressed, isTrue);
     expect(startEnabled(tester), isTrue);
   });
@@ -73,6 +99,10 @@ void main() {
     await tester.pump();
     expect(dialog.learningButtonPressed, isTrue);
     expect(find.text(textStartdialogKnowledgeQuestion), findsOneWidget);
+    expect(startEnabled(tester), isFalse);
+
+    await tester.tap(find.widgetWithText(ElevatedButton, TrainingMode.someKnowledge.displayValue));
+    await tester.pump();
     expect(startEnabled(tester), isTrue);
   });
 

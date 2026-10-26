@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:asstra/1.library.train.and.play/texts/text.execution.dart';
+import 'package:asstra/1.library.train.and.play/texts/text.startdialog.dart';
 import 'package:asstra/1.library.train.and.play/view.4results.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
@@ -39,6 +40,9 @@ class AssTraExecutionView extends StatefulWidget {
   final Map<String, int> keysNumberCorrectlyAnsweredInSequence = {};
   final Map<String, bool> keysNumberCorrectlyAnsweredDirection = {};
   final List<String> learnedAssociationKeysThisSession = List.empty(growable: true);
+  /// keys learned in this execution per direction, also in recent errors mode where nothing is saved
+  final Set<String> learnedForwardsThisSession = {};
+  final Set<String> learnedBackwardsThisSession = {};
   final List<WrongAssociation> wrongAssociationsThisSession = List.empty(growable: true);
   /// knowledge field name -> association key -> whether its last quest was answered correctly
   final Map<String, Map<String, bool>> lastAnswerOkThisSession = {};
@@ -113,6 +117,8 @@ class AssTraExecutionView extends StatefulWidget {
     wrongAnswered.clear();
     keysNumberCorrectlyAnsweredInSequence.clear();
     learnedAssociationKeysThisSession.clear();
+    learnedForwardsThisSession.clear();
+    learnedBackwardsThisSession.clear();
     keysNumberCorrectlyAnsweredDirection.clear();
     wrongAssociationsThisSession.clear();
     lastAnswerOkThisSession.clear();
@@ -120,8 +126,36 @@ class AssTraExecutionView extends StatefulWidget {
 
   /// number of associations learned in this execution in the given direction
   int getLearnedThisSession(bool reversed) {
-    return learnedAssociationKeysThisSession.toSet()
-        .where((key) => (keysNumberCorrectlyAnsweredDirection[key] ?? false) == reversed).length;
+    return (reversed ? learnedBackwardsThisSession : learnedForwardsThisSession).length;
+  }
+
+  /// the directions to learn: both for mixed (a one way field has forwards only)
+  List<bool> getDirectionsToLearn() {
+    if (knowledgeFields.elementAt(0).type == KnowledgeFieldType.oneWay.name) return const [false];
+    return switch (execConfig.directionMode) {
+      DirectionMode.forwards => const [false],
+      DirectionMode.backwards => const [true],
+      DirectionMode.mixed => const [false, true],
+    };
+  }
+
+  /// learned in this execution or saved before (recent errors ignore the saved state)
+  bool isLearnedInDirection(String key, bool reversed) {
+    if ((reversed ? learnedBackwardsThisSession : learnedForwardsThisSession).contains(key)) return true;
+    if (recentErrorsMode) return false;
+    var name = knowledgeFields.elementAt(0).getName();
+    var saved = reversed ? appRuntimeData.associationsLearned.backwardsLearned[name]
+                         : appRuntimeData.associationsLearned.forwardsLearned[name];
+    return saved?.contains(key) ?? false;
+  }
+
+  bool isLearnedInAllDirections(String key) => getDirectionsToLearn().every((reversed) => isLearnedInDirection(key, reversed));
+
+  /// the direction to ask next: the one still to learn, a random one of both if mixed and nothing is learned yet
+  bool chooseDirectionToLearn(String key) {
+    var open = getDirectionsToLearn().where((reversed) => ! isLearnedInDirection(key, reversed)).toList();
+    if (open.isEmpty) return getDirectionsToLearn().first;
+    return open[random.nextInt(open.length)];
   }
 
   /// recent errors mode only: the associations whose last quest was answered correctly
@@ -142,22 +176,8 @@ class AssTraExecutionView extends StatefulWidget {
     KnowledgeField knowledgeFieldToTrain = knowledgeFields.elementAt(0); // note areas cannot be trained !
     knowledgeFieldToTrain.keyValuePairs.forEach((key, value) => toReturn.addEntries({key:value}.entries));
     if (recentErrorsMode) return toReturn; // recent errors are trained even if learned before
-    if (execConfig.directionMode == DirectionMode.forwards || execConfig.directionMode == DirectionMode.mixed) {
-      var forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[knowledgeFieldToTrain.getName()];
-      if (forwardsLearned != null) {
-        for (var key in forwardsLearned) {
-          toReturn.remove(key);
-        }
-      }
-    }
-    if (execConfig.directionMode == DirectionMode.backwards || execConfig.directionMode == DirectionMode.mixed) {
-      var backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[knowledgeFieldToTrain.getName()];
-      if (backwardsLearned != null) {
-        for (var key in backwardsLearned) {
-          toReturn.remove(key);
-        }
-      }
-    }
+    // mixed: an association stays until it is learned in both directions
+    toReturn.removeWhere((key, value) => isLearnedInAllDirections(key));
     return toReturn;
   }
 
@@ -172,7 +192,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
   @override
   Widget build(BuildContext context) {
     if (widget.keyValuePassiveSubgroup.isEmpty && widget.keyValueActiveSubgroup.isEmpty) {
-      return createDoneWithTrainingView();
+      return isNothingLeftToLearn() ? buildAllLearnedView() : createDoneWithTrainingView();
     }
     if (widget.questCounter == 0) widget.questData = getNextQuestData();
     if (widget.countNewStateCallAsNewQuest) {
@@ -201,7 +221,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
         body: SafeArea(child: Column(children: <Widget>[
           Expanded(child: widget.isLearning ? buildLearningArea() : CustomScrollView(slivers: <Widget>[
             SliverToBoxAdapter(child: Padding(
-                padding: const EdgeInsets.all(30),
+                padding: const EdgeInsets.fromLTRB(30, 30, 30, 10), // small bottom padding: closer to the first answer
                 child: GestureDetector(
                     onTap: () { if (questionTruncated) AssTraDialogUtil.showFullTextBox(context, widget.questData.question); },
                     child: LayoutBuilder(builder: (context, constraints) =>
@@ -616,12 +636,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
     widget.questOkCounter++;
     recordLastAnswer(true);
     for (var key in widget.questData.associationKeys) {
-      // learned for this session only, deliberately not persisted via saveAssociationsLearned
-      widget.learnedAssociationKeysThisSession.add(key);
-      widget.keysNumberCorrectlyAnsweredDirection.putIfAbsent(key, () => widget.questData.directionReversed);
-      widget.keyValueActiveSubgroup.remove(key);
-      widget.keyValuePassiveSubgroup.remove(key);
-      widget.keysNumberCorrectlyAnsweredInSequence.remove(key);
+      markLearned(key, widget.questData.directionReversed);
     }
     setState(() {});
     scheduleNextQuest();
@@ -765,12 +780,13 @@ class _ExecutionState extends State<AssTraExecutionView> {
   }
 
   /// Learning backwards asks a value once for all keys sharing it, as far as they are still to be learned backwards.
-  /// Their direction is fixed together, so in mixed mode none of them is asked forwards later.
+  /// Their direction is fixed together, so in mixed mode none of them is asked forwards meanwhile.
   List<String> findBackwardsLearningGroup(KnowledgeField knowledgeField, String associationKey) {
     String value = knowledgeField.keyValuePairs[associationKey]!;
     List<String> group = knowledgeField.keyValuePairs.keys.where((key) => key == associationKey
         || (knowledgeField.keyValuePairs[key] == value
             && (widget.keyValueActiveSubgroup.containsKey(key) || widget.keyValuePassiveSubgroup.containsKey(key))
+            && ! widget.isLearnedInDirection(key, true)
             && widget.keysNumberCorrectlyAnsweredDirection[key] != false)).toList();
     for (var key in group) {
       widget.keysNumberCorrectlyAnsweredDirection.putIfAbsent(key, () => true);
@@ -781,8 +797,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
   bool isDirectionReversed(String type, String key) {
     if (type == KnowledgeFieldType.oneWay.name) return false;
     if (widget.keysNumberCorrectlyAnsweredDirection.containsKey(key)) return widget.keysNumberCorrectlyAnsweredDirection[key] as bool;
-    if (widget.execConfig.directionMode == DirectionMode.mixed) return widget.random.nextBool();
-    return widget.execConfig.directionMode == DirectionMode.backwards;
+    return widget.chooseDirectionToLearn(key);
   }
 
   bool checkPlayingDone() {
@@ -853,17 +868,87 @@ class _ExecutionState extends State<AssTraExecutionView> {
     print("-----------------");
 */
     if (appRuntimeData.appConfigData.getNumberOfCorrectAnswersToJudgeLearned() == numberOfCorrectAnswersInSequence) {
-      widget.learnedAssociationKeysThisSession.add(learnedAssociationKey);
-      // recent errors are learned for this session only
-      if (! widget.recentErrorsMode) {
-        appRuntimeData.saveAssociationsLearned(widget.questData.knowledgeFieldName,
-                                               widget.questData.directionReversed,
-                                               learnedAssociationKey);
-      }
-      widget.keyValueActiveSubgroup.remove(learnedAssociationKey);
-      widget.keyValuePassiveSubgroup.remove(learnedAssociationKey); // learning backwards: shares its value with the asked key
-      widget.keysNumberCorrectlyAnsweredInSequence.remove(learnedAssociationKey);
+      markLearned(learnedAssociationKey, widget.questData.directionReversed);
     }
+  }
+
+  /// Learned in the given direction, saved at once (recent errors are learned for this session only).
+  /// The association leaves the quests when all directions are learned, otherwise (mixed) it goes on in the other one.
+  void markLearned(String key, bool reversed) {
+    widget.learnedAssociationKeysThisSession.add(key);
+    (reversed ? widget.learnedBackwardsThisSession : widget.learnedForwardsThisSession).add(key);
+    if (! widget.recentErrorsMode) {
+      appRuntimeData.saveAssociationsLearned(widget.questData.knowledgeFieldName, reversed, key);
+    }
+    widget.keysNumberCorrectlyAnsweredInSequence.remove(key);
+    if (widget.isLearnedInAllDirections(key)) {
+      widget.keysNumberCorrectlyAnsweredDirection.putIfAbsent(key, () => reversed);
+      widget.keyValueActiveSubgroup.remove(key);
+      widget.keyValuePassiveSubgroup.remove(key); // learning backwards: shares its value with the asked key
+    } else {
+      widget.keysNumberCorrectlyAnsweredDirection[key] = widget.chooseDirectionToLearn(key);
+    }
+  }
+
+  /// training or learning which found nothing to ask because everything was learned before
+  bool isNothingLeftToLearn() {
+    return ! widget.isPlaying && ! widget.recentErrorsMode && widget.questCounter == 0;
+  }
+
+  /// forwards or backwards: only this direction is concerned, mixed: both
+  ({bool forwards, bool backwards}) getLearnedDirections() {
+    var mode = widget.execConfig.directionMode;
+    return (forwards: mode != DirectionMode.backwards, backwards: mode != DirectionMode.forwards);
+  }
+
+  Widget buildAllLearnedView() {
+    var directions = getLearnedDirections();
+    String infoText = textExecutionAllLearnedMixed;
+    if (! directions.backwards) infoText = textExecutionAllLearnedForwards;
+    if (! directions.forwards) infoText = textExecutionAllLearnedBackwards;
+    var firstField = widget.knowledgeFields.elementAt(0);
+    var fieldInfoStyle = standardTextStyle.copyWith(color: Colors.black);
+    // same headers and knowledge field line as the start page
+    return Scaffold(
+        appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: true),
+        body: Scaffold(
+            appBar: AssTraAppBar(mainTitle: '', subTitle: textStartdialogTitle, subTitleSubLine: firstField.knowledgeArea, withFlowControlIcon: false),
+            body: SafeArea(child: Column(children: <Widget>[
+              Padding(padding: const EdgeInsets.fromLTRB(15, 15, 15, 0), child: Align(alignment: Alignment.topLeft,
+                  child: SingleChildScrollView(scrollDirection: Axis.horizontal,
+                      child: Text.rich(TextSpan(style: fieldInfoStyle, children: [
+                        const TextSpan(text: textStartdialogFieldInfo),
+                        TextSpan(text: firstField.getName(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        TextSpan(text: ' (${firstField.keyValuePairs.length})')
+                      ]))))),
+              Expanded(child: Center(child: SingleChildScrollView(child: Padding(
+                  padding: const EdgeInsets.all(30),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                    Text(textExecutionAllLearnedTitle, style: standardTextStyle.copyWith(fontSize: 24)),
+                    const SizedBox(height: 15),
+                    Text(infoText, style: fieldInfoStyle, textAlign: TextAlign.center),
+                    const SizedBox(height: 30),
+                    ElevatedButton(onPressed: resetLearnedState, style: resetButtonStyle, child: const Text(textExecutionResetLearnedButton)),
+                    const SizedBox(height: 15),
+                    ElevatedButton(onPressed: () => Navigator.pop(context), style: cancelButtonStyle, child: const Text(textExecutionBackButton)),
+                  ]))))),
+            ]))));
+  }
+
+  /// deletes the learned state of the chosen direction(s) after a confirmation and starts the same execution again
+  Future<void> resetLearnedState() async {
+    var directions = getLearnedDirections();
+    String text = textExecutionResetLearnedMixed;
+    if (! directions.backwards) text = textExecutionResetLearnedForwards;
+    if (! directions.forwards) text = textExecutionResetLearnedBackwards;
+    bool confirmed = await AssTraDialogUtil.showDecisionBox(context, textExecutionResetLearnedTitle, text);
+    if (! confirmed) return;
+    // the learned state is changed at once, only saving it runs on in the background
+    unawaited(appRuntimeData.deleteAssociationsLearnedInDirection(widget.knowledgeFields.elementAt(0).getName(),
+        forwards: directions.forwards, backwards: directions.backwards));
+    if (! mounted) return;
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) =>
+        AssTraExecutionView(knowledgeFields: widget.knowledgeFields, execConfig: widget.execConfig)));
   }
 
   AssTraExecResultView createDoneWithTrainingView() {

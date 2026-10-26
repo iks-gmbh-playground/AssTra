@@ -147,6 +147,15 @@ class AssTraRuntimeData {
     box.put(dbBoxNameAssociationLearned, associationsLearned.toString());
   }
 
+  /// deletes the learned state of one or both directions of the knowledge field
+  Future<void> deleteAssociationsLearnedInDirection(String knowledgeFieldName, {required bool forwards, required bool backwards}) async {
+    if (forwards) associationsLearned.forwardsLearned.remove(knowledgeFieldName);
+    if (backwards) associationsLearned.backwardsLearned.remove(knowledgeFieldName);
+    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    box.delete(dbBoxNameAssociationLearned);
+    box.put(dbBoxNameAssociationLearned, associationsLearned.toString());
+  }
+
   Future<void> deleteAssociationLearned(String knowledgeFieldName, String keyToDelete) async {
     // nothing learned yet in a direction: no list for the knowledge field
     associationsLearned.forwardsLearned[knowledgeFieldName]?.remove(keyToDelete);
@@ -221,10 +230,32 @@ class AppLastValueSetting extends PersistentProperties {
   static const String lastNumberOfQuestsToPlayInMatch = 'lastNumberOfQuestsToPlayInMatch';
   static const String lastNumberOfSecondsToPlayInRace = 'lastSecondsToPlayInRace';
   static const String lastLibraryFilterMode = 'lastLibraryFilterMode';
+  static const String lastStartMode = 'lastStartMode';
+  static const String lastDirectionMode = 'lastDirectionMode';
+  static const String lastTrainingMode = 'lastTrainingMode';
+  static const String lastPlayingMode = 'lastPlayingMode';
+  /// stored while nothing was chosen yet, e.g. after a new installation
+  static const String noChoice = 'none';
 
   AppLastValueSetting.fromString(String instanceAsString) {
     addFromStringToMap(instanceAsString, propertySeparator, properties);
   }
+
+  /// name of the last chosen [StartMode], [noChoice] if there is none
+  String getLastStartMode() => getStringValue(lastStartMode, noChoice);
+  void setLastStartMode(String value) => addProperty(lastStartMode, value);
+
+  /// name of the last chosen [DirectionMode], [noChoice] if there is none
+  String getLastDirectionMode() => getStringValue(lastDirectionMode, noChoice);
+  void setLastDirectionMode(String value) => addProperty(lastDirectionMode, value);
+
+  /// name of the last chosen [TrainingMode], [noChoice] if there is none
+  String getLastTrainingMode() => getStringValue(lastTrainingMode, noChoice);
+  void setLastTrainingMode(String value) => addProperty(lastTrainingMode, value);
+
+  /// name of the last chosen [PlayingMode], [noChoice] if there is none
+  String getLastPlayingMode() => getStringValue(lastPlayingMode, noChoice);
+  void setLastPlayingMode(String value) => addProperty(lastPlayingMode, value);
 
   String getLastLibraryFilterMode() {
     return getStringValue(lastLibraryFilterMode, "area");

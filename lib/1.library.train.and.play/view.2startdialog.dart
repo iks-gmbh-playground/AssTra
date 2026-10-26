@@ -21,22 +21,46 @@ class AssTraStartDialog extends StatefulWidget {
   var trainingButtonPressed = false;
   var playingButtonPressed = false;
   var learningButtonPressed = false;
-  var forwardButtonPressed = true;
+  var forwardButtonPressed = false;
   var backwardButtonPressed = false;
   var mixedButtonPressed = false;
   var muchButtonPressed = false;
-  var someButtonPressed = true;
+  var someButtonPressed = false;
   var littleButtonPressed = false;
-  var matchButtonPressed = true;
+  var matchButtonPressed = false;
   var raceButtonPressed = false;
   var choicesComplete = false;
 
   AssTraStartDialog( {required this.knowledgeFields, this.recentErrorsMode = false, super.key}) {
-    // defaults: Training (single field) or Playing (area) with Match
-    playingButtonPressed = isAreaMode();
-    trainingButtonPressed = ! isAreaMode();
-    matchButtonPressed = true;
-    choicesComplete = isAreaMode();
+    presetLastChoices();
+  }
+
+  /// The last choices are preselected, a group without a last choice (new installation) stays empty.
+  /// An area is always played, so its start mode is not a choice.
+  void presetLastChoices() {
+    var last = appRuntimeData.lastValueSetting;
+    if (isAreaMode()) {
+      playingButtonPressed = true;
+    } else {
+      var startMode = last.getLastStartMode();
+      trainingButtonPressed = startMode == StartMode.training.name;
+      playingButtonPressed = startMode == StartMode.playing.name;
+      learningButtonPressed = startMode == StartMode.learning.name;
+    }
+
+    var directionMode = last.getLastDirectionMode();
+    forwardButtonPressed = directionMode == DirectionMode.forwards.name;
+    backwardButtonPressed = directionMode == DirectionMode.backwards.name;
+    mixedButtonPressed = directionMode == DirectionMode.mixed.name;
+
+    var trainingMode = last.getLastTrainingMode();
+    muchButtonPressed = trainingMode == TrainingMode.muchKnowledge.name;
+    someButtonPressed = trainingMode == TrainingMode.someKnowledge.name;
+    littleButtonPressed = trainingMode == TrainingMode.littleToNoKnowledge.name;
+
+    var playingMode = last.getLastPlayingMode();
+    matchButtonPressed = playingMode == PlayingMode.match.name;
+    raceButtonPressed = playingMode == PlayingMode.race.name;
   }
 
   @override
@@ -359,7 +383,6 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
   }
 
   bool areChoicesComplete() {
-    if (widget.isAreaMode()) return true;
     if (! widget.playingButtonPressed && ! showKnowledgeChoice()) return false;
     if (widget.playingButtonPressed) {
       if (! widget.raceButtonPressed && ! widget.matchButtonPressed) return false;
@@ -377,7 +400,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
     ExecConfig execConfig;
     DirectionMode directionMode;
 
-    if (widget.forwardButtonPressed) {
+    if (widget.forwardButtonPressed || doesAreaContainOneWayField()) {
       directionMode = DirectionMode.forwards;
     } else if (widget.backwardButtonPressed) {
       directionMode = DirectionMode.backwards;
@@ -435,7 +458,27 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
     return widget.knowledgeFields.map((kf) => kf.type).contains(KnowledgeFieldType.oneWay.name);
   }
 
+  /// Only the groups which were offered are stored, the others keep their last choice.
+  void updateLastChoices() {
+    var last = appRuntimeData.lastValueSetting;
+    if (! widget.isAreaMode()) {
+      last.setLastStartMode(widget.learningButtonPressed ? StartMode.learning.name
+          : widget.playingButtonPressed ? StartMode.playing.name : StartMode.training.name);
+    }
+    if (! doesAreaContainOneWayField()) {
+      last.setLastDirectionMode(widget.forwardButtonPressed ? DirectionMode.forwards.name
+          : widget.backwardButtonPressed ? DirectionMode.backwards.name : DirectionMode.mixed.name);
+    }
+    if (widget.playingButtonPressed) {
+      last.setLastPlayingMode(widget.matchButtonPressed ? PlayingMode.match.name : PlayingMode.race.name);
+    } else {
+      last.setLastTrainingMode(widget.muchButtonPressed ? TrainingMode.muchKnowledge.name
+          : widget.someButtonPressed ? TrainingMode.someKnowledge.name : TrainingMode.littleToNoKnowledge.name);
+    }
+  }
+
   void updateLastSettings() {
+    updateLastChoices();
     updateLastUsageOrder();
     appRuntimeData.lastValueSetting.setLastNumberOfSecondsToPlayInRace(inputDurationInRace.getSeconds().toString());
     appRuntimeData.lastValueSetting.setLastNumberOfQuestsToPlayInMatch(inputIntegerQuestsInMatch.getValue().toString());

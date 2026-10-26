@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:asstra/1.library.train.and.play/texts/text.execution.dart';
+import 'package:asstra/1.library.train.and.play/texts/text.startdialog.dart';
 import 'package:asstra/1.library.train.and.play/view.3execution.dart';
 import 'package:asstra/1.library.train.and.play/do.train_and_play.dart';
 import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
@@ -254,6 +255,17 @@ void main() {
       expect(skipButton, findsOneWidget);
     });
 
+    testWidgets('Skip is saved as learned and counted in the footer progress', (tester) async {
+      var view = await pumpExecution(tester, shortAnswers, learning: true);
+      var firstKey = view.questData.questKey;
+      var fieldName = view.questData.knowledgeFieldName;
+      expect(find.textContaining('| 0 | 0', findRichText: true), findsOneWidget);
+      await tester.tap(skipButton);
+      await tester.pump();
+      expect(appRuntimeData.associationsLearned.forwardsLearned[fieldName], [firstKey]);
+      expect(find.textContaining('| 1 | 0', findRichText: true), findsOneWidget);
+    });
+
     testWidgets('a long answer is cut and a tap on it shows the full text', (tester) async {
       await pumpExecution(tester, longAnswers, learning: true);
       await tester.tap(tellButton);
@@ -395,6 +407,62 @@ void main() {
       for (var key in ['key 0', 'key 1', 'key 2']) {
         expect(view.keyValueActiveSubgroup.containsKey(key) || view.keyValuePassiveSubgroup.containsKey(key), isFalse, reason: key);
       }
+    });
+  });
+
+  group('mixed directions', () {
+    final answers = List.generate(4, (i) => 'answer $i');
+    final allKeys = List.generate(4, (i) => 'key $i').toSet();
+
+    Future<void> answerCorrectlyUntilDone(WidgetTester tester, AssTraExecutionView view, Set<bool> askedDirections) async {
+      for (var i = 0; i < 300 && (view.keyValueActiveSubgroup.isNotEmpty || view.keyValuePassiveSubgroup.isNotEmpty); i++) {
+        askedDirections.add(view.questData.directionReversed);
+        await tester.tap(find.text(view.questData.correctAnswer));
+        await tester.pump(const Duration(seconds: 10));
+      }
+    }
+
+    testWidgets('training goes on until every association is learned in both directions', (tester) async {
+      var view = await pumpExecution(tester, answers, direction: DirectionMode.mixed);
+      var askedDirections = <bool>{};
+      await answerCorrectlyUntilDone(tester, view, askedDirections);
+
+      expect(view.keyValueActiveSubgroup, isEmpty);
+      expect(view.keyValuePassiveSubgroup, isEmpty);
+      expect(askedDirections, {false, true});
+      expect(appRuntimeData.associationsLearned.forwardsLearned['Key - Value']!.toSet(), allKeys);
+      expect(appRuntimeData.associationsLearned.backwardsLearned['Key - Value']!.toSet(), allKeys);
+      expect(view.getLearnedThisSession(false), 4);
+      expect(view.getLearnedThisSession(true), 4);
+    });
+
+    testWidgets('only the direction which is not learned yet is asked', (tester) async {
+      await pumpExecution(tester, answers, direction: DirectionMode.mixed);
+      // forwards was learned before: a new execution asks backwards only
+      appRuntimeData.associationsLearned.forwardsLearned['Key - Value'] = List.of(allKeys);
+      var field = appRuntimeData.knowledgeFields.single;
+      var view = AssTraExecutionView(knowledgeFields: [field], execConfig: TrainingConfig(DirectionMode.mixed, TrainingMode.muchKnowledge));
+      await tester.pumpWidget(MaterialApp(home: view));
+      await tester.pump();
+
+      var askedDirections = <bool>{};
+      await answerCorrectlyUntilDone(tester, view, askedDirections);
+      expect(askedDirections, {true});
+      expect(appRuntimeData.associationsLearned.backwardsLearned['Key - Value']!.toSet(), allKeys);
+    });
+
+    testWidgets('a skipped direction is saved, the other one is still asked', (tester) async {
+      var view = await pumpExecution(tester, answers, learning: true, direction: DirectionMode.mixed);
+      var key = view.questData.associationKeys.single;
+      var skippedDirection = view.questData.directionReversed;
+      await tester.tap(find.widgetWithText(ElevatedButton, textExecutionSkipButton));
+      await tester.pump();
+
+      var learned = appRuntimeData.associationsLearned;
+      expect((skippedDirection ? learned.backwardsLearned : learned.forwardsLearned)['Key - Value'], [key]);
+      expect((skippedDirection ? learned.forwardsLearned : learned.backwardsLearned)['Key - Value'], isNull);
+      expect(view.keyValueActiveSubgroup.containsKey(key) || view.keyValuePassiveSubgroup.containsKey(key), isTrue);
+      expect(view.keysNumberCorrectlyAnsweredDirection[key], ! skippedDirection);
     });
   });
 
@@ -578,6 +646,72 @@ void main() {
       await tester.tap(find.widgetWithText(ElevatedButton, textExecutionCorrectButton));
       await tester.pump();
       expect(view.getRemovableRecentErrors(), isEmpty);
+    });
+  });
+
+  group('everything already learned', () {
+    Future<AssTraExecutionView> pumpAllLearned(WidgetTester tester, DirectionMode direction) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      var field = fieldWithAnswers(List.generate(4, (i) => 'answer $i'), 'What is <X>?', type: KnowledgeFieldType.twoWay.name);
+      var keys = field.keyValuePairs.keys.toList();
+      appRuntimeData = AssTraRuntimeData(false, AssTraConfig.fromString(""), AppLastValueSetting.fromString(""), [field], {},
+          EndlessQuizProperties.fromString(""), AssociationsLearned.fromString(""));
+      appRuntimeData.associationsLearned.forwardsLearned[field.getName()] = List.of(keys);
+      appRuntimeData.associationsLearned.backwardsLearned[field.getName()] = List.of(keys);
+      var view = AssTraExecutionView(knowledgeFields: [field], execConfig: TrainingConfig(direction, TrainingMode.muchKnowledge));
+      await tester.pumpWidget(MaterialApp(home: view));
+      await tester.pump();
+      return view;
+    }
+
+    final resetButton = find.widgetWithText(ElevatedButton, textExecutionResetLearnedButton);
+
+    testWidgets('shows a hint and the reset button instead of an empty result', (tester) async {
+      await pumpAllLearned(tester, DirectionMode.forwards);
+      expect(find.text(textExecutionAllLearnedForwards), findsOneWidget);
+      expect(resetButton, findsOneWidget);
+    });
+
+    testWidgets('has the headers and the knowledge field line of the start page and colored buttons', (tester) async {
+      await pumpAllLearned(tester, DirectionMode.forwards);
+      expect(find.text(textStartdialogTitle), findsOneWidget);
+      expect(find.text('Area'), findsOneWidget);
+      expect(find.textContaining('${textStartdialogFieldInfo}Key - Value (4)', findRichText: true), findsOneWidget);
+
+      Color? background(Finder button) => tester.widget<ElevatedButton>(button).style?.backgroundColor?.resolve({});
+      expect(background(resetButton), Colors.orange.shade800);
+      expect(background(find.widgetWithText(ElevatedButton, textExecutionBackButton)), Colors.blue.shade700);
+    });
+
+    for (var direction in DirectionMode.values) {
+      testWidgets('reset deletes the learned state of the chosen direction(s) (${direction.name})', (tester) async {
+        var view = await pumpAllLearned(tester, direction);
+        var fieldName = view.knowledgeFields.single.getName();
+        await tester.tap(resetButton);
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsOneWidget);
+        await tester.tap(find.text('Yes, do it!'));
+        await tester.pump();
+        await tester.pumpAndSettle();
+
+        var learned = appRuntimeData.associationsLearned;
+        expect(learned.forwardsLearned[fieldName] == null, direction != DirectionMode.backwards);
+        expect(learned.backwardsLearned[fieldName] == null, direction != DirectionMode.forwards);
+        expect(find.text(textExecutionAllLearnedTitle), findsNothing);
+        expect(find.byType(InkWell), findsWidgets); // the quests of the deleted direction are asked
+      });
+    }
+
+    testWidgets('cancelling the reset keeps the learned state', (tester) async {
+      var view = await pumpAllLearned(tester, DirectionMode.forwards);
+      await tester.tap(resetButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('No, cancel.'));
+      await tester.pumpAndSettle();
+      expect(appRuntimeData.associationsLearned.forwardsLearned[view.knowledgeFields.single.getName()], hasLength(4));
+      expect(find.text(textExecutionAllLearnedTitle), findsOneWidget);
     });
   });
 }
