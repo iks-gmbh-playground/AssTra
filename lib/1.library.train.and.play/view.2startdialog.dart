@@ -97,6 +97,12 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
     );
   }
 
+  /// the associations of the knowledge field, in recent errors mode its recent errors (one per key and direction)
+  int countAssociations(KnowledgeField knowledgeField) {
+    if (widget.recentErrorsMode) return appRuntimeData.getRecentErrors(knowledgeField.getName()).length;
+    return knowledgeField.keyValuePairs.length;
+  }
+
   Scaffold getInternalScaffold() {
     var firstField = widget.knowledgeFields.elementAt(0);
     String areaName = widget.recentErrorsMode ? textLibraryRecentErrorsArea : firstField.knowledgeArea;
@@ -109,7 +115,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
     var selectionInfoStyle = standardTextStyle.copyWith(color: Colors.black);
     Widget selectionInfo;
     if (widget.isAreaMode()) {
-      int numberOfAssociations = widget.knowledgeFields.map((kf) => kf.keyValuePairs.length).fold(0, (a, b) => a + b);
+      int numberOfAssociations = widget.knowledgeFields.map(countAssociations).fold(0, (a, b) => a + b);
       selectionInfo = Text(textStartdialogAreaInfo.replaceFirst('<X>', numberOfAssociations.toString())
                                                   .replaceFirst('<Y>', widget.knowledgeFields.length.toString()),
                            style: selectionInfoStyle);
@@ -117,7 +123,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
       selectionInfo = Text.rich(TextSpan(style: selectionInfoStyle, children: [
         const TextSpan(text: textStartdialogFieldInfo),
         TextSpan(text: firstField.getName(), style: const TextStyle(fontWeight: FontWeight.bold)),
-        TextSpan(text: ' (${firstField.keyValuePairs.length})')
+        TextSpan(text: ' (${countAssociations(firstField)})')
       ]));
     }
 

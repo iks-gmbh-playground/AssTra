@@ -30,6 +30,9 @@ void main() {
     createTestAppRuntimeData();
   });
 
+  /// the headline of the field list of an area: the area name in quotes (bold, so a rich text)
+  Finder areaHeadline(String area) => find.text('"$area":', findRichText: true);
+
   Future<AssTraLibrary> pumpLibrary(WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1.0;
@@ -118,7 +121,7 @@ void main() {
       await tester.pump();
 
       expect(find.text(textLibraryListKnowledgeFieldOfArea), findsOneWidget);
-      expect(find.text('Physics:'), findsOneWidget);
+      expect(areaHeadline('Physics'), findsOneWidget);
       expect(find.byIcon(libraryFilterFieldsOfAreaIcon), findsOneWidget);
       expect(find.byIcon(libraryFilterAreaIcon), findsNothing);
       expect(find.text(textLibraryAreaChooseAsWhole), findsNothing);
@@ -159,7 +162,7 @@ void main() {
 
       await tester.tap(find.text('Chemistry (2)'));
       await tester.pump();
-      expect(find.text('Chemistry:'), findsOneWidget);
+      expect(areaHeadline('Chemistry'), findsOneWidget);
 
       await tester.tap(find.byIcon(libraryFilterFieldsOfAreaIcon));
       await tester.pump();
@@ -179,7 +182,7 @@ void main() {
       await tester.tap(find.text('Geography (2)'));
       await tester.pump();
 
-      expect(find.text('Geography:'), findsOneWidget);
+      expect(areaHeadline('Geography'), findsOneWidget);
       expect(find.text('country - capital (0)'), findsOneWidget);
       expect(find.text('country - continent (0)'), findsOneWidget);
       expect(find.text('element - symbol (0)'), findsNothing);
@@ -208,7 +211,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: library));
 
       expect(find.text(textLibraryListKnowledgeFieldOfArea), findsOneWidget);
-      expect(find.text('Physics:'), findsOneWidget);
+      expect(areaHeadline('Physics'), findsOneWidget);
     });
 
     testWidgets('falls back to the area overview when the area does not exist anymore', (WidgetTester tester) async {
@@ -233,7 +236,7 @@ void main() {
       var field = appRuntimeData.getKnowledgeField(knowledgeFieldName);
       for (var i = 0; i < number; i++) {
         field.addKeyValuePair('key $i', 'value $i');
-        appRuntimeData.recentErrors.putIfAbsent(knowledgeFieldName, () => []).add('key $i');
+        appRuntimeData.recentErrors.putIfAbsent(knowledgeFieldName, () => []).add((key: 'key $i', reversed: false));
       }
     }
 
@@ -267,7 +270,7 @@ void main() {
 
       await tester.tap(find.text('$textLibraryRecentErrorsArea (2)'));
       await tester.pump();
-      expect(find.text('$textLibraryRecentErrorsArea:'), findsOneWidget);
+      expect(areaHeadline(textLibraryRecentErrorsArea), findsOneWidget);
       expect(find.text('country - capital (4)'), findsOneWidget);
       expect(find.textContaining('element - symbol'), findsNothing);
 

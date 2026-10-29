@@ -36,6 +36,9 @@ void main() {
     return field;
   }
 
+  /// recent errors of the given keys in one direction
+  List<RecentErrorId> errorsOf(List<String> keys, {bool reversed = false}) => [for (var key in keys) (key: key, reversed: reversed)];
+
   /// [beforeFirstQuest] may prepare the execution state, the first quest is drawn afterwards
   Future<AssTraExecutionView> pumpExecution(WidgetTester tester, List<String> answers, {double textScale = 1.0, double width = 400, String template = 'What is <X>?', bool learning = false, int numberOfAnswersInQuest = 4,
                                             DirectionMode direction = DirectionMode.forwards, void Function(AssTraExecutionView view)? beforeFirstQuest}) async {
@@ -498,6 +501,13 @@ void main() {
       await tester.pump();
     }
 
+    Future<void> rateCorrect(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(ElevatedButton, textExecutionTellButton));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textExecutionCorrectButton));
+      await tester.pump();
+    }
+
     testWidgets('a wrong answer is collected for the session and as recent error', (tester) async {
       var view = await pumpExecution(tester, shortAnswers);
       var quest = view.questData;
@@ -509,7 +519,8 @@ void main() {
       expect(view.wrongAssociationsThisSession.single.knowledgeFieldName, 'Key - Value');
       expect(view.wrongAssociationsThisSession.single.key, quest.questKey);
       expect(view.wrongAssociationsThisSession.single.value, quest.correctAnswer);
-      expect(appRuntimeData.recentErrors['Key - Value'], [quest.questKey]);
+      expect(view.wrongAssociationsThisSession.single.reversed, isFalse);
+      expect(appRuntimeData.recentErrors['Key - Value'], errorsOf([quest.questKey]));
     });
 
     testWidgets('an association answered wrong several times is collected once', (tester) async {
@@ -522,8 +533,50 @@ void main() {
       expect(askedKeys.length, lessThan(10)); // some keys were asked more than once
       expect(view.wrongAssociationsThisSession.map((e) => e.key).toSet(), askedKeys);
       expect(view.wrongAssociationsThisSession, hasLength(askedKeys.length));
-      expect(appRuntimeData.recentErrors['Key - Value']!.toSet(), askedKeys);
+      expect(appRuntimeData.recentErrors['Key - Value']!.map((error) => error.key).toSet(), askedKeys);
       expect(appRuntimeData.recentErrors['Key - Value'], hasLength(askedKeys.length));
+    });
+
+    testWidgets('wrong, wrong, correct: one error while it lasts, none left, but still listed for the session', (tester) async {
+      var view = await pumpExecution(tester, ['answer 0'], learning: true); // one association: asked again and again
+      await rateWrong(tester);
+      expect(appRuntimeData.recentErrors['Key - Value'], errorsOf(['key 0']));
+      await rateWrong(tester);
+      expect(appRuntimeData.recentErrors['Key - Value'], errorsOf(['key 0']));
+      expect(view.wrongAssociationsThisSession, hasLength(1));
+
+      await rateCorrect(tester);
+      expect(appRuntimeData.recentErrors, isEmpty);
+      expect(view.wrongAssociationsThisSession, hasLength(1));
+    });
+
+    testWidgets('a correct answer resolves the recent error of its direction only', (tester) async {
+      var view = await pumpExecution(tester, ['answer 0'], learning: true, direction: DirectionMode.mixed);
+      var askedDirection = view.questData.directionReversed;
+      appRuntimeData.recentErrors = {'Key - Value': [...errorsOf(['key 0']), ...errorsOf(['key 0'], reversed: true)]};
+
+      await rateCorrect(tester);
+      expect(appRuntimeData.recentErrors['Key - Value'], errorsOf(['key 0'], reversed: ! askedDirection));
+    });
+
+    testWidgets('a wrong answer in one direction is another error than one in the other direction', (tester) async {
+      var view = await pumpExecution(tester, ['answer 0'], learning: true, direction: DirectionMode.mixed);
+      appRuntimeData.recentErrors = {'Key - Value': errorsOf(['key 0'], reversed: ! view.questData.directionReversed)};
+      await rateWrong(tester);
+
+      expect(appRuntimeData.recentErrors['Key - Value'], hasLength(2));
+      expect(view.wrongAssociationsThisSession.map((error) => error.reversed), [view.questData.directionReversed]);
+    });
+
+    testWidgets('skipping an association resolves its recent error', (tester) async {
+      var view = await pumpExecution(tester, shortAnswers, learning: true);
+      appRuntimeData.recentErrors = {'Key - Value': errorsOf(['key 0', 'key 1', 'key 2', 'key 3'])};
+      var skippedKey = view.questData.associationKeys.single;
+      await tester.tap(find.widgetWithText(ElevatedButton, textExecutionSkipButton));
+      await tester.pump();
+
+      expect(appRuntimeData.hasRecentError('Key - Value', skippedKey, false), isFalse);
+      expect(appRuntimeData.recentErrors['Key - Value'], hasLength(3));
     });
 
     testWidgets('a wrong answer in backwards direction is collected in forward orientation', (tester) async {
@@ -535,6 +588,8 @@ void main() {
       expect(view.wrongAssociationsThisSession.single.key, quest.correctAnswer);
       expect(view.wrongAssociationsThisSession.single.value, quest.questKey);
       expect(view.wrongAssociationsThisSession.single.key, startsWith('key '));
+      expect(view.wrongAssociationsThisSession.single.reversed, isTrue);
+      expect(appRuntimeData.recentErrors['Key - Value'], errorsOf([quest.correctAnswer], reversed: true));
     });
 
     testWidgets('learning backwards: a wrong rated value is collected for all keys sharing it', (tester) async {
@@ -550,7 +605,7 @@ void main() {
     testWidgets('recent errors mode asks the recent errors only, answers come from the complete field', (tester) async {
       await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), learning: false);
       var original = appRuntimeData.knowledgeFields.single;
-      appRuntimeData.recentErrors = {original.getName(): ['key 3', 'key 7']};
+      appRuntimeData.recentErrors = {original.getName(): errorsOf(['key 3', 'key 7'])};
       var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
                                      execConfig: TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
@@ -564,7 +619,7 @@ void main() {
     testWidgets('recent errors mode shows wrong answers in the session, but leaves the recent errors unchanged', (tester) async {
       await pumpExecution(tester, List.generate(12, (i) => 'answer $i'));
       var original = appRuntimeData.knowledgeFields.single;
-      appRuntimeData.recentErrors = {original.getName(): ['key 3', 'key 7']};
+      appRuntimeData.recentErrors = {original.getName(): errorsOf(['key 3', 'key 7'])};
       var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
                                      execConfig: LearningConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
@@ -575,34 +630,27 @@ void main() {
       await rateWrong(tester);
 
       expect(view.wrongAssociationsThisSession.single.key, askedKey);
-      expect(appRuntimeData.recentErrors, {original.getName(): ['key 3', 'key 7']});
+      expect(appRuntimeData.recentErrors, {original.getName(): errorsOf(['key 3', 'key 7'])});
     });
 
     testWidgets('recent errors mode: the last quest of an association decides whether it is removable', (tester) async {
       await pumpExecution(tester, List.generate(12, (i) => 'answer $i'));
       var original = appRuntimeData.knowledgeFields.single;
-      appRuntimeData.recentErrors = {original.getName(): ['key 3', 'key 7']};
+      appRuntimeData.recentErrors = {original.getName(): errorsOf(['key 3', 'key 7'])};
       var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
                                      execConfig: LearningConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
       await tester.pumpWidget(MaterialApp(home: view));
       await tester.pump();
 
-      Future<void> rateCorrect() async {
-        await tester.tap(find.widgetWithText(ElevatedButton, textExecutionTellButton));
-        await tester.pump();
-        await tester.tap(find.widgetWithText(ElevatedButton, textExecutionCorrectButton));
-        await tester.pump();
-      }
-
       // with two associations, they are asked alternately
       var firstKey = view.questData.questKey;
       await rateWrong(tester);
       var secondKey = view.questData.questKey;
       expect(secondKey, isNot(firstKey));
-      await rateCorrect();
+      await rateCorrect(tester);
       expect(view.questData.questKey, firstKey);
-      await rateCorrect();
+      await rateCorrect(tester);
       expect(view.questData.questKey, secondKey);
       await rateWrong(tester);
 
@@ -611,13 +659,49 @@ void main() {
       expect(removable.single.knowledgeFieldName, original.getName());
       expect(removable.single.key, firstKey);
       expect(removable.single.value, original.keyValuePairs[firstKey]);
+      expect(removable.single.reversed, isFalse);
+    });
+
+    testWidgets('recent errors mode asks only the directions with a recent error', (tester) async {
+      await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), direction: DirectionMode.mixed);
+      var original = appRuntimeData.knowledgeFields.single;
+      // key 3 was answered wrong when asked backwards, key 7 when asked forwards
+      appRuntimeData.recentErrors = {original.getName(): [...errorsOf(['key 3'], reversed: true), ...errorsOf(['key 7'])]};
+      var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
+                                     execConfig: LearningConfig(DirectionMode.mixed, TrainingMode.muchKnowledge),
+                                     recentErrorsMode: true);
+      await tester.pumpWidget(MaterialApp(home: view));
+      await tester.pump();
+
+      var asked = <RecentErrorId>{};
+      for (var i = 0; i < 30 && (view.keyValueActiveSubgroup.isNotEmpty || view.keyValuePassiveSubgroup.isNotEmpty); i++) {
+        asked.add((key: view.questData.associationKeys.single, reversed: view.questData.directionReversed));
+        await rateCorrect(tester);
+      }
+      expect(asked, {(key: 'key 3', reversed: true), (key: 'key 7', reversed: false)});
+      expect(view.keyValueActiveSubgroup, isEmpty);
+      expect(view.keyValuePassiveSubgroup, isEmpty);
+    });
+
+    testWidgets('recent errors mode leaves out the keys without a recent error in the chosen direction', (tester) async {
+      await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), direction: DirectionMode.mixed);
+      var original = appRuntimeData.knowledgeFields.single;
+      appRuntimeData.recentErrors = {original.getName(): [...errorsOf(['key 3'], reversed: true), ...errorsOf(['key 7'])]};
+      var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
+                                     execConfig: TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
+                                     recentErrorsMode: true);
+      await tester.pumpWidget(MaterialApp(home: view));
+      await tester.pump();
+
+      expect(view.questData.questKey, 'key 7');
+      expect(view.keyValueActiveSubgroup.keys.followedBy(view.keyValuePassiveSubgroup.keys).toSet(), {'key 7'});
     });
 
     for (var direction in [DirectionMode.forwards, DirectionMode.backwards]) {
       testWidgets('recent errors mode: the footer shows the progress of this execution (${direction.name})', (tester) async {
         await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), direction: direction);
         var original = appRuntimeData.knowledgeFields.single;
-        appRuntimeData.recentErrors = {original.getName(): ['key 3', 'key 7']};
+        appRuntimeData.recentErrors = {original.getName(): errorsOf(['key 3', 'key 7'], reversed: direction == DirectionMode.backwards)};
         var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
                                        execConfig: LearningConfig(direction, TrainingMode.muchKnowledge),
                                        recentErrorsMode: true);

@@ -46,6 +46,9 @@ void main() {
 
   final wrongAssociations = List.generate(3, (i) => WrongAssociation('Key - Value', 'key $i', 'value $i'));
 
+  /// recent errors of the given keys in one direction
+  List<RecentErrorId> errorsOf(List<String> keys, {bool reversed = false}) => [for (var key in keys) (key: key, reversed: reversed)];
+
   Future<void> pumpResult(WidgetTester tester, {List<WrongAssociation> wrong = const [], List<WrongAssociation> removable = const [], bool recentErrorsMode = false, int questsDone = 5}) async {
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1.0;
@@ -76,6 +79,8 @@ void main() {
       expect(find.byType(AssTraErrorListView), findsOneWidget);
       expect(find.text('$textErrorsSubtitle (${wrongAssociations.length})'), findsOneWidget);
       expect(find.widgetWithText(ElevatedButton, textErrorsOkButton), findsNothing); // nothing to confirm
+      expect(find.widgetWithText(ElevatedButton, textErrorsBackButton), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, textErrorsCancelButton), findsNothing);
       // the keys are not bold
       expect(tester.widget<Text>(find.text(wrongAssociations.first.key)).style?.fontWeight, isNot(FontWeight.bold));
       expect(find.text(textErrorsColumnKey), findsOneWidget);
@@ -84,6 +89,20 @@ void main() {
         expect(find.text(association.key), findsOneWidget);
         expect(find.text(association.value), findsOneWidget);
       }
+    });
+
+    testWidgets('an arrow shows the direction an association was answered wrong in', (tester) async {
+      await pumpResult(tester, wrong: [WrongAssociation('Key - Value', 'key 0', 'value 0'),
+                                       WrongAssociation('Key - Value', 'key 1', 'value 1', reversed: true)]);
+      await tester.tap(showErrorsButton);
+      await tester.pumpAndSettle();
+
+      Finder arrowInRowOf(String key, String arrow) => find.descendant(
+          of: find.ancestor(of: find.text(key), matching: find.byType(Row)).first, matching: find.text(arrow));
+      expect(arrowInRowOf('key 0', textErrorsDirectionForwards), findsOneWidget);
+      expect(arrowInRowOf('key 0', textErrorsDirectionBackwards), findsNothing);
+      expect(arrowInRowOf('key 1', textErrorsDirectionBackwards), findsOneWidget);
+      expect(arrowInRowOf('key 1', textErrorsDirectionForwards), findsNothing);
     });
 
     testWidgets('a tap on a line opens the dialog, < and > browse, Back closes', (tester) async {
@@ -157,7 +176,7 @@ void main() {
     });
 
     testWidgets('lists the associations to be removed on the error page, Back keeps them', (tester) async {
-      appRuntimeData.recentErrors = {'Key - Value': ['key 0', 'key 1', 'key 3']};
+      appRuntimeData.recentErrors = {'Key - Value': errorsOf(['key 0', 'key 1', 'key 3'])};
       await pumpResult(tester, recentErrorsMode: true, removable: removable);
       await tester.tap(removeButton);
       await tester.pumpAndSettle();
@@ -169,25 +188,38 @@ void main() {
       expect(find.text('value 3'), findsOneWidget);
       expect(find.text('key 0'), findsNothing);
 
-      await tester.tap(find.widgetWithText(ElevatedButton, textErrorsBackButton));
+      expect(find.widgetWithText(ElevatedButton, textErrorsOkButton), findsOneWidget);
+      expect(textErrorsOkButton, 'OK, remove!');
+      expect(find.widgetWithText(ElevatedButton, textErrorsBackButton), findsNothing);
+      await tester.tap(find.widgetWithText(ElevatedButton, textErrorsCancelButton));
       await tester.pumpAndSettle();
       expect(page, findsNothing);
-      expect(appRuntimeData.recentErrors, {'Key - Value': ['key 0', 'key 1', 'key 3']});
+      expect(appRuntimeData.recentErrors, {'Key - Value': errorsOf(['key 0', 'key 1', 'key 3'])});
       expect(find.byType(AssTraExecResultView), findsOneWidget);
     });
 
     testWidgets('OK removes the listed associations only', (tester) async {
-      appRuntimeData.recentErrors = {'Key - Value': ['key 0', 'key 1', 'key 3'], 'Other - Field': ['x']};
+      appRuntimeData.recentErrors = {'Key - Value': errorsOf(['key 0', 'key 1', 'key 3']), 'Other - Field': errorsOf(['x'])};
       await pumpResult(tester, recentErrorsMode: true, removable: removable);
       await tester.tap(removeButton);
       await tester.pumpAndSettle();
       await tester.tap(okButton);
       await tester.pump();
-      expect(appRuntimeData.recentErrors, {'Key - Value': ['key 0'], 'Other - Field': ['x']});
+      expect(appRuntimeData.recentErrors, {'Key - Value': errorsOf(['key 0']), 'Other - Field': errorsOf(['x'])});
+    });
+
+    testWidgets('OK removes the error of the listed direction only', (tester) async {
+      appRuntimeData.recentErrors = {'Key - Value': [...errorsOf(['key 1', 'key 3']), ...errorsOf(['key 1'], reversed: true)]};
+      await pumpResult(tester, recentErrorsMode: true, removable: removable);
+      await tester.tap(removeButton);
+      await tester.pumpAndSettle();
+      await tester.tap(okButton);
+      await tester.pump();
+      expect(appRuntimeData.recentErrors, {'Key - Value': errorsOf(['key 1'], reversed: true)});
     });
 
     testWidgets('a knowledge field without recent errors left is dropped', (tester) async {
-      appRuntimeData.recentErrors = {'Key - Value': ['key 1', 'key 3'], 'Other - Field': ['x']};
+      appRuntimeData.recentErrors = {'Key - Value': errorsOf(['key 1', 'key 3']), 'Other - Field': errorsOf(['x'])};
       await pumpResult(tester, recentErrorsMode: true, removable: removable);
       await tester.tap(removeButton);
       await tester.pumpAndSettle();

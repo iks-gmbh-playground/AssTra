@@ -6,6 +6,9 @@ const dbBoxNameKnowledge = 'KnowledgeFields';
 const dbBoxNameHallOfFame = 'HallOfFame';
 const dbBoxNameAssociationLearned = 'AssociationLearned';
 const dbBoxNameRecentErrors = 'RecentErrors';
+/// the recent errors of a knowledge field are saved as map with the keys answered wrong in each direction
+const dbRecentErrorsForwards = 'forwards';
+const dbRecentErrorsBackwards = 'backwards';
 /**
  * Properties based data is
  * - config settings

@@ -18,7 +18,7 @@ class AssTraErrorListView extends StatelessWidget {
   final List<WrongAssociation> wrongAssociations;
   /// null: "Your Errors (<number of errors>)"
   final String? subTitle;
-  /// != null offers the additional green "OK" button
+  /// != null asks for a confirmation: the green "OK, remove!" button, and "Cancel" instead of "Back"
   final void Function(BuildContext context)? onOk;
 
   const AssTraErrorListView({required this.wrongAssociations, this.subTitle, this.onOk, super.key});
@@ -40,14 +40,15 @@ class AssTraErrorListView extends StatelessWidget {
                         return InkWell(
                             onTap: () => AssTraDialogUtil.showAssociationBrowserBox(context, toEntries(), index),
                             splashColor: const Color.fromRGBO(0, 255, 0, 100),
-                            child: createRow(association.key, association.value, index.isEven ? bkColor1 : bkColor2, style));
+                            child: createRow(association.key, association.value, index.isEven ? bkColor1 : bkColor2, style,
+                                direction: association.reversed ? textErrorsDirectionBackwards : textErrorsDirectionForwards));
                       })),
                   const SizedBox(height: 20),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
                     ElevatedButton(
                         onPressed: () => Navigator.pop(context),
                         style: cancelButtonStyle,
-                        child: const Text(textErrorsBackButton)),
+                        child: Text(onOk != null ? textErrorsCancelButton : textErrorsBackButton)),
                     if (onOk != null) ...[
                       const SizedBox(width: 20),
                       ElevatedButton(
@@ -62,15 +63,17 @@ class AssTraErrorListView extends StatelessWidget {
     );
   }
 
-  Widget createRow(String key, String value, Color color, TextStyle textStyle) {
+  Widget createRow(String key, String value, Color color, TextStyle textStyle, {String direction = ''}) {
     return Container(
         height: rowHeight,
         padding: const EdgeInsets.symmetric(horizontal: 5),
         decoration: BoxDecoration(color: color, border: Border.all(color: Colors.purple, width: 1)),
         child: Row(children: <Widget>[
           Expanded(child: Text(key, overflow: TextOverflow.ellipsis, style: textStyle)),
-          // separates the key and the value column
-          const VerticalDivider(width: 11, thickness: 1, color: Colors.purple),
+          // separates the key and the value column, the arrow tells the direction the association was answered wrong in
+          const VerticalDivider(width: 1, thickness: 1, color: Colors.purple),
+          SizedBox(width: 30, child: Center(child: Text(direction, style: textStyle))),
+          const VerticalDivider(width: 1, thickness: 1, color: Colors.purple),
           Expanded(child: Text(value, overflow: TextOverflow.ellipsis, style: textStyle)),
         ]));
   }

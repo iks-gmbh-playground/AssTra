@@ -229,8 +229,8 @@ class AssTraExecResultView extends StatelessWidget {
   Future<void> removeOldErrors(BuildContext context) async {
     var removable = execResult.removableRecentErrors;
     for (var fieldName in removable.map((association) => association.knowledgeFieldName).toSet()) {
-      await appRuntimeData.removeRecentErrorKeys(fieldName,
-          removable.where((association) => association.knowledgeFieldName == fieldName).map((association) => association.key).toList());
+      await appRuntimeData.removeRecentErrorIds(fieldName,
+          removable.where((association) => association.knowledgeFieldName == fieldName).map((association) => association.id).toList());
     }
     if (context.mounted) onPressOK(context);
   }

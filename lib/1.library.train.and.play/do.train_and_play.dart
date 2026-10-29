@@ -2,6 +2,7 @@ import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 
 import '../2.manage.knowledge.base/do.manage.knowledge.base.dart';
+import '../do.main.dart';
 
 class QuestData {
   final String knowledgeFieldName;
@@ -32,17 +33,21 @@ class QuestData {
   }
 }
 
-/// An association answered wrong, always in forward orientation (key and value as in the knowledge field).
+/// An association answered wrong in one direction, always listed in forward orientation (key and value as in the knowledge field).
 class WrongAssociation {
   final String knowledgeFieldName;
   final String key;
   final String value;
+  /// asked backwards: the value was asked and the key was the answer
+  final bool reversed;
 
-  WrongAssociation(this.knowledgeFieldName, this.key, this.value);
+  WrongAssociation(this.knowledgeFieldName, this.key, this.value, {this.reversed = false});
+
+  RecentErrorId get id => (key: key, reversed: reversed);
 
   @override
   String toString() {
-    return 'WrongAssociation{knowledgeFieldName: $knowledgeFieldName, key: $key, value: $value}';
+    return 'WrongAssociation{knowledgeFieldName: $knowledgeFieldName, key: $key, value: $value, reversed: $reversed}';
   }
 }
 

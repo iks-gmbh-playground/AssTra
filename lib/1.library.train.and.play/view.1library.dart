@@ -147,7 +147,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
       fieldSelection = KnowledgeFieldSelection(onSelect: (KnowledgeField knowledgeField) { onTabKnowledgeField(knowledgeField, recentErrorsMode: true); },
                                                headline: const Text(''),
                                                selectableNames: () => appRuntimeData.getFieldNamesWithRecentErrors(recentErrorsThreshold),
-                                               displayedCount: (name) => appRuntimeData.getRecentErrorKeys(name).length);
+                                               displayedCount: (name) => appRuntimeData.getRecentErrors(name).length);
     } else {
       fieldSelection = KnowledgeFieldSelection(onSelect: (KnowledgeField knowledgeField) { onTabKnowledgeField(knowledgeField); },
                                                headline: const Text(''),
@@ -299,7 +299,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     var knowledgeFieldNames = getFieldNamesInArea(knowledgeArea);
     AssTraStringUtil.abcSort(knowledgeFieldNames);
     if (AssTraLibrary.isRecentErrorsArea(knowledgeArea)) {
-      knowledgeFieldNames = knowledgeFieldNames.map((name) => "$name (${appRuntimeData.getRecentErrorKeys(name).length})").toList();
+      knowledgeFieldNames = knowledgeFieldNames.map((name) => "$name (${appRuntimeData.getRecentErrors(name).length})").toList();
     }
     return AssTraStringUtil.listToString(knowledgeFieldNames, "  |  ");
   }

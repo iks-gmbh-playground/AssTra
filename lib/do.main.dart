@@ -10,6 +10,9 @@ import 'common/asstra.constants.dart';
 import 'common/do.dart';
 import 'common/utils/asstra.util.string.dart';
 
+/// An association answered wrong in one direction: [reversed] means the value was asked and the key was the answer.
+typedef RecentErrorId = ({String key, bool reversed});
+
 class AssTraRuntimeData {
   bool firstAppStart;
   AssTraConfig appConfigData;
@@ -18,8 +21,8 @@ class AssTraRuntimeData {
   Map<String,List<HallOfFameEntry>> appHallOfFameData;
   EndlessQuizProperties endlessQuizData;
   AssociationsLearned associationsLearned;
-  /// for each KnowledgeFieldName the keys of the associations answered wrong (until removed)
-  Map<String, List<String>> recentErrors = {};
+  /// for each KnowledgeFieldName the associations answered wrong, per key and direction (until removed)
+  Map<String, List<RecentErrorId>> recentErrors = {};
 
   AssTraRuntimeData(this.firstAppStart,
                     this.appConfigData,
@@ -165,54 +168,84 @@ class AssTraRuntimeData {
     box.put(dbBoxNameAssociationLearned, associationsLearned.toString());
   }
 
-  /// keys of the recent errors which still exist in the knowledge field
-  List<String> getRecentErrorKeys(String knowledgeFieldName) {
-    var keys = recentErrors[knowledgeFieldName];
-    if (keys == null || ! knowledgeFields.any((field) => field.getName() == knowledgeFieldName)) return List.empty();
+  /// the recent errors whose key still exists in the knowledge field
+  List<RecentErrorId> getRecentErrors(String knowledgeFieldName) {
+    var errors = recentErrors[knowledgeFieldName];
+    if (errors == null || ! knowledgeFields.any((field) => field.getName() == knowledgeFieldName)) return List.empty();
     var knowledgeField = getKnowledgeField(knowledgeFieldName);
-    return keys.where((key) => knowledgeField.doesKeyExist(key)).toList();
+    return errors.where((error) => knowledgeField.doesKeyExist(error.key)).toList();
+  }
+
+  bool hasRecentError(String knowledgeFieldName, String key, bool reversed) {
+    return recentErrors[knowledgeFieldName]?.contains((key: key, reversed: reversed)) ?? false;
   }
 
   int getRecentErrorsTotal() {
-    return recentErrors.keys.map((name) => getRecentErrorKeys(name).length).fold(0, (a, b) => a + b);
+    return recentErrors.keys.map((name) => getRecentErrors(name).length).fold(0, (a, b) => a + b);
   }
 
   /// names of the knowledge fields with more recent errors than [minExclusive]
   List<String> getFieldNamesWithRecentErrors(int minExclusive) {
-    return recentErrors.keys.where((name) => getRecentErrorKeys(name).length > minExclusive).toList();
+    return recentErrors.keys.where((name) => getRecentErrors(name).length > minExclusive).toList();
   }
 
-  /// a copy of the knowledge field reduced to its recent errors, with the same name
+  /// a copy of the knowledge field reduced to the keys with a recent error (in any direction), with the same name
   KnowledgeField createRecentErrorsField(String knowledgeFieldName) {
     var original = getKnowledgeField(knowledgeFieldName);
     var toReturn = KnowledgeField(original.knowledgeArea, original.keyName, original.valueName, original.type,
                                   original.questionTemplateForward, original.questionTemplateBackwards);
-    for (var key in getRecentErrorKeys(knowledgeFieldName)) {
+    for (var key in getRecentErrors(knowledgeFieldName).map((error) => error.key).toSet()) {
       toReturn.addKeyValuePair(key, original.keyValuePairs[key]!);
     }
     return toReturn;
   }
 
-  Future<void> addRecentError(String knowledgeFieldName, String key) async {
-    var keys = recentErrors.putIfAbsent(knowledgeFieldName, () => List.empty(growable: true));
-    if (keys.contains(key)) return;
-    keys.add(key);
+  Future<void> addRecentError(String knowledgeFieldName, String key, bool reversed) async {
+    var errors = recentErrors.putIfAbsent(knowledgeFieldName, () => List.empty(growable: true));
+    var error = (key: key, reversed: reversed);
+    if (errors.contains(error)) return;
+    errors.add(error);
     var box = await Hive.openBox(dbBoxNameRecentErrors);
-    box.put(knowledgeFieldName, List<String>.of(keys));
+    box.put(knowledgeFieldName, encodeRecentErrors(errors));
   }
 
   /// a knowledge field without any recent errors left is dropped
-  Future<void> removeRecentErrorKeys(String knowledgeFieldName, List<String> keysToRemove) async {
-    var keys = recentErrors[knowledgeFieldName];
-    if (keys == null) return;
-    keys.removeWhere(keysToRemove.contains);
-    if (keys.isEmpty) recentErrors.remove(knowledgeFieldName);
+  Future<void> removeRecentErrorIds(String knowledgeFieldName, List<RecentErrorId> errorsToRemove) async {
+    var errors = recentErrors[knowledgeFieldName];
+    if (errors == null) return;
+    errors.removeWhere(errorsToRemove.contains);
+    if (errors.isEmpty) recentErrors.remove(knowledgeFieldName);
     var box = await Hive.openBox(dbBoxNameRecentErrors);
-    if (keys.isEmpty) {
+    if (errors.isEmpty) {
       box.delete(knowledgeFieldName);
     } else {
-      box.put(knowledgeFieldName, List<String>.of(keys));
+      box.put(knowledgeFieldName, encodeRecentErrors(errors));
     }
+  }
+
+  /// the keys per direction, a key alone would not tell its direction
+  static Map<String, List<String>> encodeRecentErrors(List<RecentErrorId> errors) {
+    return {
+      dbRecentErrorsForwards: errors.where((error) => ! error.reversed).map((error) => error.key).toList(),
+      dbRecentErrorsBackwards: errors.where((error) => error.reversed).map((error) => error.key).toList(),
+    };
+  }
+
+  /// Errors saved before the directions were separated are a plain list of keys: as their direction is unknown,
+  /// they count for both directions (forwards only for a one way knowledge field).
+  static List<RecentErrorId> decodeRecentErrors(dynamic saved, {required bool twoWay}) {
+    if (saved is Map) {
+      return [
+        for (var key in saved[dbRecentErrorsForwards] ?? []) (key: key as String, reversed: false),
+        for (var key in saved[dbRecentErrorsBackwards] ?? []) (key: key as String, reversed: true),
+      ];
+    }
+    return [
+      for (var key in saved as List) ...[
+        (key: key as String, reversed: false),
+        if (twoWay) (key: key, reversed: true),
+      ],
+    ];
   }
 
   Future<void> removeRecentErrors(List<String> knowledgeFieldNames) async {
