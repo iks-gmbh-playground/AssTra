@@ -26,9 +26,7 @@ void main() {
     try { hiveDir.deleteSync(recursive: true); } catch (exception) { /* best effort only */ }
   });
 
-  setUp(() {
-    createTestAppRuntimeData();
-  });
+  setUp(createTestAppRuntimeData);
 
   /// the knowledge field with the name shown in the lists
   KnowledgeField fieldNamed(String name) => appRuntimeData.knowledgeFields.firstWhere((field) => field.getName() == name);
@@ -547,9 +545,77 @@ void main() {
       expect(find.text('$textLibraryRecentErrorsArea (1)'), findsOneWidget);
     });
   });
+
+  group('the list mode is remembered', () {
+    testWidgets('switching the list mode saves it and leaves the last action of "Manage Knowledge" alone', (tester) async {
+      appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction('Export');
+      await pumpLibrary(tester);
+      expect(appRuntimeData.lastValueSetting.getLastLibraryFilterMode(), 'area');
+
+      await tester.tap(find.byIcon(libraryFilterAreaIcon));
+      await tester.pump();
+      expect(appRuntimeData.lastValueSetting.getLastLibraryFilterMode(), 'field');
+      expect(appRuntimeData.lastValueSetting.getLastKnowledgeFieldAction(), 'Export');
+
+      await tester.tap(find.byIcon(libraryFilterFieldIcon));
+      await tester.pump();
+      expect(appRuntimeData.lastValueSetting.getLastLibraryFilterMode(), 'area');
+      expect(appRuntimeData.lastValueSetting.getLastKnowledgeFieldAction(), 'Export');
+    });
+
+    testWidgets('a library built again starts in the list mode used last', (tester) async {
+      await pumpLibrary(tester);
+      await tester.tap(find.byIcon(libraryFilterAreaIcon));
+      await tester.pump();
+
+      var library = await pumpLibrary(tester);
+
+      expect(library.libraryListMode, LibraryListMode.field);
+      expect(find.byIcon(libraryFilterFieldIcon), findsOneWidget);
+    });
+
+    testWidgets('the last action of "Manage Knowledge" does not change the list mode', (tester) async {
+      appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction('Export');
+
+      var library = await pumpLibrary(tester);
+
+      expect(library.libraryListMode, LibraryListMode.area);
+    });
+  });
+
+  group('short names of knowledge areas', () {
+    // the list shows the first three characters of the area
+    setUp(() {
+      for (var area in ['IT', 'KI', 'A', 'Ö', '👍👍']) {
+        appRuntimeData.knowledgeFields.add(KnowledgeField(area, 'term', 'meaning', KnowledgeFieldType.oneWay.name, '', ''));
+      }
+    });
+
+    testWidgets('are shown in the field list', (tester) async {
+      appRuntimeData.lastValueSetting.setLastLibraryFilterMode(LibraryListMode.field.name);
+      await pumpLibrary(tester);
+
+      expect(tester.takeException(), isNull);
+      for (var area in ['IT', 'KI', 'A', 'Ö', '👍👍', 'Phy']) {
+        expect(find.text(area), findsWidgets, reason: area);
+      }
+    });
+
+    testWidgets('are shown in the area overview and in the fields of the area', (tester) async {
+      await pumpLibrary(tester);
+      expect(find.text('IT (1)'), findsOneWidget);
+
+      await tester.tap(find.text('IT (1)'));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(areaHeadline('IT'), findsOneWidget);
+      expect(find.text('IT'), findsOneWidget);
+    });
+  });
 }
 
-createTestAppRuntimeData() {
+void createTestAppRuntimeData() {
   var fields = <KnowledgeField>[
     KnowledgeField('Physics', 'physicist', 'discovery', KnowledgeFieldType.oneWay.name, '', ''),
     KnowledgeField('Physics', 'quantity', 'unit', KnowledgeFieldType.oneWay.name, '', ''),

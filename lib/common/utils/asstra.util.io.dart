@@ -31,7 +31,7 @@ class AssTraIoUtil {
 
   static Future<void> clearPickedFiles(File pickedFile) async {
     try {
-      if (await pickedFile.exists()) await pickedFile.delete();
+      if (pickedFile.existsSync()) await pickedFile.delete();
       await FilePicker.clearTemporaryFiles();
     } catch (exception) {
       // cleanup is best effort only

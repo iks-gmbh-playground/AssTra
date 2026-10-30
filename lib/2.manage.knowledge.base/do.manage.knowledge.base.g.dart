@@ -16,18 +16,16 @@ class KnowledgeFieldAdapter extends TypeAdapter<KnowledgeField> {
     final fields = <int, dynamic>{
       for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
-    KnowledgeField toReturn = KnowledgeField(
+    return KnowledgeField(
       fields[0] as String,
       fields[3] as String,
       fields[4] as String,
       fields[5] as String,
       fields[1] as String,
       fields[2] as String,
-      // knowledge fields saved before the ids were introduced have none: they get a new one, which the migration saves
       id: fields[7] as String?,
+      keyValuePairs: (fields[6] as Map?)?.cast<String, String>(),
     );
-    fields[6].forEach((key,value) => toReturn.addKeyValuePair(key,value));
-    return toReturn;
   }
 
   @override

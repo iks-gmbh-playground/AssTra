@@ -69,9 +69,9 @@ class AssTraRuntimeData {
     bool areaGone = getKnowledgeFieldIds(knowledgeField.knowledgeArea).isEmpty;
     if (areaGone) appHallOfFameData.remove(knowledgeField.knowledgeArea);
 
-    var box = await Hive.openBox(dbBoxNameKnowledge);
+    var box = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
     await box.delete(knowledgeFieldId);
-    var hallOfFameBox = await Hive.openBox(dbBoxNameHallOfFame);
+    var hallOfFameBox = await Hive.openBox<dynamic>(dbBoxNameHallOfFame);
     await hallOfFameBox.delete(knowledgeFieldId);
     if (areaGone) await hallOfFameBox.delete(knowledgeField.knowledgeArea);
     await deleteAllAssociationsLearned(knowledgeFieldId);
@@ -79,25 +79,25 @@ class AssTraRuntimeData {
   }
 
   Future<void> saveConfig(AssTraConfig appConfigData) async {
-    var box = await Hive.openBox(dbBoxNameProperties);
+    var box = await Hive.openBox<dynamic>(dbBoxNameProperties);
     await box.put(dbEntryConfig, appConfigData.toString());
   }
 
   Future<void> saveLastValueSetting(AppLastValueSetting lastValueSetting) async {
-    var box = await Hive.openBox(dbBoxNameProperties);
+    var box = await Hive.openBox<dynamic>(dbBoxNameProperties);
     await box.put(dbEntryLastValueSettings, lastValueSetting.toString());
   }
 
   /// persists a changed property of an already saved knowledge field (no new entry, hall of fame unchanged)
   Future<void> updateKnowledgeField(KnowledgeField knowledgeField) async {
-    var box = await Hive.openBox(dbBoxNameKnowledge);
+    var box = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
     await box.put(knowledgeField.id, knowledgeField);
   }
 
   Future<void> saveKnowledgeField(KnowledgeField newKnowledgeField) async {
     bool createHighscoreListForArea = getKnowledgeFieldIds(newKnowledgeField.knowledgeArea).isEmpty;
     knowledgeFields.add(newKnowledgeField);
-    var box = await Hive.openBox(dbBoxNameKnowledge);
+    var box = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
     await box.put(newKnowledgeField.id, newKnowledgeField);
     await saveHallOfFameHighscoreList(newKnowledgeField.id, List<HallOfFameEntry>.empty(growable: true));
     if (createHighscoreListForArea) await saveHallOfFameHighscoreList(newKnowledgeField.knowledgeArea, List<HallOfFameEntry>.empty(growable: true));
@@ -106,12 +106,12 @@ class AssTraRuntimeData {
   /// [highScoreListKey]: the id of a knowledge field or the name of a knowledge area
   Future<void> saveHallOfFameHighscoreList(String highScoreListKey, List<HallOfFameEntry> highScorelist) async {
     appHallOfFameData.addEntries({highScoreListKey:highScorelist}.entries);
-    var box = await Hive.openBox(dbBoxNameHallOfFame);
+    var box = await Hive.openBox<dynamic>(dbBoxNameHallOfFame);
     await box.put(highScoreListKey, highScorelist);
   }
 
   Future<void> saveEndlessQuizData(EndlessQuizProperties quizData) async {
-    var box = await Hive.openBox(dbBoxNameProperties);
+    var box = await Hive.openBox<dynamic>(dbBoxNameProperties);
     await box.put(dbEntryEndlessQuiz, quizData.toString());
   }
 
@@ -124,7 +124,7 @@ class AssTraRuntimeData {
 
   /// saves the learned state of the knowledge field as it is in memory; nothing learned: nothing saved
   Future<void> saveLearnedOf(String knowledgeFieldId) async {
-    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    var box = await Hive.openBox<dynamic>(dbBoxNameAssociationLearned);
     var saved = associationsLearned.encode(knowledgeFieldId);
     if (saved == null) {
       await box.delete(knowledgeFieldId);
@@ -188,7 +188,7 @@ class AssTraRuntimeData {
     var error = (key: key, reversed: reversed);
     if (errors.contains(error)) return;
     errors.add(error);
-    var box = await Hive.openBox(dbBoxNameRecentErrors);
+    var box = await Hive.openBox<dynamic>(dbBoxNameRecentErrors);
     await box.put(knowledgeFieldId, encodeRecentErrors(errors));
   }
 
@@ -198,7 +198,7 @@ class AssTraRuntimeData {
     if (errors == null) return;
     errors.removeWhere(errorsToRemove.contains);
     if (errors.isEmpty) recentErrors.remove(knowledgeFieldId);
-    var box = await Hive.openBox(dbBoxNameRecentErrors);
+    var box = await Hive.openBox<dynamic>(dbBoxNameRecentErrors);
     if (errors.isEmpty) {
       await box.delete(knowledgeFieldId);
     } else {
@@ -219,8 +219,8 @@ class AssTraRuntimeData {
   static List<RecentErrorId> decodeRecentErrors(dynamic saved, {required bool twoWay}) {
     if (saved is Map) {
       return [
-        for (var key in saved[dbRecentErrorsForwards] ?? []) (key: key as String, reversed: false),
-        for (var key in saved[dbRecentErrorsBackwards] ?? []) (key: key as String, reversed: true),
+        for (var key in saved[dbRecentErrorsForwards] as List<dynamic>? ?? <dynamic>[])(key: key as String, reversed: false),
+        for (var key in saved[dbRecentErrorsBackwards] as List<dynamic>? ?? <dynamic>[])(key: key as String, reversed: true),
       ];
     }
     return [
@@ -235,7 +235,7 @@ class AssTraRuntimeData {
     for (var id in knowledgeFieldIds) {
       recentErrors.remove(id);
     }
-    var box = await Hive.openBox(dbBoxNameRecentErrors);
+    var box = await Hive.openBox<dynamic>(dbBoxNameRecentErrors);
     await box.deleteAll(knowledgeFieldIds);
   }
 }

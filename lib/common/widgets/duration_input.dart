@@ -68,7 +68,7 @@ class _DurationInputState extends State<DurationInput> {
     ));
   }
 
-  addToSeconds(int addSeconds) {
+  void addToSeconds(int addSeconds) {
     widget.seconds = (widget.seconds + addSeconds).clamp(widget.minSeconds, widget.maxSeconds);
     widget.onChanged?.call(widget.seconds);
     setState((){});

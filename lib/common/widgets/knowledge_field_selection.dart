@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import '../../text.main.dart';
-import 'StringInput.dart';
+import 'string_input.dart';
 
 const Row noRow = Row();
 
@@ -23,7 +23,7 @@ class KnowledgeFieldSelection extends StatefulWidget {
   Row headRow = noRow;
 
   KnowledgeFieldSelection({super.key, required this.onSelect, required this.headline, this.knowledgeArea,
-                           this.selectableIds, this.displayedCount, headRow}) {
+                           this.selectableIds, this.displayedCount, Row? headRow}) {
     if (headRow != null) this.headRow = headRow;
     knowledgeFieldsToDisplay.addAll(getSelectableIds());
   }
@@ -76,7 +76,7 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
         const Icon(searchIcon, size: 44),
         const SizedBox(width: 5),
         Expanded(child: AsstraStringInput(name: textKeyOrValue, initValue: '', onChanged: (value) => {applySearchFilter(value, context)})),
-        Center(child: IconButton(onPressed: () => onSort(), icon: getSortModeIcon()))
+        Center(child: IconButton(onPressed: onSort, icon: getSortModeIcon()))
       ],)),
       Visibility(visible: showSearchField, child: const SizedBox(height: 10)),
 
@@ -121,7 +121,7 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
       ))]);
   }
 
-  applySearchFilter(value, BuildContext context) {
+  void applySearchFilter(String value, BuildContext context) {
     widget.knowledgeFieldsToDisplay.clear();
     if (value.trim().isEmpty) {
       widget.knowledgeFieldsToDisplay.addAll(widget.getSelectableIds());
@@ -132,7 +132,7 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
     setState(() {});
   }
 
-  onSort() {
+  void onSort() {
     if (widget.sortMode == SortMode.abc) {
       widget.sortMode = SortMode.zxy;
     } else if (widget.sortMode == SortMode.zxy) {

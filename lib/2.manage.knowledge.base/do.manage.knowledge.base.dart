@@ -23,7 +23,7 @@ class KnowledgeField {
   @HiveField(5)
   late String type;
   @HiveField(6)
-  final Map<String,String> keyValuePairs = {};
+  final Map<String,String> keyValuePairs;
   /// What identifies the knowledge field: all persisted data refers to it (learned state, errors, hall of fame, usage order).
   /// The name is for display only, it may be equal for knowledge fields of different areas and is free to change.
   @HiveField(7)
@@ -34,9 +34,12 @@ class KnowledgeField {
   MapEntry<String, Set<String>>? ambiguousKeyExample;
   MapEntry<String, Set<String>>? ambiguousValueExample;
 
-  /// [id]: of an existing knowledge field (persisted, or a copy of it), a new one gets a new id
-  KnowledgeField(this.knowledgeArea, this.keyName, this.valueName, this.type, this.questionTemplateForward, this.questionTemplateBackwards, {String? id})
-      : id = id ?? newId();
+  /// [id]: of an existing knowledge field (persisted, or a copy of it), a new one gets a new id; knowledge fields saved
+  /// before the ids were introduced have none, they get one which the migration saves;
+  /// [keyValuePairs]: the associations of a persisted knowledge field (copied), the generated Hive adapter passes them
+  KnowledgeField(this.knowledgeArea, this.keyName, this.valueName, this.type, this.questionTemplateForward, this.questionTemplateBackwards, {String? id, Map<String,String>? keyValuePairs})
+      : id = id ?? newId(),
+        keyValuePairs = {...?keyValuePairs};
 
   /// letters and digits only: the id is used inside persisted property strings and as a box key
   static String newId() {
@@ -45,7 +48,7 @@ class KnowledgeField {
     return 'f${part()}${part()}';
   }
 
-  KnowledgeField.empty() : id = newId() {
+  KnowledgeField.empty() : id = newId(), keyValuePairs = {} {
     knowledgeArea = '';
     keyName = '';
     valueName = '';
@@ -75,7 +78,7 @@ class KnowledgeField {
     return "$key - ${keyValuePairs[key]!}";
   }
 
-  KnowledgeField.formString(String s) : id = newId() {
+  KnowledgeField.formString(String s) : id = newId(), keyValuePairs = {} {
     List<String> lines = AssTraStringUtil.stringToList(s, "\n");
     knowledgeArea = lines.elementAt(0).trim();
     List<String> splitResult = toKeyValuePair(lines.elementAt(1));
@@ -160,8 +163,8 @@ class KnowledgeField {
   }
 
   String checkForBoldFormat(String s) {
-    if (! s.startsWith("*")) s = "*" + s;
-    if (! s.endsWith("*")) s = s + "*";
+    if (! s.startsWith("*")) s = "*$s";
+    if (! s.endsWith("*")) s = "$s*";
     return s;
   }
 
@@ -350,26 +353,9 @@ class AssociationsLearned {
   /// [saved]: what [encode] returned, as it comes back from the database
   void decode(String knowledgeFieldId, dynamic saved) {
     if (saved is! Map) return;
-    var forwards = [for (var key in saved[dbLearnedForwards] ?? []) key as String];
-    var backwards = [for (var key in saved[dbLearnedBackwards] ?? []) key as String];
+    var forwards = [for (var key in saved[dbLearnedForwards] as List<dynamic>? ?? <dynamic>[]) key as String];
+    var backwards = [for (var key in saved[dbLearnedBackwards] as List<dynamic>? ?? <dynamic>[]) key as String];
     if (forwards.isNotEmpty) forwardsLearned[knowledgeFieldId] = forwards;
     if (backwards.isNotEmpty) backwardsLearned[knowledgeFieldId] = backwards;
   }
-
-  List<String> getForwardLearnedAssociations(String knowledgeFieldId) {
-    List<String>? toReturn = forwardsLearned[knowledgeFieldId];
-    if (toReturn == null) {
-      return List.empty();
-    }
-    return toReturn;
-  }
-
-  List<String> getBackwardLearnedAssociations(String knowledgeFieldId) {
-    List<String>? toReturn = backwardsLearned[knowledgeFieldId];
-    if (toReturn == null) {
-      return List.empty();
-    }
-    return toReturn;
-  }
-
 }

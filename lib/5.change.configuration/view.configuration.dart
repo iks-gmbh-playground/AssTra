@@ -3,10 +3,10 @@ import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/app.runtime.dart';
-import 'package:asstra/common/widgets/AppMainPage.dart';
-import 'package:asstra/common/widgets/IntegerInput.dart';
+import 'package:asstra/common/widgets/app_main_page.dart';
+import 'package:asstra/common/widgets/integer_input.dart';
 import 'package:flutter/material.dart';
-import '../common/widgets/AssTraAppBar.dart';
+import '../common/widgets/asstra_app_bar.dart';
 import 'do.configuration.dart';
 
 class AssTraConfigView extends StatefulWidget {
@@ -30,7 +30,7 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
     );
   }
 
-  getInternalScaffold() {
+  Widget getInternalScaffold() {
     const buttonColor = Colors.grey;
     IntegerInput millisToWaitInput = IntegerInput(magnitude: 2,
                                                   initValue: widget.appConfigData.getMillisToWaitForNewQuest(),
@@ -87,10 +87,10 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
     );
   }
 
-  onPressSave(IntegerInput millisToWaitInput,
-              IntegerInput learnLimitInput,
-              IntegerInput errorRateLimitInput,
-              IntegerInput answersInQuestInput) {
+  void onPressSave(IntegerInput millisToWaitInput,
+                   IntegerInput learnLimitInput,
+                   IntegerInput errorRateLimitInput,
+                   IntegerInput answersInQuestInput) {
     widget.appConfigData.setErrorRateLimitForHighScores(errorRateLimitInput.getValue());
     widget.appConfigData.setNumberOfAnswersInQuest(answersInQuestInput.getValue());
     widget.appConfigData.setMillisToWaitForNewQuest(millisToWaitInput.getValue());

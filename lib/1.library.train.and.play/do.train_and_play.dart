@@ -100,18 +100,18 @@ class ExecConfig {
 
 class TrainingConfig extends ExecConfig {
   final TrainingMode trainingMode;
-  TrainingConfig(directionMode, this.trainingMode, [StartMode startMode = StartMode.training]) : super(startMode, directionMode);
+  TrainingConfig(DirectionMode directionMode, this.trainingMode, [StartMode startMode = StartMode.training]) : super(startMode, directionMode);
 }
 
 /// Behaves like training, but the answer is revealed and rated by the user instead of picked from buttons.
 class LearningConfig extends TrainingConfig {
-  LearningConfig(directionMode, trainingMode) : super(directionMode, trainingMode, StartMode.learning);
+  LearningConfig(DirectionMode directionMode, TrainingMode trainingMode) : super(directionMode, trainingMode, StartMode.learning);
 }
 
 class PlayingConfig extends ExecConfig {
   final PlayingMode playingMode;
   /// race: seconds to play, match: number of quests
   final int duration;
-  PlayingConfig( directionMode, this.playingMode, this.duration) : super(StartMode.playing, directionMode);
+  PlayingConfig(DirectionMode directionMode, this.playingMode, this.duration) : super(StartMode.playing, directionMode);
 }
 

@@ -213,9 +213,40 @@ Australien # Ozeanien''';
 
   });
 
+
+  group('export and import round trip', () {
+    KnowledgeField roundTrip(KnowledgeField field) => KnowledgeField.formString(field.toString());
+
+    test('a hyphen in the names of key and value survives', () {
+      var field = KnowledgeField('Area', 'Country-Code', 'Name - Long', KnowledgeFieldType.twoWay.name, 'Q1?', 'Q2?');
+      field.put('DE-AT', 'Germany-Austria');
+
+      var imported = roundTrip(field);
+
+      expect(imported.keyName, 'Country-Code');
+      expect(imported.valueName, 'Name - Long');
+      expect(imported.getName(), field.getName());
+      expect(imported.keyValuePairs, {'DE-AT': 'Germany-Austria'});
+    });
+
+    test('everything of the knowledge field survives', () {
+      var field = KnowledgeField('Area-1', 'Key', 'Value', KnowledgeFieldType.twoWay.name, 'What is <>?', 'Which key has <>?');
+      field.put('1+1=2', 'true | false');
+      field.put('a - b', 'c - d');
+
+      var imported = roundTrip(field);
+
+      expect(imported.knowledgeArea, 'Area-1');
+      expect(imported.keyName, 'Key');
+      expect(imported.questionTemplateForward, 'What is <>?');
+      expect(imported.questionTemplateBackwards, 'Which key has <>?');
+      expect(imported.keyValuePairs, field.keyValuePairs);
+      expect(imported.toString(), field.toString());
+    });
+  });
 }
 
-createTestAppRuntimeData() {
+void createTestAppRuntimeData() {
   appRuntimeData = AssTraRuntimeData(false,
       AssTraConfig.fromString('numberOfAnswersInQuest=4'),
       AppLastValueSetting.fromString(""),

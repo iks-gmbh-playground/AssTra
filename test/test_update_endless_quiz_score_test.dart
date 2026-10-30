@@ -150,8 +150,7 @@ void main() {
 }
 
 EndlessQuizProperties createTestEndlessQuizProperties(int seriesScore, int totalScore) {
-  String propString = EndlessQuizProperties.lastSeriesScore + "=" + seriesScore.toString()
-                      + propertySeparator +
-                      EndlessQuizProperties.lastTotalScore + "=" + totalScore.toString();
+  String propString = '${EndlessQuizProperties.lastSeriesScore}=$seriesScore$propertySeparator'
+                      '${EndlessQuizProperties.lastTotalScore}=$totalScore';
   return EndlessQuizProperties.fromString(propString);
 }

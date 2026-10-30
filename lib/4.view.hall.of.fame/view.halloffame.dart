@@ -3,12 +3,12 @@ import 'package:asstra/4.view.hall.of.fame/view.halloffame.highscores.dart';
 import 'package:asstra/4.view.hall.of.fame/view.halloffame.newentry.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
-import 'package:asstra/common/widgets/AssTraAppBar.dart';
+import 'package:asstra/common/widgets/asstra_app_bar.dart';
 import 'package:asstra/app.runtime.dart';
 import 'package:flutter/material.dart';
 
 import '../1.library.train.and.play/do.train_and_play.dart';
-import '../common/widgets/StringInput.dart';
+import '../common/widgets/string_input.dart';
 import '../text.main.dart';
 
 /// Entry point for all subviews of this component
@@ -134,11 +134,11 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
   void onChangedPressed(BuildContext context, String highScoreListKey) {
     Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => AssTraHallOfFameHighScoreView(highScoreListKey: highScoreListKey, withBackButton: true))
+        MaterialPageRoute<void>(builder: (context) => AssTraHallOfFameHighScoreView(highScoreListKey: highScoreListKey, withBackButton: true))
     );
   }
 
-  applySearchFilter(value, BuildContext context) {
+  void applySearchFilter(String value, BuildContext context) {
     currentDisplayList.clear();
     if (value.trim().isEmpty) {
       currentDisplayList.addAll(highScoreListList);

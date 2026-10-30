@@ -108,7 +108,7 @@ class _IntegerInputState extends State<IntegerInput> {
       ));
   }
 
-  addToValue(int addValue) {
+  void addToValue(int addValue) {
     int newValue = widget.value + addValue;
     if (newValue < widget.minValue) {
       newValue = widget.minValue;

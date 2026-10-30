@@ -10,7 +10,7 @@ import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
 import '../common/utils/asstra.util.dialog.dart';
-import '../common/widgets/AssTraAppBar.dart';
+import '../common/widgets/asstra_app_bar.dart';
 import 'do.execution.dart';
 import 'do.train_and_play.dart';
 
@@ -161,7 +161,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
       Visibility(visible: session.isPlaying,
                  child: const SizedBox(height: 20, child: iksLogoOhneSchrift)),
       Visibility(visible: ! session.isPlaying,
-                 child: ElevatedButton(onPressed: () => onPressStop(),
+                 child: ElevatedButton(onPressed: onPressStop,
                         style: cancelButtonStyle,
                         child: const Text(textExecutionStop)
                  ),
@@ -217,7 +217,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
   void navigateToResultPage() {
     if (resultsShown) return;
     resultsShown = true;
-    var route = MaterialPageRoute(builder: (context) => AssTraExecResultView(execResult: session.createResult()));
+    var route = MaterialPageRoute<void>(builder: (context) => AssTraExecResultView(execResult: session.createResult()));
     // the time of a race is up: there is no quest left to go back to
     if (session.timeIsUp && ModalRoute.of(context)?.isCurrent == true) {
       Navigator.pushReplacement(context, route);
@@ -294,7 +294,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
       learningSkipLock = Timer(const Duration(milliseconds: kLearningSkipLockMillis), () {});
       startNewQuestOrExit();
     } else {
-      Future.delayed(Duration(milliseconds: session.runtime.appConfigData.getMillisToWaitForNewQuest()), () => startNewQuestOrExit());
+      Future.delayed(Duration(milliseconds: session.runtime.appConfigData.getMillisToWaitForNewQuest()), startNewQuestOrExit);
     }
   }
 
@@ -516,7 +516,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
     }
   }
 
-  onPressStop() {
+  void onPressStop() {
     navigateToResultPage();
   }
 
@@ -567,7 +567,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
         forwards: directions.forwards, backwards: directions.backwards));
     if (! mounted) return;
     var restartedSession = ExecutionSession(session.runtime, knowledgeFields: session.knowledgeFields, execConfig: session.execConfig);
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => AssTraExecutionView(session: restartedSession)));
+    Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (context) => AssTraExecutionView(session: restartedSession)));
   }
 
   AssTraExecResultView createDoneWithTrainingView() {

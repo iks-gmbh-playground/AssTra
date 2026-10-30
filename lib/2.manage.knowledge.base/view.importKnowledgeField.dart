@@ -2,11 +2,11 @@ import 'package:asstra/2.manage.knowledge.base/text.manage.knowledge.base.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
-import 'package:asstra/common/widgets/AssTraAppBar.dart';
-import 'package:asstra/common/widgets/FieldDisplay.dart';
-import 'package:asstra/common/widgets/StringInput.dart';
+import 'package:asstra/common/widgets/asstra_app_bar.dart';
+import 'package:asstra/common/widgets/field_display.dart';
+import 'package:asstra/common/widgets/string_input.dart';
 import 'package:asstra/app.runtime.dart';
-import 'package:asstra/common/widgets/AppMainPage.dart';
+import 'package:asstra/common/widgets/app_main_page.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
@@ -28,7 +28,7 @@ class AssTraImportView extends StatelessWidget {
     setKnowledgeField(knowledgeField);
   }
 
-  setKnowledgeField(KnowledgeField aKnowledgeField) {
+  void setKnowledgeField(KnowledgeField aKnowledgeField) {
     knowledgeField = aKnowledgeField;
     type.value = knowledgeField.type;
     areaNameInput = AsstraStringInput(name: 'Key Name', initValue: knowledgeField.knowledgeArea);
@@ -180,19 +180,19 @@ class AssTraImportView extends StatelessWidget {
   }
 
   // shows the reversed import data including the current inputs for checking, the import itself still needs OK
-  onPressReverse(BuildContext context) {
+  void onPressReverse(BuildContext context) {
     KnowledgeField reversed = knowledgeField.reversed(area: areaNameInput.value,
                                                       keyName: keyNameInput.value, valueName: valueNameInput.value,
                                                       questionForward: forwardQuestionInput.value, questionBackwards: backwardQuestionInput.value);
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => AssTraImportView(reversed, isReversed: true)));
+    Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (context) => AssTraImportView(reversed, isReversed: true)));
   }
 
   // back to the app main page, which still shows the knowledge management overview
-  onPressCancel(BuildContext context) {
+  void onPressCancel(BuildContext context) {
     Navigator.popUntil(context, (route) => route.isFirst);
   }
 
-  onPressOk(BuildContext context) {
+  void onPressOk(BuildContext context) {
     KnowledgeField newKnowledgeField = KnowledgeField(areaNameInput.value,
                                                       keyNameInput.value, valueNameInput.value,
                                                       type.value,

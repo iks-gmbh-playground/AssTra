@@ -4,14 +4,14 @@ import 'package:asstra/1.library.train.and.play/view.3execution.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
-import 'package:asstra/common/widgets/DurationInput.dart';
-import 'package:asstra/common/widgets/IntegerInput.dart';
+import 'package:asstra/common/widgets/duration_input.dart';
+import 'package:asstra/common/widgets/integer_input.dart';
 import 'package:asstra/app.runtime.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
 import '../2.manage.knowledge.base/do.manage.knowledge.base.dart';
-import '../common/widgets/AssTraAppBar.dart';
+import '../common/widgets/asstra_app_bar.dart';
 import 'do.execution.dart';
 import 'do.train_and_play.dart';
 
@@ -288,7 +288,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
                   const SizedBox(height: 30),
                   Align(
                     alignment: Alignment.bottomCenter,
-                    child: ElevatedButton(onPressed: widget.choicesComplete ? () => onPressStart() : null,
+                    child: ElevatedButton(onPressed: widget.choicesComplete ? onPressStart : null,
                         style: okButtonStyle,
                         child: const Text(textStartdialogStartButton)
                     ),
@@ -446,7 +446,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
                                    recentErrorsMode: widget.recentErrorsMode);
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => AssTraExecutionView(session: session)),
+      MaterialPageRoute<void>(builder: (context) => AssTraExecutionView(session: session)),
     );
   }
 

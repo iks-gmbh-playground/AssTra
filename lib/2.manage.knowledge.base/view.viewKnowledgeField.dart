@@ -1,8 +1,8 @@
 import 'package:asstra/2.manage.knowledge.base/text.manage.knowledge.base.dart';
 import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
-import 'package:asstra/common/widgets/AssTraAppBar.dart';
-import 'package:asstra/common/widgets/StringInput.dart';
+import 'package:asstra/common/widgets/asstra_app_bar.dart';
+import 'package:asstra/common/widgets/string_input.dart';
 import 'package:asstra/app.runtime.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
@@ -64,8 +64,8 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                   inputFieldKey,
                   const SizedBox(height: 20),
                   inputFieldValue,
-                  if (isInputInvalid()) Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                      child: const Text(textKeyValueInvalid, style: TextStyle(color: Colors.red, fontSize: 16))),
+                  if (isInputInvalid()) const Padding(padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
+                      child: Text(textKeyValueInvalid, style: TextStyle(color: Colors.red, fontSize: 16))),
                   const SizedBox(height: 20),
                   Row(children: [
                     const Spacer(),
@@ -126,7 +126,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                         child: const Text(textStartdialogBackwards)),
                     const SizedBox(width: 15),
                     Visibility(visible:showLearnNumber, child: AssTraStringUtil.markdownStringToSizedText18(getNumberLearnedAssociationsString())),
-                    Visibility(visible: ! hideResetButton, child:  ElevatedButton(onPressed: () { resetLearnedResults(); },
+                    Visibility(visible: ! hideResetButton, child:  ElevatedButton(onPressed: resetLearnedResults,
                                style: okButtonStyle, child: const Text(textStartdialogReset)))
                   ],))),
               const SizedBox(height: 20),
@@ -315,7 +315,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     setState(() {});
   }
 
-  onPressOk(BuildContext context) {
+  void onPressOk(BuildContext context) {
     if (widget.isEditModeActive) {
       onPressSaveEdit(context);
       return;
@@ -354,7 +354,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     setState(() {});
   }
 
-  onPressCancel(BuildContext context) {
+  void onPressCancel(BuildContext context) {
     inputFieldKey.value = '';
     inputFieldValue.value = '';
     widget.isAddModeActive = false;
@@ -362,7 +362,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     setState(() {});
   }
 
-  checkOkAllowed() {
+  void checkOkAllowed() {
     widget.enteredKey = inputFieldKey.getValue();
     widget.enteredValue = inputFieldValue.getValue();
     widget.isOkAllowed = widget.enteredKey.isNotEmpty && widget.enteredValue.isNotEmpty && ! isInputInvalid();

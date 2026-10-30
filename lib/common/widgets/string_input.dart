@@ -55,7 +55,7 @@ class _AsstraStringInputState extends State<AsstraStringInput> {
     );
   }
 
-  onChanged(String value) {
+  void onChanged(String value) {
     widget.value = value;
     if (widget.onChanged != null) {
       widget.onChanged!(value);

@@ -18,9 +18,28 @@ void main() {
     expect(data.map((e) => e.name).toList(), before);
   });
 
+  test('sort puts the best entry first', () {
+    var result = HallOfFameEntry.sort(getHallOfFameData());
+    expect(result.first.name, 'John');
+    expect(result.last.name, 'Rob');
+  });
+
+  test('a share of correct quests beats a higher number of correct ones', () {
+    var list = [HallOfFameEntry(10, 'ninetyPercent', 't', 1, 'Forwards', 11), HallOfFameEntry(5, 'perfect', 't', 1, 'Forwards', 5)];
+    expect(HallOfFameEntry.sort(list).map((e) => e.name), ['perfect', 'ninetyPercent']);
+  });
+
   test('find position for new HallOfFameEntry', () {
     int result = HallOfFameEntry.findIndex(getHallOfFameData(), 10, 10, 100);
     expect(result, 2);
+  });
+
+  test('a new entry worse than all others is placed behind them', () {
+    expect(HallOfFameEntry.findIndex(getHallOfFameData(), 1, 1, 100000), 9);
+  });
+
+  test('a new entry in an empty list is placed first', () {
+    expect(HallOfFameEntry.findIndex([], 1, 1, 100), 0);
   });
 }
 

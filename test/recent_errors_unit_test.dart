@@ -104,7 +104,7 @@ void main() {
     test('survives Hive', () async {
       await runtimeData.addRecentError(fieldId, 'key 0', false);
       await runtimeData.addRecentError(fieldId, 'key 0', true);
-      var box = await Hive.openBox(dbBoxNameRecentErrors);
+      var box = await Hive.openBox<dynamic>(dbBoxNameRecentErrors);
       expect(AssTraRuntimeData.decodeRecentErrors(box.get(fieldId), twoWay: true), runtimeData.recentErrors[fieldId]);
       await box.clear();
     });

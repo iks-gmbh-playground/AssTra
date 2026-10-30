@@ -12,7 +12,7 @@ import '3.endless.quiz/view.quizExecution.dart';
 import '4.view.hall.of.fame/view.halloffame.dart';
 import '5.change.configuration/view.configuration.dart';
 import '6.about/text.about.dart';
-import 'common/widgets/AppMainPage.dart';
+import 'common/widgets/app_main_page.dart';
 import 'do.main.dart';
 
 void main() => runApp(const AssTraApp());

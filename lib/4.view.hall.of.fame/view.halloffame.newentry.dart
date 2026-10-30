@@ -4,13 +4,13 @@ import 'package:asstra/4.view.hall.of.fame/view.halloffame.highscores.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/text.main.dart';
-import 'package:asstra/common/widgets/StringInput.dart';
+import 'package:asstra/common/widgets/string_input.dart';
 import 'package:flutter/material.dart';
 
 import '../1.library.train.and.play/do.train_and_play.dart';
-import '../common/widgets/AssTraAppBar.dart';
+import '../common/widgets/asstra_app_bar.dart';
 import 'package:asstra/app.runtime.dart';
-import 'package:asstra/common/widgets/AppMainPage.dart';
+import 'package:asstra/common/widgets/app_main_page.dart';
 import 'do.halloffame.dart';
 
 class AssTraHallOfFameNewEntryView extends StatefulWidget {
@@ -75,7 +75,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
               AsstraStringInput(
                       name: textHallOfFameInputLabel,
                       initValue: widget.newEntryFor,
-                      onChanged: (value) => onChanged(value)
+                      onChanged: onChanged
               ),
               const SizedBox(height: 40),
               Align(
@@ -105,7 +105,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
     );
   }
 
-  onPressOK(BuildContext context) {
+  void onPressOK(BuildContext context) {
     String hallOfFameKey = getHallOfFameKey();
     List<HallOfFameEntry>? savedHighscores = appRuntimeData.appHallOfFameData[hallOfFameKey];
     if (savedHighscores == null) return;
@@ -125,19 +125,19 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
     if (widget.navigateToHallOfFame) {
       Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => AssTraHallOfFameHighScoreView(highScoreListKey: hallOfFameKey, withBackButton: false))
+          MaterialPageRoute<void>(builder: (context) => AssTraHallOfFameHighScoreView(highScoreListKey: hallOfFameKey, withBackButton: false))
       );
     } else {
       appMainPage.goToDefaultPage(context);
     }
   }
 
-  onChanged(String value) {
+  void onChanged(String value) {
     widget.newEntryFor = value;
     setState(() {});
   }
 
-  onPressSkipHighScores(BuildContext context) {
+  void onPressSkipHighScores(BuildContext context) {
     widget.navigateToHallOfFame = ! widget.navigateToHallOfFame;
     setState(() {});
   }

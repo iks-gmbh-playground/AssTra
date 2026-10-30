@@ -1,12 +1,12 @@
 
-import 'package:asstra/common/widgets/WaitStateWidget.dart';
+import 'package:asstra/common/widgets/wait_state_widget.dart';
 import 'package:asstra/app.runtime.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
 import '../asstra.constants.dart';
 import '../utils/asstra.util.string.dart';
-import 'AssTraAppBar.dart';
+import 'asstra_app_bar.dart';
 
 /// the main page of the running app, set when the app starts; views go back to it with [AppMainPage.goToDefaultPage]
 late AppMainPage appMainPage;

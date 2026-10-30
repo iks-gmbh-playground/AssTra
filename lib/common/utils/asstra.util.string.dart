@@ -2,56 +2,43 @@ import 'package:flutter/material.dart';
 
 class AssTraStringUtil {
 
-  static void abcSort(List<String> stringList) {
-    stringList.sort(abcCompare);
-  }
-
   /// alphabetical order, upper and lower case letters are equal
   static int abcCompare(String a, String b) {
     return a.toLowerCase().compareTo(b.toLowerCase());
   }
 
-  static Text markdownStringToText(String text) {
-    List<dynamic> textSpans = toMarkdownLineSpans(text, 14);
-    return Text.rich(
-      TextSpan(
-        children: <TextSpan>[...textSpans],
-      ),
-    );
-  }
-
   static Text markdownStringToSizedText16(String text) {
-    List<dynamic> textSpans = toMarkdownLineSpans(text, 16);
+    List<InlineSpan> textSpans = toMarkdownLineSpans(text, 16);
     return Text.rich(
       TextSpan(
-        children: <TextSpan>[...textSpans],
+        children: <InlineSpan>[...textSpans],
       ),
     );
   }
 
   static Text markdownStringToSizedText18(String text) {
-    List<dynamic> textSpans = toMarkdownLineSpans(text, 18);
+    List<InlineSpan> textSpans = toMarkdownLineSpans(text, 18);
     return Text.rich(
       TextSpan(
-        children: <TextSpan>[...textSpans],
+        children: <InlineSpan>[...textSpans],
       ),
     );
   }
 
   static Text markdownStringToSizedText20(String text) {
-    List<dynamic> textSpans = toMarkdownLineSpans(text, 20);
+    List<InlineSpan> textSpans = toMarkdownLineSpans(text, 20);
     return Text.rich(
       TextSpan(
-        children: <TextSpan>[...textSpans],
+        children: <InlineSpan>[...textSpans],
       ),
     );
   }
 
   static Text markdownStringToSizedText22(String text) {
-    List<dynamic> textSpans = toMarkdownLineSpans(text, 22);
+    List<InlineSpan> textSpans = toMarkdownLineSpans(text, 22);
     return Text.rich(
       TextSpan(
-        children: <TextSpan>[...textSpans],
+        children: <InlineSpan>[...textSpans],
       ),
     );
   }
@@ -181,7 +168,7 @@ class AssTraStringUtil {
     if (innerPropSeparator == outerPropSeparator) throw Exception("Illegal Arguments: separators must differ");
     String toReturn = "";
     map.forEach((key, value) {
-      toReturn += key + innerPropSeparator + value + outerPropSeparator;
+      toReturn += '$key$innerPropSeparator$value$outerPropSeparator';
     });
     return toReturn.substring(0, toReturn.length-outerPropSeparator.length);
   }
@@ -211,7 +198,7 @@ class AssTraStringUtil {
     String toReturn = "";
     if (list.isEmpty) return toReturn;
     for (var element in list) {
-      toReturn += element + separator;
+      toReturn += '$element$separator';
     }
     return toReturn.substring(0, toReturn.length-separator.length);
   }
@@ -222,7 +209,9 @@ class AssTraStringUtil {
     if (innerPropSeparator == outerPropSeparator ||
     innerPropSeparator == listSeparator ||
     outerPropSeparator == listSeparator
-    ) throw Exception("Illegal Arguments: separators must differ");
+    ) {
+      throw Exception("Illegal Arguments: separators must differ");
+    }
 
     Map<String,List<String>> toReturn = {};
     var outerSplitResult = mapAsString.split(outerPropSeparator);
@@ -240,12 +229,14 @@ class AssTraStringUtil {
     if (innerPropSeparator == outerPropSeparator ||
         innerPropSeparator == listSeparator ||
         outerPropSeparator == listSeparator
-    ) throw Exception("Illegal Arguments: separators must differ");
+    ) {
+      throw Exception("Illegal Arguments: separators must differ");
+    }
 
     String toReturn = "";
     map.forEach((key, listValue) {
       String value = listToString(listValue, listSeparator);
-      toReturn += key + innerPropSeparator + value + outerPropSeparator;
+      toReturn += '$key$innerPropSeparator$value$outerPropSeparator';
     });
 
     if (toReturn.isEmpty) return toReturn;

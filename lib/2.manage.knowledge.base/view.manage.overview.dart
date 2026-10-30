@@ -5,16 +5,16 @@ import 'package:asstra/2.manage.knowledge.base/view.importKnowledgeField.dart';
 import 'package:asstra/2.manage.knowledge.base/view.viewKnowledgeField.dart';
 import 'package:asstra/common/utils/asstra.util.io.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
-import 'package:asstra/common/widgets/AssTraAppBar.dart';
+import 'package:asstra/common/widgets/asstra_app_bar.dart';
 import 'package:asstra/app.runtime.dart';
-import 'package:asstra/common/widgets/AppMainPage.dart';
+import 'package:asstra/common/widgets/app_main_page.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
 import '../common/asstra.constants.dart';
 import '../common/utils/asstra.util.dialog.dart';
-import '../common/widgets/KnowledgeFieldSelection.dart';
-import '../common/widgets/WaitStateWidget.dart';
+import '../common/widgets/knowledge_field_selection.dart';
+import '../common/widgets/wait_state_widget.dart';
 import 'do.manage.knowledge.base.dart';
 
 
@@ -34,10 +34,9 @@ enum KnowledgeBaseManagementAction { import('Import'), export('Export'), delete(
 /// main entry point into management of knowledge base
 class AssTraManageKnowledgeView extends StatefulWidget {
   final List<KnowledgeField> libraryData;
-  final List<String> knowledgeFieldNames = List<String>.empty(growable: true);
   final TextStyle textStyle =  const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black);
 
-  DropdownButton dropdown = DropdownButton(items: List.empty(), onChanged: (value) {});
+  DropdownButton<String> dropdown = DropdownButton<String>(items: List<DropdownMenuItem<String>>.empty(), onChanged: (value) {});
   KnowledgeBaseManagementAction selectedAction = KnowledgeBaseManagementAction.fromDisplayValue(appRuntimeData.lastValueSetting.getLastKnowledgeFieldAction());
   KnowledgeField? selectedKnowledgeField;
   bool readyToSelectKnowledgeField = false;
@@ -85,12 +84,12 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
       }
     }
 
-    widget.dropdown = DropdownButton(
+    widget.dropdown = DropdownButton<String>(
       //style: widget.textStyle,
       value: widget.selectedAction.displayValue,
       isExpanded: true,
       items: getKnowledgeFieldActionsAsDropdownItems(widget.textStyle),
-      onChanged: (value) {onActionChangedPressed(context,value);},
+      onChanged: (value) {onActionChangedPressed(context, value!);},
       dropdownColor: Theme.of(context).colorScheme.secondary,
     );
 
@@ -98,9 +97,9 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
     return createActionSelectScaffold();
   }
 
-  List<DropdownMenuItem> getKnowledgeFieldActionsAsDropdownItems(TextStyle textStyle) {
+  List<DropdownMenuItem<String>> getKnowledgeFieldActionsAsDropdownItems(TextStyle textStyle) {
     List<String> itemNames = KnowledgeBaseManagementAction.values.map((e) => e.displayValue).toList();
-    return itemNames.map((item) => DropdownMenuItem(value: item, child: Center(child:Text(item, style: textStyle)))).toList();
+    return itemNames.map((item) => DropdownMenuItem<String>(value: item, child: Center(child:Text(item, style: textStyle)))).toList();
   }
 
 
@@ -153,7 +152,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
     onPressOk(context);
   }
 
-  onPressOk(BuildContext context) {
+  void onPressOk(BuildContext context) {
     if (widget.selectedAction == KnowledgeBaseManagementAction.import) {
       doImport(context);
     } else {
@@ -175,7 +174,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
   void doImport(BuildContext context) {
     KnowledgeField toImport = KnowledgeField.empty();
     AssTraImportView target = AssTraImportView(toImport);
-    callBackFunction(data) {
+    void callBackFunction(dynamic data) {
       toImport = data! as KnowledgeField;
       if (toImport.keyValuePairs.isNotEmpty) {
         target.setKnowledgeField(toImport);
@@ -183,7 +182,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
       }
     }
     WaitStateWidget widget = WaitStateWidget(future: readKnowledgeFieldFromFile(), targetWidget: target, aCallBackFunction: callBackFunction);
-    Navigator.push(context, MaterialPageRoute(builder: (context) => widget));
+    Navigator.push(context, MaterialPageRoute<void>(builder: (context) => widget));
   }
 
   Future<KnowledgeField> readKnowledgeFieldFromFile() async {
@@ -210,7 +209,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
     var filename = 'AssTra_${knowledgeField?.getName().replaceFirst(' - ', '_')}.txt';
     var future = AssTraIoUtil.saveFile(filename, knowledgeField.toString());
     var done = false;
-    Navigator.push(context, MaterialPageRoute(builder: (context) => WaitStateWidget(
+    Navigator.push(context, MaterialPageRoute<void>(builder: (context) => WaitStateWidget(
         future: future,
         targetWidget: const Scaffold(),
         aCallBackFunction: (value) {
@@ -235,7 +234,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
         var name = knowledgeField!.getName();
         appRuntimeData.deleteKnowledgeField(knowledgeField.id).then((_) {
           var mainContext = appMainPage.mainContext;
-          if (mainContext != null) AssTraDialogUtil.showInfoBox(mainContext, "Note", "Knowledge field *$name* has been deleted.");
+          if (mainContext != null && mainContext.mounted) AssTraDialogUtil.showInfoBox(mainContext, "Note", "Knowledge field *$name* has been deleted.");
         });
         appMainPage.goToDefaultPage(context);
       }
@@ -243,7 +242,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
   }
 
   void doView(BuildContext context, KnowledgeField? knowledgeField) {
-    Navigator.push(context, MaterialPageRoute(builder: (context) => AssTraViewKnowledgeFieldView(knowledgeField!)));
+    Navigator.push(context, MaterialPageRoute<void>(builder: (context) => AssTraViewKnowledgeFieldView(knowledgeField!)));
   }
 
 }

@@ -3,11 +3,11 @@ import 'package:asstra/4.view.hall.of.fame/text.halloffame.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
-import 'package:asstra/common/widgets/AssTraAppBar.dart';
+import 'package:asstra/common/widgets/asstra_app_bar.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 import 'package:asstra/app.runtime.dart';
-import 'package:asstra/common/widgets/AppMainPage.dart';
+import 'package:asstra/common/widgets/app_main_page.dart';
 
 import 'do.halloffame.dart';
 
@@ -101,7 +101,7 @@ class AssTraHallOfFameHighScoreView extends StatelessWidget {
     double height = MediaQuery.of(context).size.height / 15;
 
     for (var i = 0; i < highScoreList.length; i++) {
-      toReturn.add(createTableRow(highScoreList.elementAt(i), (i+1), rowColor(i), context, height));
+      toReturn.add(createTableRow(highScoreList.elementAt(i), i + 1, rowColor(i), context, height));
     }
     return toReturn;
   }
@@ -191,7 +191,7 @@ class AssTraHallOfFameHighScoreView extends StatelessWidget {
     );
   }
 
-  onPressStart(BuildContext context) {
+  void onPressStart(BuildContext context) {
     appMainPage.goToDefaultPage(context);
   }
 

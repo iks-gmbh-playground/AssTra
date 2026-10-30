@@ -9,8 +9,8 @@ import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
 import 'package:asstra/4.view.hall.of.fame/do.halloffame.dart';
 import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
-import 'package:asstra/common/widgets/AppMainPage.dart';
-import 'package:asstra/common/widgets/StringInput.dart';
+import 'package:asstra/common/widgets/app_main_page.dart';
+import 'package:asstra/common/widgets/string_input.dart';
 import 'package:asstra/do.main.dart';
 import 'package:asstra/app.runtime.dart';
 import 'package:asstra/text.main.dart';
@@ -243,7 +243,7 @@ void main() {
     /// waits until [done], at most [maxSteps] steps.
     Future<void> waitForSaving(WidgetTester tester, {bool Function()? done, int maxSteps = 10}) async {
       for (var step = 0; step < maxSteps && !(done?.call() ?? false); step++) {
-        await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 20)));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
         await tester.pump();
       }
       await tester.pumpAndSettle();

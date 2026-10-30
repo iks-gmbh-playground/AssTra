@@ -5,15 +5,15 @@ import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/text.main.dart';
 import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
-import 'package:asstra/common/widgets/FieldDisplay.dart';
+import 'package:asstra/common/widgets/field_display.dart';
 import 'package:flutter/material.dart';
 import 'package:asstra/app.runtime.dart';
-import 'package:asstra/common/widgets/AppMainPage.dart';
+import 'package:asstra/common/widgets/app_main_page.dart';
 
 import '../2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import '../4.view.hall.of.fame/do.halloffame.dart';
 import '../4.view.hall.of.fame/view.halloffame.dart';
-import '../common/widgets/AssTraAppBar.dart';
+import '../common/widgets/asstra_app_bar.dart';
 import 'do.train_and_play.dart';
 import 'view.5errors.dart';
 
@@ -213,7 +213,7 @@ class AssTraExecResultView extends StatelessWidget {
   void onPressShowErrors(BuildContext context) {
     Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => AssTraErrorListView(wrongAssociations: execResult.wrongAssociations))
+        MaterialPageRoute<void>(builder: (context) => AssTraErrorListView(wrongAssociations: execResult.wrongAssociations))
     );
   }
 
@@ -221,9 +221,9 @@ class AssTraExecResultView extends StatelessWidget {
   void onPressRemove(BuildContext context) {
     Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => AssTraErrorListView(wrongAssociations: execResult.removableRecentErrors,
-                                                                    subTitle: textErrorsRemoveSubtitle,
-                                                                    onOk: removeOldErrors))
+        MaterialPageRoute<void>(builder: (context) => AssTraErrorListView(wrongAssociations: execResult.removableRecentErrors,
+                                                                          subTitle: textErrorsRemoveSubtitle,
+                                                                          onOk: removeOldErrors))
     );
   }
 
@@ -245,7 +245,7 @@ class AssTraExecResultView extends StatelessWidget {
      }
   }
 
-  onPressOK(BuildContext context) {
+  void onPressOK(BuildContext context) {
     String highScoreListKey = execResult.knowledgeFields.elementAt(0).id;
     if (isAreaMode()) {
       highScoreListKey = execResult.knowledgeFields.elementAt(0).knowledgeArea;
@@ -254,9 +254,9 @@ class AssTraExecResultView extends StatelessWidget {
     if (isNewHighscore()) {
       Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => AssTraHallOfFameView(highScoreListKey: highScoreListKey,
-                                                                       newEntryFor: '',
-                                                                       execResult: execResult))
+          MaterialPageRoute<void>(builder: (context) => AssTraHallOfFameView(highScoreListKey: highScoreListKey,
+                                                                             newEntryFor: '',
+                                                                             execResult: execResult))
       );
     } else {
       appMainPage.goToDefaultPage(context);
@@ -283,7 +283,7 @@ class AssTraExecResultView extends StatelessWidget {
     return infoTextContentTraining.replaceFirst('xx', appRuntimeData.appConfigData.getNumberOfCorrectAnswersToJudgeLearned().toString());
   }
 
-  getErrorRateAsString() {
+  String getErrorRateAsString() {
     double score = 100 - ((execResult.questsOk/execResult.questsDone)*100);
     String toReturn = score.toStringAsFixed(2);
     if (toReturn.endsWith('0')) toReturn = toReturn.substring(0, toReturn.length-1);

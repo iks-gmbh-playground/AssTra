@@ -28,11 +28,7 @@ void main() {
     try { hiveDir.deleteSync(recursive: true); } catch (exception) { /* best effort only */ }
   });
 
-  testWidgets('"Back" and another "OK" do not save the result a second time', (tester) async {
-    tester.view.physicalSize = const Size(800, 1400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
+  KnowledgeField prepareRuntime() {
     var field = KnowledgeField('Area', 'Key', 'Value', 'oneWay', 'What is <X>?', 'What is <X>?', id: 'fKeyValue');
     appRuntimeData = AssTraRuntimeData(false,
         AssTraConfig.fromString(''),
@@ -42,11 +38,23 @@ void main() {
         EndlessQuizProperties.fromString(''),
         AssociationsLearned());
     appRuntimeData.appHallOfFameData[field.id] = [];
-    var execResult = ExecResult(TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge), [field], 12000, 5, 5, 5, 0);
+    return field;
+  }
 
+  Future<void> pumpNewEntry(WidgetTester tester, KnowledgeField field) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    var execResult = ExecResult(TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge), [field], 12000, 5, 5, 5, 0);
     await tester.pumpWidget(MaterialApp(home: AssTraHallOfFameNewEntryView(execResult: execResult)));
     await tester.pump();
-    final okButton = find.widgetWithText(ElevatedButton, textMainOkButtonText);
+  }
+
+  final okButton = find.widgetWithText(ElevatedButton, textMainOkButtonText);
+
+  testWidgets('"Back" and another "OK" do not save the result a second time', (tester) async {
+    var field = prepareRuntime();
+    await pumpNewEntry(tester, field);
 
     await tester.tap(okButton);
     await tester.pump();
@@ -63,5 +71,45 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(AssTraHallOfFameHighScoreView), findsOneWidget);
     expect(appRuntimeData.appHallOfFameData[field.id], hasLength(1));
+  });
+
+  group('a full hall of fame', () {
+    /// ten entries, all without error: the one with more quests is better, so P10 is the best and P1 the worst;
+    /// the new entry ('Me', 5 of 5) is in the middle
+    List<HallOfFameEntry> fullList() => [for (var i = 1; i <= 10; i++) HallOfFameEntry(i, 'P$i', 't$i', 1000, 'Forwards')];
+
+    Future<List<String>> saveNewEntry(WidgetTester tester, List<HallOfFameEntry> before) async {
+      var field = prepareRuntime();
+      appRuntimeData.appHallOfFameData[field.id] = before;
+      await pumpNewEntry(tester, field);
+      await tester.tap(okButton);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      return appRuntimeData.appHallOfFameData[field.id]!.map((entry) => entry.name).toList();
+    }
+
+    testWidgets('a new entry pushes the worst one out, not the best', (tester) async {
+      var names = await saveNewEntry(tester, fullList());
+
+      expect(names, hasLength(10));
+      expect(names, contains('Me'));
+      expect(names, contains('P10'));
+      expect(names, isNot(contains('P1')));
+    });
+
+    testWidgets('the order in which the list was saved does not matter', (tester) async {
+      var names = await saveNewEntry(tester, fullList().reversed.toList());
+
+      expect(names, hasLength(10));
+      expect(names, containsAll(['P10', 'P9', 'P8', 'Me']));
+      expect(names, isNot(contains('P1')));
+    });
+
+    testWidgets('a list which is not full only grows', (tester) async {
+      var names = await saveNewEntry(tester, fullList().sublist(0, 9));
+
+      expect(names, hasLength(10));
+      expect(names.toSet(), {for (var i = 1; i <= 9; i++) 'P$i', 'Me'});
+    });
   });
 }

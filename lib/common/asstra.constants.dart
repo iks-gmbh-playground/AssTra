@@ -9,12 +9,10 @@ const dbBoxNameRecentErrors = 'RecentErrors';
 /// the recent errors of a knowledge field are saved as map with the keys answered wrong in each direction
 const dbRecentErrorsForwards = 'forwards';
 const dbRecentErrorsBackwards = 'backwards';
-/**
- * Properties based data is
- * - config settings
- * - last value used settings
- * - endless quiz data
- */
+/// Properties based data is
+/// - config settings
+/// - last value used settings
+/// - endless quiz data
 const dbBoxNameProperties = 'AssTraProperties';
 const dbEntryConfig = "Configuration";
 const dbEntryLastValueSettings = "LastValuesUsed";
@@ -45,7 +43,6 @@ const addIcon = CupertinoIcons.add_circled_solid;
 const deleteIcon = CupertinoIcons.delete;
 const warningIconColor = Colors.orange;
 const infoIcon = CupertinoIcons.info;
-const problemIcon = CupertinoIcons.alarm;
 const standardSortIcon = CupertinoIcons.line_horizontal_3_decrease_circle;
 const abcSortIcon = CupertinoIcons.sort_up_circle_fill;
 const zxySortIcon = CupertinoIcons.sort_down_circle_fill;

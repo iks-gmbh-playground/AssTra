@@ -76,7 +76,7 @@ class AssTraDbInit {
   /// Every step can be repeated, so the migration may be interrupted at any time and just runs again.
   /// Data of knowledge fields which do not exist anymore is dropped.
   static Future<void> migrate(List<KnowledgeField> knowledgeFields, {required bool firstAppStart}) async {
-    var propertiesBox = await Hive.openBox(dbBoxNameProperties);
+    var propertiesBox = await Hive.openBox<dynamic>(dbBoxNameProperties);
     int version = int.tryParse('${propertiesBox.get(dbEntryDataVersion) ?? ''}') ?? 1;
     if (version < dbDataVersionFieldIds) {
       if (! firstAppStart) await migrateToFieldIds(knowledgeFields);
@@ -96,7 +96,7 @@ class AssTraDbInit {
     var idOfName = {for (var field in knowledgeFields) field.getName(): field.id};
     String? idOf(String key) => idOfName[key] ?? (ids.contains(key) ? key : null);
 
-    var learnedBox = await Hive.openBox(dbBoxNameAssociationLearned);
+    var learnedBox = await Hive.openBox<dynamic>(dbBoxNameAssociationLearned);
     var legacy = learnedBox.get(dbBoxNameAssociationLearned);
     if (legacy is! String) return; // nothing saved in the old format, or migrated already
     AssociationsLearned learned = AssociationsLearned();
@@ -129,7 +129,7 @@ class AssTraDbInit {
     String? idOf(String key) => idOfName[key] ?? (ids.contains(key) ? key : null);
 
     // the knowledge fields themselves (the ids of old ones were created when loading them, now they are saved)
-    var knowledgeBox = await Hive.openBox(dbBoxNameKnowledge);
+    var knowledgeBox = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
     for (var field in knowledgeFields) {
       await knowledgeBox.put(field.id, field);
     }
@@ -138,7 +138,7 @@ class AssTraDbInit {
     }
 
     // hall of fame: the lists of knowledge fields move, the lists of areas keep their key, the name of the area
-    var hallOfFameBox = await Hive.openBox(dbBoxNameHallOfFame);
+    var hallOfFameBox = await Hive.openBox<dynamic>(dbBoxNameHallOfFame);
     var areas = knowledgeFields.map((field) => field.knowledgeArea).toSet();
     for (var key in hallOfFameBox.keys.toList()) {
       var id = idOfName[key];
@@ -147,7 +147,7 @@ class AssTraDbInit {
       if (! areas.contains(key)) await hallOfFameBox.delete(key);
     }
 
-    var errorsBox = await Hive.openBox(dbBoxNameRecentErrors);
+    var errorsBox = await Hive.openBox<dynamic>(dbBoxNameRecentErrors);
     for (var key in errorsBox.keys.toList()) {
       var id = idOfName[key];
       if (id == null) continue;
@@ -160,8 +160,8 @@ class AssTraDbInit {
 
     // the learned associations are migrated to the map format afterwards, see migrateLearnedToMap, and by then use the ids
 
-    var propertiesBox = await Hive.openBox(dbBoxNameProperties);
-    var lastValues = propertiesBox.get(dbEntryLastValueSettings);
+    var propertiesBox = await Hive.openBox<dynamic>(dbBoxNameProperties);
+    var lastValues = propertiesBox.get(dbEntryLastValueSettings) as String?;
     if (lastValues != null) {
       var settings = AppLastValueSetting.fromString(lastValues);
       var order = settings.getLastKnowledgeUsageOrderAsList().map(idOf).whereType<String>().toList();
@@ -171,19 +171,19 @@ class AssTraDbInit {
   }
 
   static Future<AssTraConfig> initConfig() async {
-    var box = await Hive.openBox(dbBoxNameProperties);
-    if (resetDB) box.clear();
-    var persistedInstanceString = box.get(dbEntryConfig);
+    var box = await Hive.openBox<dynamic>(dbBoxNameProperties);
+    if (resetDB) await box.clear();
+    var persistedInstanceString = box.get(dbEntryConfig) as String?;
     persistedInstanceString ??= "";
     return AssTraConfig.fromString(persistedInstanceString);
   }
 
   static Future<({List<KnowledgeField> fields, bool firstAppStart})> initKnowledgeFields() async {
-    var box = await Hive.openBox(dbBoxNameKnowledge);
-    if (resetDB) box.clear();
+    var box = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
+    if (resetDB) await box.clear();
     List<KnowledgeField> fields = box.values.map((e) => e as KnowledgeField).toList();
-    var propertiesBox = await Hive.openBox(dbBoxNameProperties);
-    if (resetDB) propertiesBox.clear();
+    var propertiesBox = await Hive.openBox<dynamic>(dbBoxNameProperties);
+    if (resetDB) await propertiesBox.clear();
     bool startedBefore = fields.isNotEmpty || propertiesBox.get(dbEntryStartedBefore) != null;
     bool firstAppStart = false;
     if (! startedBefore) {
@@ -199,9 +199,9 @@ class AssTraDbInit {
   }
 
   static Future<AppLastValueSetting> initLastValueSettings(List<KnowledgeField> appKnowledgeFieldData) async {
-    var box = await Hive.openBox(dbBoxNameProperties);
-    if (resetDB) box.clear();
-    var persistedInstanceString = box.get(dbEntryLastValueSettings);
+    var box = await Hive.openBox<dynamic>(dbBoxNameProperties);
+    if (resetDB) await box.clear();
+    var persistedInstanceString = box.get(dbEntryLastValueSettings) as String?;
     var knowledgeFieldIdList = appKnowledgeFieldData.map((field) => field.id).toList();
     String listAsString = AssTraStringUtil.listToString(knowledgeFieldIdList, toListSeparator);
     persistedInstanceString ??= "${AppLastValueSetting.lastKnowledgeUsageOrder}=$listAsString";
@@ -209,8 +209,8 @@ class AssTraDbInit {
   }
 
   static Future<Map<String,List<HallOfFameEntry>>> initHallOfFameData(List<KnowledgeField> appKnowledgeFieldData) async {
-    var box = await Hive.openBox(dbBoxNameHallOfFame);
-    if (resetDB) box.clear();
+    var box = await Hive.openBox<dynamic>(dbBoxNameHallOfFame);
+    if (resetDB) await box.clear();
     for (var field in appKnowledgeFieldData) {
       if (! box.keys.contains(field.id)) {
         await box.put(field.id, List<HallOfFameEntry>.empty(growable: true));
@@ -231,25 +231,25 @@ class AssTraDbInit {
     Map<String,List<HallOfFameEntry>> toReturn = {};
     for (var key in box.keys) {
       List<HallOfFameEntry> value = List<HallOfFameEntry>.empty(growable: true);
-      List<dynamic> s = box.get(key);
+      List<dynamic> s = box.get(key) as List<dynamic>;
       for (var element in s) { value.add(element as HallOfFameEntry); }
-      toReturn[key] = value;
+      toReturn[key as String] = value;
 
     }
     return toReturn;
   }
 
   static Future<EndlessQuizProperties> initEndlessQuizData() async {
-    var box = await Hive.openBox(dbBoxNameProperties);
-    if (resetDB) box.clear();
-    var persistedInstanceString = box.get(dbEntryEndlessQuiz);
+    var box = await Hive.openBox<dynamic>(dbBoxNameProperties);
+    if (resetDB) await box.clear();
+    var persistedInstanceString = box.get(dbEntryEndlessQuiz) as String?;
     persistedInstanceString ??= "";
     return EndlessQuizProperties.fromString(persistedInstanceString);
   }
 
   /// one entry per knowledge field id, see [AssociationsLearned.encode]; whatever else is in the box is dropped
   static Future<AssociationsLearned> initAssociationsLearned(List<KnowledgeField> appKnowledgeFieldData) async {
-    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    var box = await Hive.openBox<dynamic>(dbBoxNameAssociationLearned);
     if (resetDB) await box.clear();
     var validIds = appKnowledgeFieldData.map((e) => e.id).toSet();
     AssociationsLearned toReturn = AssociationsLearned();
@@ -259,7 +259,7 @@ class AssTraDbInit {
         continue;
       }
       try {
-        toReturn.decode(key, box.get(key));
+        toReturn.decode(key as String, box.get(key));
       } catch (exception) {
         await box.delete(key); // unreadable: the learned state of this knowledge field starts again
       }
@@ -268,8 +268,8 @@ class AssTraDbInit {
   }
 
   static Future<Map<String, List<RecentErrorId>>> initRecentErrors(List<KnowledgeField> appKnowledgeFieldData) async {
-    var box = await Hive.openBox(dbBoxNameRecentErrors);
-    if (resetDB) box.clear();
+    var box = await Hive.openBox<dynamic>(dbBoxNameRecentErrors);
+    if (resetDB) await box.clear();
     // drop recent errors of knowledge fields which do not exist anymore
     var validIds = appKnowledgeFieldData.map((e) => e.id).toSet();
     for (var key in box.keys.toList()) {
@@ -279,14 +279,14 @@ class AssTraDbInit {
     Map<String, List<RecentErrorId>> toReturn = {};
     for (var id in box.keys) {
       var knowledgeField = appKnowledgeFieldData.firstWhere((field) => field.id == id);
-      toReturn[id] = AssTraRuntimeData.decodeRecentErrors(box.get(id),
+      toReturn[id as String] = AssTraRuntimeData.decodeRecentErrors(box.get(id),
                                                           twoWay: knowledgeField.type == KnowledgeFieldType.twoWay.name);
     }
     return toReturn;
   }
 
   static Future<String> loadAsset(String filePath) async {
-    return await rootBundle.loadString(filePath);
+    return rootBundle.loadString(filePath);
   }
 
   static Future<List<KnowledgeField>> createDefaultKnowledgeFields() async {

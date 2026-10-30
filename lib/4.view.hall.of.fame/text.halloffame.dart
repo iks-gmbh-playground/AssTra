@@ -9,7 +9,6 @@ const textToHallOfFameToggleButtonText = 'Skip High-Score list';
 const textHalloOfFameNoEntryYet = 'No entry yet!';
 const textHallOfFameNoHighScoresYet = 'No High Scores yet!';
 
-const textHalloOfFameHighscoreChoose = 'Choose High-Score list:';
 const detailsText = '''Congrats, *<name>*, you made the *<place>*th place!
 
 Score: <numberOfOkQuestInSequence>

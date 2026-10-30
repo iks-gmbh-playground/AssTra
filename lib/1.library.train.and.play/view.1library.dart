@@ -3,13 +3,13 @@ import 'package:asstra/1.library.train.and.play/view.2startdialog.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
-import 'package:asstra/common/widgets/KnowledgeFieldSelection.dart';
+import 'package:asstra/common/widgets/knowledge_field_selection.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
 import '../2.manage.knowledge.base/do.manage.knowledge.base.dart';
-import '../common/widgets/AssTraAppBar.dart';
-import '../common/widgets/StringInput.dart';
+import '../common/widgets/asstra_app_bar.dart';
+import '../common/widgets/string_input.dart';
 import 'package:asstra/app.runtime.dart';
 
 enum LibraryListMode {area, field, fieldsOfArea}
@@ -61,7 +61,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     } else if (widget.libraryListMode == LibraryListMode.fieldsOfArea) {
       body = createFieldsOfAreaSelection();
     } else {
-      body = KnowledgeFieldSelection(onSelect: (KnowledgeField knowledgeField) { onTabKnowledgeField(knowledgeField); },
+      body = KnowledgeFieldSelection(onSelect: onTabKnowledgeField,
                                      headline: const Text(''),
                                      headRow: getListModeRow());
     }
@@ -82,7 +82,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     return Row(children: [
       const SizedBox(width: 5),
       Expanded(child: AssTraStringUtil.markdownStringToSizedText20(text)),
-      Center(child: IconButton(onPressed: () => onListModeChange(), icon: getViewModeIcon(), padding: EdgeInsets.zero, constraints: const BoxConstraints()))
+      Center(child: IconButton(onPressed: onListModeChange, icon: getViewModeIcon(), padding: EdgeInsets.zero, constraints: const BoxConstraints()))
     ]);
   }
 
@@ -116,7 +116,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     if (recentErrorsMode) fields = [appRuntimeData.createRecentErrorsField(knowledgeField.id)];
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => AssTraStartDialog(knowledgeFields: fields, recentErrorsMode: recentErrorsMode)),
+      MaterialPageRoute<void>(builder: (context) => AssTraStartDialog(knowledgeFields: fields, recentErrorsMode: recentErrorsMode)),
     );
   }
 
@@ -138,7 +138,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     }
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => AssTraStartDialog(knowledgeFields: fields, recentErrorsMode: recentErrorsMode)),
+      MaterialPageRoute<void>(builder: (context) => AssTraStartDialog(knowledgeFields: fields, recentErrorsMode: recentErrorsMode)),
     );
   }
 
@@ -153,7 +153,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
                                                selectableIds: () => appRuntimeData.getFieldIdsWithRecentErrors(recentErrorsThreshold),
                                                displayedCount: (id) => appRuntimeData.getRecentErrors(id).length);
     } else {
-      fieldSelection = KnowledgeFieldSelection(onSelect: (KnowledgeField knowledgeField) { onTabKnowledgeField(knowledgeField); },
+      fieldSelection = KnowledgeFieldSelection(onSelect: onTabKnowledgeField,
                                                headline: const Text(''),
                                                knowledgeArea: widget.selectedKnowledgeArea);
     }
@@ -174,7 +174,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
       if (recentErrorsArea) ...[
         const SizedBox(height: 10),
         ElevatedButton(
-            onPressed: () => onPressRemoveAllRecentErrors(),
+            onPressed: onPressRemoveAllRecentErrors,
             style: cancelButtonStyle,
             child: const Text(textLibraryRemoveAllErrorsButton)),
         const SizedBox(height: 10)
@@ -205,7 +205,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
         const Icon(searchIcon, size: 44),
         const SizedBox(width: 5),
         Expanded(child: AsstraStringInput(name: textKeyOrValue, initValue: widget.knowledgeAreaSearchText, onChanged: (value) => {applySearchFilter(value)})),
-        Center(child: IconButton(onPressed: () => onSort(), icon: getSortModeIcon()))
+        Center(child: IconButton(onPressed: onSort, icon: getSortModeIcon()))
       ])),
       Visibility(visible: showSearchField, child: const SizedBox(height: 10)),
 
@@ -256,7 +256,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   }
 
   /// the list is built again with every build, so the search text is kept and applied there
-  applySearchFilter(String value) {
+  void applySearchFilter(String value) {
     widget.knowledgeAreaSearchText = value;
     setState(() {});
   }
@@ -293,7 +293,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     return const Icon(standardSortIcon, size: 44);
   }
 
-  onSort() {
+  void onSort() {
     if (widget.knowledgeAreaSortMode == SortMode.abc) {
       widget.knowledgeAreaSortMode = SortMode.zxy;
     } else if (widget.knowledgeAreaSortMode == SortMode.zxy) {
@@ -311,7 +311,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     return const Icon(libraryFilterFieldIcon, size: 44);
   }
 
-  onListModeChange() {
+  void onListModeChange() {
     if (widget.libraryListMode == LibraryListMode.area) {
       widget.libraryListMode = LibraryListMode.field;
     } else {

@@ -42,9 +42,9 @@ class AssTraDialogUtil {
   }
 
   /// Shows key and value of the association at [startIndex]; "<" and ">" browse through [associations], "Back" closes.
-  static showAssociationBrowserBox(BuildContext context, List<MapEntry<String, String>> associations, int startIndex) {
+  static void showAssociationBrowserBox(BuildContext context, List<MapEntry<String, String>> associations, int startIndex) {
     int index = startIndex;
-    showDialog(context: context, builder: (context) => StatefulBuilder(builder: (context, setState) => AlertDialog(
+    showDialog<void>(context: context, builder: (context) => StatefulBuilder(builder: (context, setState) => AlertDialog(
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(associations[index].key, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
@@ -64,20 +64,20 @@ class AssTraDialogUtil {
   }
 
   /// Shows the complete [text] (markdown) with a single "Back" button.
-  static showFullTextBox(BuildContext context, String text) {
-    showDialog(context: context, builder: (context) => AlertDialog(
+  static void showFullTextBox(BuildContext context, String text) {
+    showDialog<void>(context: context, builder: (context) => AlertDialog(
       content: SingleChildScrollView(child: AssTraStringUtil.markdownStringToSizedText22(text)),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       actions: [Row(children: [Expanded(child: _answerButton("Back", Colors.blue.shade700, AnswerChoice.back, context))])],
     ));
   }
 
-  static showInfoBox(BuildContext context, String title, String text) {
+  static void showInfoBox(BuildContext context, String title, String text) {
     showInfoBoxWithCallback(context, title, text, () {});
   }
 
-  static showInfoBoxWithCallback(BuildContext context, String title, String text, Function onClick) {
-    showDialog(context: context, builder: (context) => AlertDialog(
+  static void showInfoBoxWithCallback(BuildContext context, String title, String text, Function onClick) {
+    showDialog<void>(context: context, builder: (context) => AlertDialog(
       title: Row(children: <Widget>[const Icon(infoIcon, color: infoIconColor), Expanded(child: Text('  $title', overflow: TextOverflow.ellipsis))]),
       content: SingleChildScrollView(child: AssTraStringUtil.markdownStringToSizedText16(text)),
       actions: [TextButton(
@@ -87,8 +87,8 @@ class AssTraDialogUtil {
     ));
   }
 
-  static showProblemBox(BuildContext context, String title, String text) {
-    showDialog(context: context, builder: (context) => AlertDialog(
+  static void showProblemBox(BuildContext context, String title, String text) {
+    showDialog<void>(context: context, builder: (context) => AlertDialog(
       title: Row(children: <Widget>[const Icon(infoIcon, color: problemIconColor), Expanded(child: Text('  $title', overflow: TextOverflow.ellipsis))]),
       content: AssTraStringUtil.markdownStringToSizedText16(text),
       actions: [TextButton(

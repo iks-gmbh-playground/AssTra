@@ -40,7 +40,7 @@ void main() {
   /// the same name 'Country - Capital' in two areas
   setUp(() async {
     for (var boxName in [dbBoxNameKnowledge, dbBoxNameHallOfFame, dbBoxNameAssociationLearned, dbBoxNameRecentErrors]) {
-      await (await Hive.openBox(boxName)).clear();
+      await (await Hive.openBox<dynamic>(boxName)).clear();
     }
     inEurope = capitals('Europe');
     inAsia = capitals('Asia');
@@ -157,14 +157,14 @@ void main() {
       expect(data.recentErrors.keys, [inEurope.id]);
       expect(data.appHallOfFameData.keys.toSet(), {inEurope.id, 'Europe'});
 
-      var knowledgeBox = await Hive.openBox(dbBoxNameKnowledge);
+      var knowledgeBox = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
       expect(knowledgeBox.keys.toSet(), {inEurope.id});
-      var errorsBox = await Hive.openBox(dbBoxNameRecentErrors);
+      var errorsBox = await Hive.openBox<dynamic>(dbBoxNameRecentErrors);
       expect(errorsBox.keys.toSet(), {inEurope.id});
     });
 
     test('the knowledge fields are saved under their ids and read again with them', () async {
-      var box = await Hive.openBox(dbBoxNameKnowledge);
+      var box = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
       expect(box.keys.toSet(), {inEurope.id, inAsia.id});
       expect((box.get(inAsia.id) as KnowledgeField).id, inAsia.id);
       expect((box.get(inAsia.id) as KnowledgeField).knowledgeArea, 'Asia');

@@ -4,7 +4,7 @@ import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
-import '../common/widgets/AssTraAppBar.dart';
+import '../common/widgets/asstra_app_bar.dart';
 import 'do.train_and_play.dart';
 
 /// associations as key-value table: the ones answered wrong in the last execution,

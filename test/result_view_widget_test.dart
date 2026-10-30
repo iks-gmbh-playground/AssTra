@@ -7,6 +7,7 @@ import 'package:asstra/1.library.train.and.play/view.4results.dart';
 import 'package:asstra/1.library.train.and.play/view.5errors.dart';
 import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
+import 'package:asstra/4.view.hall.of.fame/do.halloffame.dart';
 import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/do.main.dart';
@@ -228,6 +229,57 @@ void main() {
       await tester.tap(okButton);
       await tester.pump();
       expect(appRuntimeData.recentErrors.keys, ['fOtherField']);
+    });
+  });
+
+  group('qualification for the hall of fame', () {
+    // the list holds up to 10 entries; the entries of the list are 5 quests, all correct, in 1 second
+    List<HallOfFameEntry> entries(int count, {int millisNeeded = 1000}) =>
+        [for (var i = 0; i < count; i++) HallOfFameEntry(5, 'P$i', 't$i', millisNeeded, 'Forwards', 5)];
+
+    bool qualifies({required List<HallOfFameEntry> list, int millisNeeded = 2000, int questsOk = 5, int questsDone = 5, PlayingMode mode = PlayingMode.match}) {
+      appRuntimeData.appHallOfFameData[fieldId] = list;
+      var result = ExecResult(PlayingConfig(DirectionMode.forwards, mode, 5), [field], millisNeeded, questsDone, questsOk, 6, 0);
+      return AssTraExecResultView(execResult: result).isNewHighscore();
+    }
+
+    test('an empty list takes every result', () {
+      expect(qualifies(list: []), isTrue);
+    });
+
+    test('place 10 is open as long as there are 9 entries, even if the result is the worst', () {
+      expect(qualifies(list: entries(9)), isTrue);
+    });
+
+    test('a full list does not take a result worse than all its entries', () {
+      expect(qualifies(list: entries(10)), isFalse);
+    });
+
+    test('a full list takes a result better than its worst entry', () {
+      expect(qualifies(list: entries(10), millisNeeded: 500), isTrue);
+    });
+
+    test('place 10 of a list of 10 qualifies, place 11 does not', () {
+      var nine = entries(9, millisNeeded: 1000);
+      var tenth = [...nine, HallOfFameEntry(5, 'last', 't', 3000, 'Forwards', 5)];
+      expect(qualifies(list: tenth, millisNeeded: 2000), isTrue); // better than the last one: place 10
+      expect(qualifies(list: tenth, millisNeeded: 4000), isFalse); // worse than the last one: place 11
+    });
+
+    test('the number of places follows the configuration', () {
+      appRuntimeData.appConfigData.addProperty('numberOfEntriesInHighscoreList', '3');
+      expect(qualifies(list: entries(2)), isTrue);
+      expect(qualifies(list: entries(3)), isFalse);
+    });
+
+    test('results with too many errors never qualify', () {
+      expect(qualifies(list: [], questsOk: 1, questsDone: 5), isFalse);
+    });
+
+    test('training does not qualify', () {
+      appRuntimeData.appHallOfFameData[fieldId] = [];
+      var result = ExecResult(TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge), [field], 1000, 5, 5, 6, 0);
+      expect(AssTraExecResultView(execResult: result).isNewHighscore(), isFalse);
     });
   });
 }

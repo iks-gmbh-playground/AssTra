@@ -52,7 +52,7 @@ void main() {
     expect(second.associationsLearned.backwardsLearned[id], ['b']);
 
     await second.deleteAssociationLearned(id, 'b');
-    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    var box = await Hive.openBox<dynamic>(dbBoxNameAssociationLearned);
     expect(box.keys, isEmpty);
   });
 
@@ -61,10 +61,10 @@ void main() {
     var first = await AssTraDbInit.loadData();
     var id = first.knowledgeFields.first.id;
     await Hive.close();
-    var learnedBox = await Hive.openBox(dbBoxNameAssociationLearned);
+    var learnedBox = await Hive.openBox<dynamic>(dbBoxNameAssociationLearned);
     await learnedBox.clear();
     await learnedBox.put(dbBoxNameAssociationLearned, legacy(id));
-    var properties = await Hive.openBox(dbBoxNameProperties);
+    var properties = await Hive.openBox<dynamic>(dbBoxNameProperties);
     await properties.put(dbEntryDataVersion, dbDataVersionFieldIds.toString());
     await Hive.close();
     return id;
@@ -77,9 +77,9 @@ void main() {
 
     expect(data.associationsLearned.forwardsLearned, {id: ['Peru', 'China']});
     expect(data.associationsLearned.backwardsLearned, {id: ['Peru']});
-    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    var box = await Hive.openBox<dynamic>(dbBoxNameAssociationLearned);
     expect(box.keys.toSet(), {id});
-    var properties = await Hive.openBox(dbBoxNameProperties);
+    var properties = await Hive.openBox<dynamic>(dbBoxNameProperties);
     expect(properties.get(dbEntryDataVersion), dbDataVersionLearnedAsMap.toString());
   });
 
@@ -92,7 +92,7 @@ void main() {
 
     expect(data.knowledgeFields, isNotEmpty);
     expect(data.associationsLearned.forwardsLearned, isEmpty);
-    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    var box = await Hive.openBox<dynamic>(dbBoxNameAssociationLearned);
     expect(box.containsKey(dbBoxNameAssociationLearned), isFalse);
     expect(box.containsKey(id), isFalse);
   });
@@ -100,7 +100,7 @@ void main() {
   test('the learned state of a knowledge field which does not exist anymore is dropped', () async {
     var first = await AssTraDbInit.loadData();
     await first.saveAssociationsLearned(first.knowledgeFields.first.id, false, 'a');
-    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    var box = await Hive.openBox<dynamic>(dbBoxNameAssociationLearned);
     await box.put('fgone', {dbLearnedForwards: ['x'], dbLearnedBackwards: <String>[]});
     await box.put('fbroken', 'not a map');
     await Hive.close();
@@ -108,7 +108,7 @@ void main() {
     var second = await AssTraDbInit.loadData();
 
     expect(second.associationsLearned.forwardsLearned.keys, [first.knowledgeFields.first.id]);
-    var reopened = await Hive.openBox(dbBoxNameAssociationLearned);
+    var reopened = await Hive.openBox<dynamic>(dbBoxNameAssociationLearned);
     expect(reopened.keys.toSet(), {first.knowledgeFields.first.id});
   });
 
@@ -131,5 +131,24 @@ void main() {
 
     expect(data.firstAppStart, isTrue);
     expect(data.knowledgeFields, hasLength(6));
+  });
+
+  test('a library emptied by the user stays empty at the next start', () async {
+    var first = await AssTraDbInit.loadData();
+    expect(first.firstAppStart, isTrue);
+    for (var field in List.of(first.knowledgeFields)) {
+      await first.deleteKnowledgeField(field.id);
+    }
+    expect(first.knowledgeFields, isEmpty);
+    await Hive.close();
+
+    var second = await AssTraDbInit.loadData();
+
+    expect(second.firstAppStart, isFalse);
+    expect(second.knowledgeFields, isEmpty);
+    await Hive.close();
+
+    var third = await AssTraDbInit.loadData();
+    expect(third.knowledgeFields, isEmpty);
   });
 }

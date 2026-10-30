@@ -51,3 +51,6 @@ app.*.map.json
 
 # Built APK copied here by /build_apk
 /AssTra.apk
+
+# Test coverage
+/coverage/

@@ -66,12 +66,26 @@ The data lives in Hive boxes (`lib/do.main.dart`: `AssTraRuntimeData`) and is lo
 flutter pub get
 flutter run                  # run on a connected device or emulator
 flutter test                 # unit and widget tests
-flutter analyze
+flutter analyze --fatal-infos
 flutter build apk            # installable APK
+dart run build_runner build --delete-conflicting-outputs   # after changing an annotated model class
 ```
 
 Release builds are signed with the keystore described in `android/key.properties` (not part of the repository).
 Without it a debug APK can be built.
+
+### Checks
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request:
+
+1. `flutter pub get --enforce-lockfile`: `pubspec.lock` is up to date.
+2. `build_runner` and `git diff --exit-code -- '*.g.dart'`: the generated Hive adapters are the ones the annotations produce.
+3. `flutter analyze --fatal-infos`: no finding at all. `analysis_options.yaml` adds strict typing (`strict-casts`,
+   `strict-inference`, `strict-raw-types`) and further lints to `flutter_lints`.
+4. `flutter test --coverage`: the coverage report is kept as an artifact.
+
+Run the same commands locally before pushing. Every bug fixed gets a regression test next to the existing tests
+(`test/*_test.dart`), which fails without the fix.
 
 ## Data
 
@@ -80,6 +94,6 @@ Without it a debug APK can be built.
   order all refer to the id. An import replaces a knowledge field only if area and names are the same.
 - Data saved by an older version is migrated when the app starts (`AssTraDbInit.migrate` in `lib/do.init.dart`,
   marked by `DataVersion` in the properties box). The migration can be repeated without loss.
-- `lib/2.manage.knowledge.base/do.manage.knowledge.base.g.dart` is adjusted by hand (it restores the associations and
-  accepts knowledge fields saved without an id): do not regenerate it with `build_runner`. When the model changes,
-  change the adapter by hand.
+- The `*.g.dart` files are generated Hive adapters, never edit them by hand: change the annotated class
+  (`@HiveType` / `@HiveField`, constructor) and run `build_runner`. `KnowledgeField` takes its associations and its
+  optional id through the constructor for exactly this reason; knowledge fields saved without an id get a new one.

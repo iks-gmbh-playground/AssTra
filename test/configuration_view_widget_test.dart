@@ -4,7 +4,7 @@ import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/5.change.configuration/text.configuration.dart';
 import 'package:asstra/5.change.configuration/view.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
-import 'package:asstra/common/widgets/IntegerInput.dart';
+import 'package:asstra/common/widgets/integer_input.dart';
 import 'package:asstra/do.main.dart';
 import 'package:asstra/app.runtime.dart';
 import 'package:flutter/material.dart';

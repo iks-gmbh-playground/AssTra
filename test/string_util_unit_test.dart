@@ -118,6 +118,11 @@ void main() {
     expect(AssTraStringUtil.millisToDurationString(1000), '1 secs');
     expect(AssTraStringUtil.millisToDurationString(60000), '1 min, 0.0 secs');
     expect(AssTraStringUtil.millisToDurationString(65432), '1 min, 5.4 secs');
+    expect(AssTraStringUtil.millisToDurationString(59999), '59,999 secs');
+    expect(AssTraStringUtil.millisToDurationString(1001), '1,001 secs');
+    expect(AssTraStringUtil.millisToDurationString(1010), '1,01 secs');
+    expect(AssTraStringUtil.millisToDurationString(1100), '1,1 secs');
+    expect(AssTraStringUtil.millisToDurationString(119999), '1 min, 59.9 secs');
     expect(AssTraStringUtil.millisToDurationString(3600000), '1 h, 0 min, 0 secs');
     expect(AssTraStringUtil.millisToDurationString(9876542),
         '2 h, 44 min, 36 secs');

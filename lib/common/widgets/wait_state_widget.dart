@@ -15,7 +15,8 @@ class WaitStateWidget extends StatefulWidget {
   final Future<void> Function()? onResetData;
 
   WaitStateWidget({required this.future, required this.targetWidget,
-                   aWaitStateText, anErrorText, aWaitStateImage, aCallBackFunction, this.onResetData,
+                   String? aWaitStateText, String? anErrorText, Image? aWaitStateImage,
+                   ValueChanged<dynamic>? aCallBackFunction, this.onResetData,
                    super.key}) {
     waitStateText = aWaitStateText ?? textDefaultWaitStateText;
     errorText = anErrorText ?? textDefaultErrorText;

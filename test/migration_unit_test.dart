@@ -64,11 +64,11 @@ void main() {
     Hive.registerAdapter(LegacyKnowledgeFieldAdapter(), override: true);
     Hive.registerAdapter(HallOfFameEntryAdapter(), override: true);
 
-    var knowledge = await Hive.openBox(dbBoxNameKnowledge);
+    var knowledge = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
     await knowledge.put(capitalName, field('Geografie', 'Land', 'Hauptstadt', ['Norwegen', 'Schweden', 'Finnland']));
     await knowledge.put(continentName, field('Geografie', 'Land', 'Kontinent', ['Peru', 'China']));
 
-    var hallOfFame = await Hive.openBox(dbBoxNameHallOfFame);
+    var hallOfFame = await Hive.openBox<dynamic>(dbBoxNameHallOfFame);
     await hallOfFame.put(capitalName, [hallOfFameEntry]);
     await hallOfFame.put(continentName, <HallOfFameEntry>[]);
     await hallOfFame.put('Geografie', [hallOfFameEntry, hallOfFameEntry]);
@@ -78,15 +78,15 @@ void main() {
     learned.forwardsLearned[capitalName] = ['Norwegen', 'Schweden'];
     learned.backwardsLearned[capitalName] = ['Norwegen'];
     learned.forwardsLearned[goneName] = ['x'];
-    var learnedBox = await Hive.openBox(dbBoxNameAssociationLearned);
+    var learnedBox = await Hive.openBox<dynamic>(dbBoxNameAssociationLearned);
     await learnedBox.put(dbBoxNameAssociationLearned, learned.toLegacyString());
 
-    var errors = await Hive.openBox(dbBoxNameRecentErrors);
+    var errors = await Hive.openBox<dynamic>(dbBoxNameRecentErrors);
     await errors.put(capitalName, AssTraRuntimeData.encodeRecentErrors([(key: 'Finnland', reversed: true)]));
     await errors.put(continentName, ['Peru']); // saved before the directions were separated
     await errors.put(goneName, ['x']);
 
-    var properties = await Hive.openBox(dbBoxNameProperties);
+    var properties = await Hive.openBox<dynamic>(dbBoxNameProperties);
     await properties.put(dbEntryLastValueSettings, 'lastKnowledgeUsageOrder=$goneName|$continentName|$capitalName');
 
     await Hive.close();
@@ -132,9 +132,9 @@ void main() {
       expect(named(second, capitalName).id, named(first, capitalName).id);
       expect(second.associationsLearned.forwardsLearned[named(second, capitalName).id], ['Norwegen', 'Schweden']);
       expect(second.recentErrors[named(second, capitalName).id], [(key: 'Finnland', reversed: true)]);
-      var box = await Hive.openBox(dbBoxNameKnowledge);
+      var box = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
       expect(box.keys.toSet(), second.knowledgeFields.map((field) => field.id).toSet());
-      var properties = await Hive.openBox(dbBoxNameProperties);
+      var properties = await Hive.openBox<dynamic>(dbBoxNameProperties);
       expect(properties.get(dbEntryDataVersion), dbDataVersionLearnedAsMap.toString());
     });
 
@@ -156,7 +156,7 @@ void main() {
       var capital = named(first, capitalName);
       await Hive.close();
       // everything was migrated, only the note of it is missing, as after a stop right before it
-      var properties = await Hive.openBox(dbBoxNameProperties);
+      var properties = await Hive.openBox<dynamic>(dbBoxNameProperties);
       await properties.delete(dbEntryDataVersion);
       await Hive.close();
 
