@@ -2,20 +2,25 @@ import 'dart:io';
 
 import 'package:asstra/1.library.train.and.play/texts/text.execution.dart';
 import 'package:asstra/1.library.train.and.play/texts/text.startdialog.dart';
+import 'package:asstra/1.library.train.and.play/do.execution.dart';
 import 'package:asstra/1.library.train.and.play/view.3execution.dart';
+import 'package:asstra/1.library.train.and.play/view.4results.dart';
 import 'package:asstra/1.library.train.and.play/do.train_and_play.dart';
 import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
 import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/do.main.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 
 late Directory hiveDir;
+
+// the identity of the knowledge field of the tests, other than its name 'Key - Value'
+const keyValueId = 'fKeyValue';
 
 void main() {
   setUpAll(() {
@@ -28,8 +33,12 @@ void main() {
     try { hiveDir.deleteSync(recursive: true); } catch (exception) { /* best effort only */ }
   });
 
+  /// a session on the runtime data of the test; the tests prepare and check the state through it
+  ExecutionSession newSession({required List<KnowledgeField> knowledgeFields, required ExecConfig execConfig, bool recentErrorsMode = false}) =>
+      ExecutionSession(appRuntimeData, knowledgeFields: knowledgeFields, execConfig: execConfig, recentErrorsMode: recentErrorsMode);
+
   KnowledgeField fieldWithAnswers(List<String> answers, String template, {String type = 'oneWay'}) {
-    var field = KnowledgeField('Area', 'Key', 'Value', type, template, template);
+    var field = KnowledgeField('Area', 'Key', 'Value', type, template, template, id: keyValueId);
     for (var i = 0; i < answers.length; i++) {
       field.addKeyValuePair('key $i', answers[i]);
     }
@@ -40,8 +49,8 @@ void main() {
   List<RecentErrorId> errorsOf(List<String> keys, {bool reversed = false}) => [for (var key in keys) (key: key, reversed: reversed)];
 
   /// [beforeFirstQuest] may prepare the execution state, the first quest is drawn afterwards
-  Future<AssTraExecutionView> pumpExecution(WidgetTester tester, List<String> answers, {double textScale = 1.0, double width = 400, String template = 'What is <X>?', bool learning = false, int numberOfAnswersInQuest = 4,
-                                            DirectionMode direction = DirectionMode.forwards, void Function(AssTraExecutionView view)? beforeFirstQuest}) async {
+  Future<ExecutionSession> pumpExecution(WidgetTester tester, List<String> answers, {double textScale = 1.0, double width = 400, String template = 'What is <X>?', bool learning = false, int numberOfAnswersInQuest = 4,
+                                            DirectionMode direction = DirectionMode.forwards, void Function(ExecutionSession view)? beforeFirstQuest}) async {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -54,13 +63,13 @@ void main() {
         {},
         EndlessQuizProperties.fromString(""),
         AssociationsLearned.fromString(""));
-    var view = AssTraExecutionView(
+    var view = newSession(
         knowledgeFields: [field],
         execConfig: learning ? LearningConfig(direction, TrainingMode.muchKnowledge)
                              : TrainingConfig(direction, TrainingMode.muchKnowledge));
     beforeFirstQuest?.call(view);
     await tester.pumpWidget(MaterialApp(
-        home: MediaQuery(data: MediaQueryData(size: Size(width, 800), textScaler: TextScaler.linear(textScale)), child: view)));
+        home: MediaQuery(data: MediaQueryData(size: Size(width, 800), textScaler: TextScaler.linear(textScale)), child: AssTraExecutionView(session: view))));
     await tester.pump();
     return view;
   }
@@ -261,11 +270,11 @@ void main() {
     testWidgets('Skip is saved as learned and counted in the footer progress', (tester) async {
       var view = await pumpExecution(tester, shortAnswers, learning: true);
       var firstKey = view.questData.questKey;
-      var fieldName = view.questData.knowledgeFieldName;
+      var fieldId = view.questData.knowledgeFieldId;
       expect(find.textContaining('| 0 | 0', findRichText: true), findsOneWidget);
       await tester.tap(skipButton);
       await tester.pump();
-      expect(appRuntimeData.associationsLearned.forwardsLearned[fieldName], [firstKey]);
+      expect(appRuntimeData.associationsLearned.forwardsLearned[fieldId], [firstKey]);
       expect(find.textContaining('| 1 | 0', findRichText: true), findsOneWidget);
     });
 
@@ -311,7 +320,7 @@ void main() {
       expect(view.keyValueActiveSubgroup, isEmpty);
       expect(view.keyValuePassiveSubgroup, isEmpty);
       expect(view.learnedAssociationKeysThisSession.toSet(), List.generate(6, (i) => 'key $i').toSet());
-      expect(appRuntimeData.associationsLearned.backwardsLearned['Key - Value']!.toSet(), List.generate(6, (i) => 'key $i').toSet());
+      expect(appRuntimeData.associationsLearned.backwardsLearned[keyValueId]!.toSet(), List.generate(6, (i) => 'key $i').toSet());
     });
 
     testWidgets('few keys with another value give fewer answers', (tester) async {
@@ -417,7 +426,7 @@ void main() {
     final answers = List.generate(4, (i) => 'answer $i');
     final allKeys = List.generate(4, (i) => 'key $i').toSet();
 
-    Future<void> answerCorrectlyUntilDone(WidgetTester tester, AssTraExecutionView view, Set<bool> askedDirections) async {
+    Future<void> answerCorrectlyUntilDone(WidgetTester tester, ExecutionSession view, Set<bool> askedDirections) async {
       for (var i = 0; i < 300 && (view.keyValueActiveSubgroup.isNotEmpty || view.keyValuePassiveSubgroup.isNotEmpty); i++) {
         askedDirections.add(view.questData.directionReversed);
         await tester.tap(find.text(view.questData.correctAnswer));
@@ -433,8 +442,8 @@ void main() {
       expect(view.keyValueActiveSubgroup, isEmpty);
       expect(view.keyValuePassiveSubgroup, isEmpty);
       expect(askedDirections, {false, true});
-      expect(appRuntimeData.associationsLearned.forwardsLearned['Key - Value']!.toSet(), allKeys);
-      expect(appRuntimeData.associationsLearned.backwardsLearned['Key - Value']!.toSet(), allKeys);
+      expect(appRuntimeData.associationsLearned.forwardsLearned[keyValueId]!.toSet(), allKeys);
+      expect(appRuntimeData.associationsLearned.backwardsLearned[keyValueId]!.toSet(), allKeys);
       expect(view.getLearnedThisSession(false), 4);
       expect(view.getLearnedThisSession(true), 4);
     });
@@ -442,16 +451,16 @@ void main() {
     testWidgets('only the direction which is not learned yet is asked', (tester) async {
       await pumpExecution(tester, answers, direction: DirectionMode.mixed);
       // forwards was learned before: a new execution asks backwards only
-      appRuntimeData.associationsLearned.forwardsLearned['Key - Value'] = List.of(allKeys);
+      appRuntimeData.associationsLearned.forwardsLearned[keyValueId] = List.of(allKeys);
       var field = appRuntimeData.knowledgeFields.single;
-      var view = AssTraExecutionView(knowledgeFields: [field], execConfig: TrainingConfig(DirectionMode.mixed, TrainingMode.muchKnowledge));
-      await tester.pumpWidget(MaterialApp(home: view));
+      var view = newSession(knowledgeFields: [field], execConfig: TrainingConfig(DirectionMode.mixed, TrainingMode.muchKnowledge));
+      await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
 
       var askedDirections = <bool>{};
       await answerCorrectlyUntilDone(tester, view, askedDirections);
       expect(askedDirections, {true});
-      expect(appRuntimeData.associationsLearned.backwardsLearned['Key - Value']!.toSet(), allKeys);
+      expect(appRuntimeData.associationsLearned.backwardsLearned[keyValueId]!.toSet(), allKeys);
     });
 
     testWidgets('a skipped direction is saved, the other one is still asked', (tester) async {
@@ -462,8 +471,8 @@ void main() {
       await tester.pump();
 
       var learned = appRuntimeData.associationsLearned;
-      expect((skippedDirection ? learned.backwardsLearned : learned.forwardsLearned)['Key - Value'], [key]);
-      expect((skippedDirection ? learned.forwardsLearned : learned.backwardsLearned)['Key - Value'], isNull);
+      expect((skippedDirection ? learned.backwardsLearned : learned.forwardsLearned)[keyValueId], [key]);
+      expect((skippedDirection ? learned.forwardsLearned : learned.backwardsLearned)[keyValueId], isNull);
       expect(view.keyValueActiveSubgroup.containsKey(key) || view.keyValuePassiveSubgroup.containsKey(key), isTrue);
       expect(view.keysNumberCorrectlyAnsweredDirection[key], ! skippedDirection);
     });
@@ -471,24 +480,24 @@ void main() {
 
   testWidgets('a game with several knowledge fields with different keys asks quests of all of them', (tester) async {
     await pumpExecution(tester, List.generate(4, (i) => 'answer $i'));
-    var second = KnowledgeField('Area', 'Other', 'Thing', KnowledgeFieldType.oneWay.name, '', '');
+    var second = KnowledgeField('Area', 'Other', 'Thing', KnowledgeFieldType.oneWay.name, '', '', id: 'fOtherThing');
     for (var i = 0; i < 4; i++) {
       second.addKeyValuePair('other $i', 'thing $i');
     }
     appRuntimeData.knowledgeFields.add(second);
-    var view = AssTraExecutionView(knowledgeFields: appRuntimeData.knowledgeFields,
+    var view = newSession(knowledgeFields: appRuntimeData.knowledgeFields,
                                    execConfig: PlayingConfig(DirectionMode.forwards, PlayingMode.match, 100));
-    await tester.pumpWidget(MaterialApp(home: view));
+    await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
     await tester.pump();
 
     var askedFields = <String>{};
     for (var i = 0; i < 20; i++) {
-      askedFields.add(view.questData.knowledgeFieldName);
+      askedFields.add(view.questData.knowledgeFieldId);
       await tester.tap(find.text(view.questData.correctAnswer));
       await tester.pump(const Duration(seconds: 10));
       expect(tester.takeException(), isNull);
     }
-    expect(askedFields, {'Key - Value', 'Other - Thing'});
+    expect(askedFields, {keyValueId, 'fOtherThing'});
   });
 
   group('wrong associations', () {
@@ -516,11 +525,11 @@ void main() {
       await tester.pump(const Duration(seconds: 10)); // the result is shown for a moment
 
       expect(view.wrongAssociationsThisSession, hasLength(1));
-      expect(view.wrongAssociationsThisSession.single.knowledgeFieldName, 'Key - Value');
+      expect(view.wrongAssociationsThisSession.single.knowledgeFieldId, keyValueId);
       expect(view.wrongAssociationsThisSession.single.key, quest.questKey);
       expect(view.wrongAssociationsThisSession.single.value, quest.correctAnswer);
       expect(view.wrongAssociationsThisSession.single.reversed, isFalse);
-      expect(appRuntimeData.recentErrors['Key - Value'], errorsOf([quest.questKey]));
+      expect(appRuntimeData.recentErrors[keyValueId], errorsOf([quest.questKey]));
     });
 
     testWidgets('an association answered wrong several times is collected once', (tester) async {
@@ -533,16 +542,16 @@ void main() {
       expect(askedKeys.length, lessThan(10)); // some keys were asked more than once
       expect(view.wrongAssociationsThisSession.map((e) => e.key).toSet(), askedKeys);
       expect(view.wrongAssociationsThisSession, hasLength(askedKeys.length));
-      expect(appRuntimeData.recentErrors['Key - Value']!.map((error) => error.key).toSet(), askedKeys);
-      expect(appRuntimeData.recentErrors['Key - Value'], hasLength(askedKeys.length));
+      expect(appRuntimeData.recentErrors[keyValueId]!.map((error) => error.key).toSet(), askedKeys);
+      expect(appRuntimeData.recentErrors[keyValueId], hasLength(askedKeys.length));
     });
 
     testWidgets('wrong, wrong, correct: one error while it lasts, none left, but still listed for the session', (tester) async {
       var view = await pumpExecution(tester, ['answer 0'], learning: true); // one association: asked again and again
       await rateWrong(tester);
-      expect(appRuntimeData.recentErrors['Key - Value'], errorsOf(['key 0']));
+      expect(appRuntimeData.recentErrors[keyValueId], errorsOf(['key 0']));
       await rateWrong(tester);
-      expect(appRuntimeData.recentErrors['Key - Value'], errorsOf(['key 0']));
+      expect(appRuntimeData.recentErrors[keyValueId], errorsOf(['key 0']));
       expect(view.wrongAssociationsThisSession, hasLength(1));
 
       await rateCorrect(tester);
@@ -553,30 +562,30 @@ void main() {
     testWidgets('a correct answer resolves the recent error of its direction only', (tester) async {
       var view = await pumpExecution(tester, ['answer 0'], learning: true, direction: DirectionMode.mixed);
       var askedDirection = view.questData.directionReversed;
-      appRuntimeData.recentErrors = {'Key - Value': [...errorsOf(['key 0']), ...errorsOf(['key 0'], reversed: true)]};
+      appRuntimeData.recentErrors = {keyValueId: [...errorsOf(['key 0']), ...errorsOf(['key 0'], reversed: true)]};
 
       await rateCorrect(tester);
-      expect(appRuntimeData.recentErrors['Key - Value'], errorsOf(['key 0'], reversed: ! askedDirection));
+      expect(appRuntimeData.recentErrors[keyValueId], errorsOf(['key 0'], reversed: ! askedDirection));
     });
 
     testWidgets('a wrong answer in one direction is another error than one in the other direction', (tester) async {
       var view = await pumpExecution(tester, ['answer 0'], learning: true, direction: DirectionMode.mixed);
-      appRuntimeData.recentErrors = {'Key - Value': errorsOf(['key 0'], reversed: ! view.questData.directionReversed)};
+      appRuntimeData.recentErrors = {keyValueId: errorsOf(['key 0'], reversed: ! view.questData.directionReversed)};
       await rateWrong(tester);
 
-      expect(appRuntimeData.recentErrors['Key - Value'], hasLength(2));
+      expect(appRuntimeData.recentErrors[keyValueId], hasLength(2));
       expect(view.wrongAssociationsThisSession.map((error) => error.reversed), [view.questData.directionReversed]);
     });
 
     testWidgets('skipping an association resolves its recent error', (tester) async {
       var view = await pumpExecution(tester, shortAnswers, learning: true);
-      appRuntimeData.recentErrors = {'Key - Value': errorsOf(['key 0', 'key 1', 'key 2', 'key 3'])};
+      appRuntimeData.recentErrors = {keyValueId: errorsOf(['key 0', 'key 1', 'key 2', 'key 3'])};
       var skippedKey = view.questData.associationKeys.single;
       await tester.tap(find.widgetWithText(ElevatedButton, textExecutionSkipButton));
       await tester.pump();
 
-      expect(appRuntimeData.hasRecentError('Key - Value', skippedKey, false), isFalse);
-      expect(appRuntimeData.recentErrors['Key - Value'], hasLength(3));
+      expect(appRuntimeData.hasRecentError(keyValueId, skippedKey, false), isFalse);
+      expect(appRuntimeData.recentErrors[keyValueId], hasLength(3));
     });
 
     testWidgets('a wrong answer in backwards direction is collected in forward orientation', (tester) async {
@@ -589,7 +598,7 @@ void main() {
       expect(view.wrongAssociationsThisSession.single.value, quest.questKey);
       expect(view.wrongAssociationsThisSession.single.key, startsWith('key '));
       expect(view.wrongAssociationsThisSession.single.reversed, isTrue);
-      expect(appRuntimeData.recentErrors['Key - Value'], errorsOf([quest.correctAnswer], reversed: true));
+      expect(appRuntimeData.recentErrors[keyValueId], errorsOf([quest.correctAnswer], reversed: true));
     });
 
     testWidgets('learning backwards: a wrong rated value is collected for all keys sharing it', (tester) async {
@@ -605,11 +614,11 @@ void main() {
     testWidgets('recent errors mode asks the recent errors only, answers come from the complete field', (tester) async {
       await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), learning: false);
       var original = appRuntimeData.knowledgeFields.single;
-      appRuntimeData.recentErrors = {original.getName(): errorsOf(['key 3', 'key 7'])};
-      var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
+      appRuntimeData.recentErrors = {original.id: errorsOf(['key 3', 'key 7'])};
+      var view = newSession(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.id)],
                                      execConfig: TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
-      await tester.pumpWidget(MaterialApp(home: view));
+      await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
 
       expect(['key 3', 'key 7'], contains(view.questData.questKey));
@@ -619,28 +628,28 @@ void main() {
     testWidgets('recent errors mode shows wrong answers in the session, but leaves the recent errors unchanged', (tester) async {
       await pumpExecution(tester, List.generate(12, (i) => 'answer $i'));
       var original = appRuntimeData.knowledgeFields.single;
-      appRuntimeData.recentErrors = {original.getName(): errorsOf(['key 3', 'key 7'])};
-      var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
+      appRuntimeData.recentErrors = {original.id: errorsOf(['key 3', 'key 7'])};
+      var view = newSession(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.id)],
                                      execConfig: LearningConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
-      await tester.pumpWidget(MaterialApp(home: view));
+      await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
 
       var askedKey = view.questData.questKey;
       await rateWrong(tester);
 
       expect(view.wrongAssociationsThisSession.single.key, askedKey);
-      expect(appRuntimeData.recentErrors, {original.getName(): errorsOf(['key 3', 'key 7'])});
+      expect(appRuntimeData.recentErrors, {original.id: errorsOf(['key 3', 'key 7'])});
     });
 
     testWidgets('recent errors mode: the last quest of an association decides whether it is removable', (tester) async {
       await pumpExecution(tester, List.generate(12, (i) => 'answer $i'));
       var original = appRuntimeData.knowledgeFields.single;
-      appRuntimeData.recentErrors = {original.getName(): errorsOf(['key 3', 'key 7'])};
-      var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
+      appRuntimeData.recentErrors = {original.id: errorsOf(['key 3', 'key 7'])};
+      var view = newSession(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.id)],
                                      execConfig: LearningConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
-      await tester.pumpWidget(MaterialApp(home: view));
+      await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
 
       // with two associations, they are asked alternately
@@ -656,7 +665,7 @@ void main() {
 
       var removable = view.getRemovableRecentErrors();
       expect(removable, hasLength(1));
-      expect(removable.single.knowledgeFieldName, original.getName());
+      expect(removable.single.knowledgeFieldId, original.id);
       expect(removable.single.key, firstKey);
       expect(removable.single.value, original.keyValuePairs[firstKey]);
       expect(removable.single.reversed, isFalse);
@@ -666,11 +675,11 @@ void main() {
       await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), direction: DirectionMode.mixed);
       var original = appRuntimeData.knowledgeFields.single;
       // key 3 was answered wrong when asked backwards, key 7 when asked forwards
-      appRuntimeData.recentErrors = {original.getName(): [...errorsOf(['key 3'], reversed: true), ...errorsOf(['key 7'])]};
-      var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
+      appRuntimeData.recentErrors = {original.id: [...errorsOf(['key 3'], reversed: true), ...errorsOf(['key 7'])]};
+      var view = newSession(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.id)],
                                      execConfig: LearningConfig(DirectionMode.mixed, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
-      await tester.pumpWidget(MaterialApp(home: view));
+      await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
 
       var asked = <RecentErrorId>{};
@@ -686,11 +695,11 @@ void main() {
     testWidgets('recent errors mode leaves out the keys without a recent error in the chosen direction', (tester) async {
       await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), direction: DirectionMode.mixed);
       var original = appRuntimeData.knowledgeFields.single;
-      appRuntimeData.recentErrors = {original.getName(): [...errorsOf(['key 3'], reversed: true), ...errorsOf(['key 7'])]};
-      var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
+      appRuntimeData.recentErrors = {original.id: [...errorsOf(['key 3'], reversed: true), ...errorsOf(['key 7'])]};
+      var view = newSession(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.id)],
                                      execConfig: TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
-      await tester.pumpWidget(MaterialApp(home: view));
+      await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
 
       expect(view.questData.questKey, 'key 7');
@@ -701,11 +710,11 @@ void main() {
       testWidgets('recent errors mode: the footer shows the progress of this execution (${direction.name})', (tester) async {
         await pumpExecution(tester, List.generate(12, (i) => 'answer $i'), direction: direction);
         var original = appRuntimeData.knowledgeFields.single;
-        appRuntimeData.recentErrors = {original.getName(): errorsOf(['key 3', 'key 7'], reversed: direction == DirectionMode.backwards)};
-        var view = AssTraExecutionView(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.getName())],
+        appRuntimeData.recentErrors = {original.id: errorsOf(['key 3', 'key 7'], reversed: direction == DirectionMode.backwards)};
+        var view = newSession(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.id)],
                                        execConfig: LearningConfig(direction, TrainingMode.muchKnowledge),
                                        recentErrorsMode: true);
-        await tester.pumpWidget(MaterialApp(home: view));
+        await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
         await tester.pump();
         Finder footer(String text) => find.textContaining(RegExp('^${RegExp.escape(text)}\\s*\$'), findRichText: true);
         expect(footer('2 | 0 | 0'), findsOneWidget);
@@ -718,8 +727,8 @@ void main() {
           await tester.pump();
         }
         expect(footer(direction == DirectionMode.forwards ? '2 | 1 | 0' : '2 | 0 | 1'), findsOneWidget);
-        expect(appRuntimeData.associationsLearned.forwardsLearned[original.getName()], isNull); // still not saved
-        expect(appRuntimeData.associationsLearned.backwardsLearned[original.getName()], isNull);
+        expect(appRuntimeData.associationsLearned.forwardsLearned[original.id], isNull); // still not saved
+        expect(appRuntimeData.associationsLearned.backwardsLearned[original.id], isNull);
       });
     }
 
@@ -734,7 +743,7 @@ void main() {
   });
 
   group('everything already learned', () {
-    Future<AssTraExecutionView> pumpAllLearned(WidgetTester tester, DirectionMode direction) async {
+    Future<ExecutionSession> pumpAllLearned(WidgetTester tester, DirectionMode direction) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -742,10 +751,10 @@ void main() {
       var keys = field.keyValuePairs.keys.toList();
       appRuntimeData = AssTraRuntimeData(false, AssTraConfig.fromString(""), AppLastValueSetting.fromString(""), [field], {},
           EndlessQuizProperties.fromString(""), AssociationsLearned.fromString(""));
-      appRuntimeData.associationsLearned.forwardsLearned[field.getName()] = List.of(keys);
-      appRuntimeData.associationsLearned.backwardsLearned[field.getName()] = List.of(keys);
-      var view = AssTraExecutionView(knowledgeFields: [field], execConfig: TrainingConfig(direction, TrainingMode.muchKnowledge));
-      await tester.pumpWidget(MaterialApp(home: view));
+      appRuntimeData.associationsLearned.forwardsLearned[field.id] = List.of(keys);
+      appRuntimeData.associationsLearned.backwardsLearned[field.id] = List.of(keys);
+      var view = newSession(knowledgeFields: [field], execConfig: TrainingConfig(direction, TrainingMode.muchKnowledge));
+      await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
       return view;
     }
@@ -772,7 +781,7 @@ void main() {
     for (var direction in DirectionMode.values) {
       testWidgets('reset deletes the learned state of the chosen direction(s) (${direction.name})', (tester) async {
         var view = await pumpAllLearned(tester, direction);
-        var fieldName = view.knowledgeFields.single.getName();
+        var fieldId = view.knowledgeFields.single.id;
         await tester.tap(resetButton);
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsOneWidget);
@@ -781,8 +790,8 @@ void main() {
         await tester.pumpAndSettle();
 
         var learned = appRuntimeData.associationsLearned;
-        expect(learned.forwardsLearned[fieldName] == null, direction != DirectionMode.backwards);
-        expect(learned.backwardsLearned[fieldName] == null, direction != DirectionMode.forwards);
+        expect(learned.forwardsLearned[fieldId] == null, direction != DirectionMode.backwards);
+        expect(learned.backwardsLearned[fieldId] == null, direction != DirectionMode.forwards);
         expect(find.text(textExecutionAllLearnedTitle), findsNothing);
         expect(find.byType(InkWell), findsWidgets); // the quests of the deleted direction are asked
       });
@@ -794,8 +803,223 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('No, cancel.'));
       await tester.pumpAndSettle();
-      expect(appRuntimeData.associationsLearned.forwardsLearned[view.knowledgeFields.single.getName()], hasLength(4));
+      expect(appRuntimeData.associationsLearned.forwardsLearned[view.knowledgeFields.single.id], hasLength(4));
       expect(find.text(textExecutionAllLearnedTitle), findsOneWidget);
+    });
+  });
+
+  group('race', () {
+    Future<ExecutionSession> pumpRace(WidgetTester tester, {int seconds = 10}) async {
+      await pumpExecution(tester, List.generate(4, (i) => 'answer $i')); // prepares the runtime data
+      var field = appRuntimeData.knowledgeFields.single;
+      appRuntimeData.appHallOfFameData[field.id] = [];
+      appRuntimeData.appHallOfFameData[field.knowledgeArea] = [];
+      var session = newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.forwards, PlayingMode.race, seconds));
+      await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: session)));
+      await tester.pump();
+      return session;
+    }
+
+    final resultView = find.byType(AssTraExecResultView);
+
+    testWidgets('the countdown shows the time left', (tester) async {
+      var session = await pumpRace(tester, seconds: 65);
+      expect(session.timerDuration, const Duration(seconds: 65));
+      await tester.pump(const Duration(seconds: 5));
+      expect(session.timerDuration, const Duration(seconds: 60));
+      expect(resultView, findsNothing);
+    });
+
+    testWidgets('the results are shown as soon as the time is up, without another answer', (tester) async {
+      await pumpRace(tester, seconds: 3);
+      await tester.pump(const Duration(seconds: 2));
+      expect(resultView, findsNothing);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(resultView, findsOneWidget);
+      expect(find.byType(AssTraExecutionView), findsNothing); // there is no quest to go back to
+    });
+
+    testWidgets('a quest shown but not answered when the time is up is not counted', (tester) async {
+      var session = await pumpRace(tester, seconds: 10);
+      await tester.tap(find.text(session.questData.correctAnswer));
+      await tester.pump(const Duration(seconds: 2)); // the answer was shown, a second quest is shown now
+      expect(session.questCounter, 2);
+
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pumpAndSettle();
+
+      expect(resultView, findsOneWidget);
+      var result = tester.widget<AssTraExecResultView>(resultView).execResult;
+      expect(result.questsDone, 1);
+      expect(result.questsOk, 1);
+    });
+
+    testWidgets('an answer which is shown when the time is up is counted, the results appear once', (tester) async {
+      var session = await pumpRace(tester, seconds: 5);
+      await tester.pump(const Duration(seconds: 4, milliseconds: 500));
+      await tester.tap(find.text(session.questData.correctAnswer)); // the next quest would follow 1 second later
+      await tester.pump(const Duration(milliseconds: 600)); // the time is up now
+      await tester.pumpAndSettle(const Duration(seconds: 2)); // the delayed next quest finds the game over
+      await tester.pump(const Duration(seconds: 5));
+
+      expect(tester.takeException(), isNull);
+      expect(resultView, findsOneWidget);
+      var result = tester.widget<AssTraExecResultView>(resultView).execResult;
+      expect(result.questsDone, 1);
+      expect(result.questsOk, 1);
+    });
+
+    testWidgets('leaving the game stops the countdown at once', (tester) async {
+      var session = await pumpRace(tester, seconds: 10);
+      await tester.pump(const Duration(seconds: 2));
+
+      // the view is gone: no time passes afterwards, a countdown still running makes the test fail for a pending timer
+      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+
+      expect(session.timerDuration, const Duration(seconds: 8));
+    });
+
+    testWidgets('a countdown which is still running after the view is gone does no harm', (tester) async {
+      var session = await pumpRace(tester, seconds: 10);
+      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+
+      await tester.pump(const Duration(seconds: 20));
+
+      expect(tester.takeException(), isNull);
+      expect(session.timerDuration, const Duration(seconds: 10));
+    });
+
+    testWidgets('answers after the time is up are ignored', (tester) async {
+      var session = await pumpRace(tester, seconds: 2);
+      var quest = session.questData;
+      session.tickCountdown();
+      session.tickCountdown(); // the time is up, the view has not been told yet
+      await tester.tap(find.text(quest.correctAnswer));
+      await tester.pump();
+
+      expect(quest.actualAnswer, isNull);
+      expect(session.questOkCounter, 0);
+    });
+  });
+
+  group('execution session', () {
+    ExecutionSession newRace(int seconds) {
+      var field = fieldWithAnswers(List.generate(4, (i) => 'answer $i'), 'What is <X>?');
+      appRuntimeData = AssTraRuntimeData(false, AssTraConfig.fromString(""), AppLastValueSetting.fromString(""), [field], {},
+          EndlessQuizProperties.fromString(""), AssociationsLearned.fromString(""));
+      return newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.forwards, PlayingMode.race, seconds));
+    }
+
+    test('a race counts down to 0 and then is over', () {
+      var session = newRace(2);
+      expect(session.timerDuration, const Duration(seconds: 2));
+      expect(session.tickCountdown(), isFalse);
+      expect(session.timerDuration, const Duration(seconds: 1));
+      expect(session.checkPlayingDone(), isFalse);
+
+      expect(session.tickCountdown(), isTrue);
+      expect(session.timerDuration, Duration.zero);
+      expect(session.checkPlayingDone(), isTrue);
+      expect(session.tickCountdown(), isTrue);
+      expect(session.timerDuration, Duration.zero); // never below 0
+    });
+
+    test('the quest which is open when the time is up is not a quest done', () {
+      var session = newRace(1);
+      session.beginQuestIfNeeded();
+      expect(session.questsDone, 1);
+
+      session.tickCountdown();
+
+      expect(session.questsDone, 0);
+    });
+
+    test('an answered quest is a quest done when the time is up', () {
+      var session = newRace(1);
+      session.beginQuestIfNeeded();
+      session.storeAnswer(session.questData.correctAnswer);
+
+      session.tickCountdown();
+
+      expect(session.questsDone, 1);
+      expect(session.createResult().questsOk, 1);
+    });
+
+    group('associations counted in the result', () {
+      ExecutionSession newTraining(DirectionMode direction) {
+        var field = fieldWithAnswers(List.generate(4, (i) => 'answer $i'), 'What is <X>?',
+            type: direction == DirectionMode.forwards ? KnowledgeFieldType.oneWay.name : KnowledgeFieldType.twoWay.name);
+        appRuntimeData = AssTraRuntimeData(false, AssTraConfig.fromString(""), AppLastValueSetting.fromString(""), [field], {},
+            EndlessQuizProperties.fromString(""), AssociationsLearned.fromString(""));
+        var session = newSession(knowledgeFields: [field], execConfig: TrainingConfig(direction, TrainingMode.muchKnowledge));
+        session.beginQuestIfNeeded();
+        return session;
+      }
+
+      /// the first [wrongAnswers] quests are answered wrong, then everything is answered correctly until nothing is left to ask
+      void answerUntilDone(ExecutionSession session, {int wrongAnswers = 0}) {
+        for (var i = 0; i < 500 && ! session.hasNothingToAsk(); i++) {
+          session.storeAnswer(i < wrongAnswers ? 'not an answer' : session.questData.correctAnswer);
+          session.finishQuest();
+        }
+        expect(session.hasNothingToAsk(), isTrue);
+      }
+
+      test('an association learned in both directions counts once, however often it was asked', () {
+        var session = newTraining(DirectionMode.mixed);
+        answerUntilDone(session);
+
+        var result = session.createResult();
+        expect(session.getLearnedThisSession(false), 4);
+        expect(session.getLearnedThisSession(true), 4);
+        expect(result.associationsLearned, 4);
+        expect(result.associationsTotal, 4);
+      });
+
+      test('an association learned in one direction only counts once as well', () {
+        var session = newTraining(DirectionMode.mixed);
+        session.skipAssociation(session.questData.correctAnswer);
+
+        var result = session.createResult();
+        expect(result.associationsLearned, 1);
+        expect(result.associationsTotal, 1);
+      });
+
+      test('an association answered wrong before it is learned is not counted twice in the total', () {
+        var session = newTraining(DirectionMode.forwards);
+        answerUntilDone(session, wrongAnswers: 2);
+
+        var result = session.createResult();
+        expect(session.wrongAssociationsThisSession, isNotEmpty);
+        expect(result.associationsLearned, 4);
+        expect(result.associationsTotal, 4);
+      });
+
+      test('an association asked but not learned yet is part of the total only', () {
+        var session = newTraining(DirectionMode.mixed);
+        session.storeAnswer(session.questData.correctAnswer); // three correct answers in a row are needed
+
+        var result = session.createResult();
+        expect(result.associationsLearned, 0);
+        expect(result.associationsTotal, 1);
+      });
+    });
+
+    test('a new quest which is not shown yet is not subtracted when the time is up', () {
+      var session = newRace(5);
+      session.beginQuestIfNeeded();
+      session.storeAnswer(session.questData.correctAnswer);
+      session.finishQuest(); // the next quest is drawn, the view counts it when it is built
+      session.tickCountdown();
+      session.tickCountdown();
+      session.tickCountdown();
+      session.tickCountdown();
+      session.tickCountdown();
+
+      expect(session.questsDone, 1);
     });
   });
 }

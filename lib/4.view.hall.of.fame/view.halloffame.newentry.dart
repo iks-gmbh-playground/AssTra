@@ -9,7 +9,8 @@ import 'package:flutter/material.dart';
 
 import '../1.library.train.and.play/do.train_and_play.dart';
 import '../common/widgets/AssTraAppBar.dart';
-import '../main.dart';
+import 'package:asstra/app.runtime.dart';
+import 'package:asstra/common/widgets/AppMainPage.dart';
 import 'do.halloffame.dart';
 
 class AssTraHallOfFameNewEntryView extends StatefulWidget {
@@ -32,11 +33,11 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
 
   @override
   Widget build(BuildContext context) {
-    int place = 1 + HallOfFameEntry.findIndex(appRuntimeData.appHallOfFameData[getHallOfFameName()]!, widget.execResult.questsOk, widget.execResult.questsDone, widget.execResult.durationInMillis);
+    int place = 1 + HallOfFameEntry.findIndex(appRuntimeData.appHallOfFameData[getHallOfFameKey()]!, widget.execResult.questsOk, widget.execResult.questsDone, widget.execResult.durationInMillis);
 
     return Scaffold(appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
                     body: Scaffold(
-        appBar: AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: getHallOfFameName(), withFlowControlIcon: false),
+        appBar: AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: appRuntimeData.hallOfFameListTitle(getHallOfFameKey()), withFlowControlIcon: false),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(10),
           child: Column(
@@ -102,8 +103,8 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
   }
 
   onPressOK(BuildContext context) {
-    String newEntryName = getHallOfFameName();
-    List<HallOfFameEntry>? currentHighscores = appRuntimeData.appHallOfFameData[newEntryName];
+    String hallOfFameKey = getHallOfFameKey();
+    List<HallOfFameEntry>? currentHighscores = appRuntimeData.appHallOfFameData[hallOfFameKey];
     if (currentHighscores == null) return;
 
     while (currentHighscores.length >= appRuntimeData.appConfigData.getNumberOfEntriesInHighscoreList()) {
@@ -112,12 +113,12 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
 
     HallOfFameEntry newEntry = HallOfFameEntry(widget.execResult.questsOk, widget.newEntryFor, AssTraStringUtil.createTimestampAsString(), widget.execResult.durationInMillis, widget.execResult.execConfig.directionMode.name, widget.execResult.questsDone);
     currentHighscores.add(newEntry);
-    appRuntimeData.saveHallOfFameHighscoreList(newEntryName, currentHighscores);
+    appRuntimeData.saveHallOfFameHighscoreList(hallOfFameKey, currentHighscores);
 
     if (widget.navigateToHallOfFame) {
       Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => AssTraHallOfFameHighScoreView(highScoreListName: newEntryName, withBackButton: false))
+          MaterialPageRoute(builder: (context) => AssTraHallOfFameHighScoreView(highScoreListKey: hallOfFameKey, withBackButton: false))
       );
     } else {
       Navigator.push(
@@ -137,9 +138,10 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
     setState(() {});
   }
 
-  String getHallOfFameName() {
+  /// the id of the knowledge field, the name of the knowledge area if several knowledge fields were played
+  String getHallOfFameKey() {
     if (widget.execResult.knowledgeFields.length > 1) return widget.execResult.knowledgeFields.elementAt(0).knowledgeArea;
-    return widget.execResult.knowledgeFields.elementAt(0).getName();
+    return widget.execResult.knowledgeFields.elementAt(0).id;
   }
 
 }

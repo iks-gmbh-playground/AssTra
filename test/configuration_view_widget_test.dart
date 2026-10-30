@@ -6,7 +6,7 @@ import 'package:asstra/5.change.configuration/view.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/widgets/IntegerInput.dart';
 import 'package:asstra/do.main.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -3,7 +3,12 @@ import 'package:flutter/material.dart';
 class AssTraStringUtil {
 
   static void abcSort(List<String> stringList) {
-    stringList.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    stringList.sort(abcCompare);
+  }
+
+  /// alphabetical order, upper and lower case letters are equal
+  static int abcCompare(String a, String b) {
+    return a.toLowerCase().compareTo(b.toLowerCase());
   }
 
   static Text markdownStringToText(String text) {

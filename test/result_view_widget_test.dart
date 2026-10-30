@@ -10,7 +10,7 @@ import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
 import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/do.main.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -28,10 +28,12 @@ void main() {
     try { hiveDir.deleteSync(recursive: true); } catch (exception) { /* best effort only */ }
   });
 
+  // the id of the knowledge field, other than its name 'Key - Value'
+  const fieldId = 'fKeyValue';
   late KnowledgeField field;
 
   setUp(() {
-    field = KnowledgeField('Area', 'Key', 'Value', KnowledgeFieldType.oneWay.name, '', '');
+    field = KnowledgeField('Area', 'Key', 'Value', KnowledgeFieldType.oneWay.name, '', '', id: fieldId);
     for (var i = 0; i < 6; i++) {
       field.addKeyValuePair('key $i', 'value $i');
     }
@@ -44,7 +46,7 @@ void main() {
         AssociationsLearned.fromString(""));
   });
 
-  final wrongAssociations = List.generate(3, (i) => WrongAssociation('Key - Value', 'key $i', 'value $i'));
+  final wrongAssociations = List.generate(3, (i) => WrongAssociation(fieldId, 'key $i', 'value $i'));
 
   /// recent errors of the given keys in one direction
   List<RecentErrorId> errorsOf(List<String> keys, {bool reversed = false}) => [for (var key in keys) (key: key, reversed: reversed)];
@@ -92,8 +94,8 @@ void main() {
     });
 
     testWidgets('an arrow shows the direction an association was answered wrong in', (tester) async {
-      await pumpResult(tester, wrong: [WrongAssociation('Key - Value', 'key 0', 'value 0'),
-                                       WrongAssociation('Key - Value', 'key 1', 'value 1', reversed: true)]);
+      await pumpResult(tester, wrong: [WrongAssociation(fieldId, 'key 0', 'value 0'),
+                                       WrongAssociation(fieldId, 'key 1', 'value 1', reversed: true)]);
       await tester.tap(showErrorsButton);
       await tester.pumpAndSettle();
 
@@ -147,7 +149,7 @@ void main() {
   });
 
   group('remove old errors', () {
-    final removable = [WrongAssociation('Key - Value', 'key 1', 'value 1'), WrongAssociation('Key - Value', 'key 3', 'value 3')];
+    final removable = [WrongAssociation(fieldId, 'key 1', 'value 1'), WrongAssociation(fieldId, 'key 3', 'value 3')];
     final page = find.byType(AssTraErrorListView);
     final okButton = find.widgetWithText(ElevatedButton, textErrorsOkButton);
 
@@ -176,7 +178,7 @@ void main() {
     });
 
     testWidgets('lists the associations to be removed on the error page, Back keeps them', (tester) async {
-      appRuntimeData.recentErrors = {'Key - Value': errorsOf(['key 0', 'key 1', 'key 3'])};
+      appRuntimeData.recentErrors = {fieldId: errorsOf(['key 0', 'key 1', 'key 3'])};
       await pumpResult(tester, recentErrorsMode: true, removable: removable);
       await tester.tap(removeButton);
       await tester.pumpAndSettle();
@@ -194,38 +196,38 @@ void main() {
       await tester.tap(find.widgetWithText(ElevatedButton, textErrorsCancelButton));
       await tester.pumpAndSettle();
       expect(page, findsNothing);
-      expect(appRuntimeData.recentErrors, {'Key - Value': errorsOf(['key 0', 'key 1', 'key 3'])});
+      expect(appRuntimeData.recentErrors, {fieldId: errorsOf(['key 0', 'key 1', 'key 3'])});
       expect(find.byType(AssTraExecResultView), findsOneWidget);
     });
 
     testWidgets('OK removes the listed associations only', (tester) async {
-      appRuntimeData.recentErrors = {'Key - Value': errorsOf(['key 0', 'key 1', 'key 3']), 'Other - Field': errorsOf(['x'])};
+      appRuntimeData.recentErrors = {fieldId: errorsOf(['key 0', 'key 1', 'key 3']), 'fOtherField': errorsOf(['x'])};
       await pumpResult(tester, recentErrorsMode: true, removable: removable);
       await tester.tap(removeButton);
       await tester.pumpAndSettle();
       await tester.tap(okButton);
       await tester.pump();
-      expect(appRuntimeData.recentErrors, {'Key - Value': errorsOf(['key 0']), 'Other - Field': errorsOf(['x'])});
+      expect(appRuntimeData.recentErrors, {fieldId: errorsOf(['key 0']), 'fOtherField': errorsOf(['x'])});
     });
 
     testWidgets('OK removes the error of the listed direction only', (tester) async {
-      appRuntimeData.recentErrors = {'Key - Value': [...errorsOf(['key 1', 'key 3']), ...errorsOf(['key 1'], reversed: true)]};
+      appRuntimeData.recentErrors = {fieldId: [...errorsOf(['key 1', 'key 3']), ...errorsOf(['key 1'], reversed: true)]};
       await pumpResult(tester, recentErrorsMode: true, removable: removable);
       await tester.tap(removeButton);
       await tester.pumpAndSettle();
       await tester.tap(okButton);
       await tester.pump();
-      expect(appRuntimeData.recentErrors, {'Key - Value': errorsOf(['key 1'], reversed: true)});
+      expect(appRuntimeData.recentErrors, {fieldId: errorsOf(['key 1'], reversed: true)});
     });
 
     testWidgets('a knowledge field without recent errors left is dropped', (tester) async {
-      appRuntimeData.recentErrors = {'Key - Value': errorsOf(['key 1', 'key 3']), 'Other - Field': errorsOf(['x'])};
+      appRuntimeData.recentErrors = {fieldId: errorsOf(['key 1', 'key 3']), 'fOtherField': errorsOf(['x'])};
       await pumpResult(tester, recentErrorsMode: true, removable: removable);
       await tester.tap(removeButton);
       await tester.pumpAndSettle();
       await tester.tap(okButton);
       await tester.pump();
-      expect(appRuntimeData.recentErrors.keys, ['Other - Field']);
+      expect(appRuntimeData.recentErrors.keys, ['fOtherField']);
     });
   });
 }

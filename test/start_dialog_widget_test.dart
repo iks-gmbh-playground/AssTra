@@ -1,32 +1,56 @@
+import 'dart:io';
+
+import 'package:asstra/1.library.train.and.play/do.train_and_play.dart';
 import 'package:asstra/1.library.train.and.play/texts/text.startdialog.dart';
 import 'package:asstra/1.library.train.and.play/view.2startdialog.dart';
+import 'package:asstra/1.library.train.and.play/view.3execution.dart';
 import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
 import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
+import 'package:asstra/common/widgets/DurationInput.dart';
+import 'package:asstra/common/widgets/IntegerInput.dart';
 import 'package:asstra/do.main.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+
+late Directory hiveDir;
 
 void main() {
-  setUp(() {
-    appRuntimeData = AssTraRuntimeData(false,
-        AssTraConfig.fromString(""),
-        AppLastValueSetting.fromString(""),
-        [],
-        {},
-        EndlessQuizProperties.fromString(""),
-        AssociationsLearned.fromString(""));
+  setUpAll(() {
+    // starting persists the last choices
+    hiveDir = Directory.systemTemp.createTempSync('asstra_start_dialog_test');
+    Hive.init(hiveDir.path);
   });
 
-  KnowledgeField oneWayField(String name) {
-    var field = KnowledgeField('Area', name, 'Value', KnowledgeFieldType.oneWay.name, 'What is <X>?', 'What is <X>?');
+  tearDownAll(() {
+    try { hiveDir.deleteSync(recursive: true); } catch (exception) { /* best effort only */ }
+  });
+
+  AssTraRuntimeData runtimeWith(List<KnowledgeField> fields) => AssTraRuntimeData(false,
+      AssTraConfig.fromString(""),
+      AppLastValueSetting.fromString(""),
+      fields,
+      {},
+      EndlessQuizProperties.fromString(""),
+      AssociationsLearned.fromString(""));
+
+  setUp(() {
+    appRuntimeData = runtimeWith([]);
+  });
+
+  KnowledgeField field(String name, KnowledgeFieldType type) {
+    var field = KnowledgeField('Area', name, 'Value', type.name, 'What is <X>?', 'What is <X>?');
     for (var i = 0; i < 4; i++) {
       field.addKeyValuePair('key $i', 'answer $i');
     }
     return field;
   }
+
+  KnowledgeField oneWayField(String name) => field(name, KnowledgeFieldType.oneWay);
+  KnowledgeField twoWayField(String name) => field(name, KnowledgeFieldType.twoWay);
 
   Future<AssTraStartDialog> pumpStartDialog(WidgetTester tester, List<KnowledgeField> fields) async {
     tester.view.physicalSize = const Size(800, 1000);
@@ -135,5 +159,164 @@ void main() {
     await pumpStartDialog(tester, [oneWayField('field 1'), oneWayField('field 2')]);
     expect(modeButton(StartMode.learning), findsNothing);
     expect(modeButton(StartMode.training), findsNothing);
+  });
+
+  group('duration of a race and number of quests of a match', () {
+    Finder gameButton(PlayingMode mode) => find.widgetWithText(ElevatedButton, mode.displayValue);
+    Finder directionButton(DirectionMode mode) => find.widgetWithText(ElevatedButton, mode.displayValue);
+    int raceSeconds(WidgetTester tester) => tester.widget<DurationInput>(find.byType(DurationInput)).getSeconds();
+    int matchQuests(WidgetTester tester) => tester.widget<IntegerInput>(find.byType(IntegerInput)).getValue();
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await tester.pump();
+    }
+
+    Future<void> chooseGame(WidgetTester tester, PlayingMode mode) async {
+      await tap(tester, modeButton(StartMode.playing));
+      await tap(tester, gameButton(mode));
+    }
+
+    testWidgets('the duration of a race is kept when another choice is clicked', (tester) async {
+      await pumpStartDialog(tester, [twoWayField('field')]);
+      await chooseGame(tester, PlayingMode.race);
+      expect(raceSeconds(tester), 60);
+
+      await tap(tester, find.text('++'));
+      expect(raceSeconds(tester), 120);
+      await tap(tester, directionButton(DirectionMode.mixed));
+      expect(raceSeconds(tester), 120);
+
+      await tap(tester, find.text('-'));
+      expect(raceSeconds(tester), 120 - secondsStepToPlay);
+      await tap(tester, directionButton(DirectionMode.backwards));
+      await tap(tester, directionButton(DirectionMode.forwards));
+      expect(raceSeconds(tester), 120 - secondsStepToPlay);
+    });
+
+    testWidgets('the number of quests of a match is kept when another choice is clicked', (tester) async {
+      await pumpStartDialog(tester, [twoWayField('field')]);
+      await chooseGame(tester, PlayingMode.match);
+      expect(matchQuests(tester), 100);
+
+      await tap(tester, find.text('++'));
+      expect(matchQuests(tester), 110);
+      await tap(tester, directionButton(DirectionMode.mixed));
+      expect(matchQuests(tester), 110);
+
+      await tap(tester, find.text('-'));
+      await tap(tester, directionButton(DirectionMode.backwards));
+      expect(matchQuests(tester), 109);
+    });
+
+    testWidgets('both are kept while the input is not shown, they are independent of each other', (tester) async {
+      await pumpStartDialog(tester, [twoWayField('field')]);
+      await chooseGame(tester, PlayingMode.race);
+      await tap(tester, find.text('++'));
+      await tap(tester, gameButton(PlayingMode.match));
+      expect(find.byType(DurationInput), findsNothing);
+      expect(matchQuests(tester), 100);
+      await tap(tester, find.text('++'));
+
+      await tap(tester, modeButton(StartMode.training));
+      await tap(tester, modeButton(StartMode.playing));
+      await tap(tester, gameButton(PlayingMode.race));
+      expect(raceSeconds(tester), 120);
+      await tap(tester, gameButton(PlayingMode.match));
+      expect(matchQuests(tester), 110);
+    });
+
+    testWidgets('the last values are the start values', (tester) async {
+      appRuntimeData.lastValueSetting.setLastNumberOfSecondsToPlayInRace('95');
+      appRuntimeData.lastValueSetting.setLastNumberOfQuestsToPlayInMatch('42');
+      await pumpStartDialog(tester, [twoWayField('field')]);
+      await chooseGame(tester, PlayingMode.race);
+      expect(raceSeconds(tester), 95);
+      await tap(tester, gameButton(PlayingMode.match));
+      expect(matchQuests(tester), 42);
+    });
+  });
+
+  group('start', () {
+    ExecConfig startedConfig(WidgetTester tester) => tester.widget<AssTraExecutionView>(find.byType(AssTraExecutionView)).session.execConfig;
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await tester.pump();
+    }
+
+    Future<void> pressStart(WidgetTester tester) async {
+      await tester.tap(startButton());
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1)); // the page is shown
+    }
+
+    testWidgets('a match is played with the chosen number of quests, which is saved as the last one', (tester) async {
+      var field = twoWayField('field');
+      appRuntimeData = runtimeWith([field]);
+      await pumpStartDialog(tester, [field]);
+      await tap(tester, modeButton(StartMode.playing));
+      await tap(tester, find.widgetWithText(ElevatedButton, PlayingMode.match.displayValue));
+      await tap(tester, find.widgetWithText(ElevatedButton, DirectionMode.mixed.displayValue));
+      await tap(tester, find.text('++'));
+      await tap(tester, find.text('-'));
+      await pressStart(tester);
+
+      var config = startedConfig(tester) as PlayingConfig;
+      expect(config.playingMode, PlayingMode.match);
+      expect(config.directionMode, DirectionMode.mixed);
+      expect(config.duration, 109);
+      var last = appRuntimeData.lastValueSetting;
+      expect(last.getLastNumberOfQuestsToPlayInMatch(), 109);
+      expect([last.getLastStartMode(), last.getLastPlayingMode(), last.getLastDirectionMode()],
+             [StartMode.playing.name, PlayingMode.match.name, DirectionMode.mixed.name]);
+    });
+
+    testWidgets('a race is played with the chosen duration, which is saved as the last one', (tester) async {
+      var field = oneWayField('field');
+      appRuntimeData = runtimeWith([field]);
+      await pumpStartDialog(tester, [field]);
+      await tap(tester, modeButton(StartMode.playing));
+      await tap(tester, find.widgetWithText(ElevatedButton, PlayingMode.race.displayValue));
+      await tap(tester, find.text('++'));
+      await tap(tester, find.text('+'));
+      await pressStart(tester);
+
+      var config = startedConfig(tester) as PlayingConfig;
+      expect(config.playingMode, PlayingMode.race);
+      expect(config.duration, 60 + 60 + secondsStepToPlay);
+      expect(appRuntimeData.lastValueSetting.getLastNumberOfSecondsToPlayInRace(), 60 + 60 + secondsStepToPlay);
+      // the countdown of the race stops with the page
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('training starts with the chosen knowledge, the choices are saved, a group which was not offered keeps its last one', (tester) async {
+      var field = oneWayField('field');
+      appRuntimeData = runtimeWith([field]);
+      appRuntimeData.lastValueSetting.setLastDirectionMode(DirectionMode.mixed.name);
+      await pumpStartDialog(tester, [field]);
+      await tap(tester, modeButton(StartMode.training));
+      await tap(tester, find.widgetWithText(ElevatedButton, TrainingMode.someKnowledge.displayValue));
+      await pressStart(tester);
+
+      var config = startedConfig(tester) as TrainingConfig;
+      expect(config.trainingMode, TrainingMode.someKnowledge);
+      expect(config.directionMode, DirectionMode.forwards); // a one way field has no other direction
+      var last = appRuntimeData.lastValueSetting;
+      expect([last.getLastStartMode(), last.getLastTrainingMode()], [StartMode.training.name, TrainingMode.someKnowledge.name]);
+      expect(last.getLastDirectionMode(), DirectionMode.mixed.name);
+    });
+
+    testWidgets('learning starts as learning', (tester) async {
+      var field = oneWayField('field');
+      appRuntimeData = runtimeWith([field]);
+      await pumpStartDialog(tester, [field]);
+      await tap(tester, modeButton(StartMode.learning));
+      await tap(tester, find.widgetWithText(ElevatedButton, TrainingMode.muchKnowledge.displayValue));
+      await pressStart(tester);
+
+      expect(startedConfig(tester), isA<LearningConfig>());
+      expect(appRuntimeData.lastValueSetting.getLastStartMode(), StartMode.learning.name);
+    });
   });
 }

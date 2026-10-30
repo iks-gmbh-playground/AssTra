@@ -3,7 +3,7 @@ import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/common/widgets/AssTraAppBar.dart';
 import 'package:asstra/common/widgets/StringInput.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
@@ -152,11 +152,11 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   bool anythingLearned() {
-    List<String>? forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.getName()];
+    List<String>? forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.id];
     if (forwardsLearned != null && forwardsLearned.isNotEmpty) {
       return true;
     }
-    List<String>? backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.getName()];
+    List<String>? backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.id];
     if (backwardsLearned != null && backwardsLearned.isNotEmpty) {
       return true;
     }
@@ -176,8 +176,8 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     List<String> toRemove = List.empty(growable: true);
     widget.associationsToDisplay.clear();
     for (var element in widget.associationsToDisplayTextFilter) {widget.associationsToDisplay.add(element);}
-    List<String>? forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.getName()];
-    List<String>? backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.getName()];
+    List<String>? forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.id];
+    List<String>? backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.id];
 
     if (widget.forwardsButtonPressed && !widget.backwardsButtonPressed) {
         filterElementsToDisplay(widget.associationsToDisplay, forwardsLearned, toRemove);
@@ -264,7 +264,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                         widget.knowledgeField.deleteKeyValuePair(widget.associationsToDisplay.elementAt(0));
                         appRuntimeData.updateKnowledgeField(widget.knowledgeField);
                         String keyToDelete = toDelete.split("-").elementAt(0).trim();
-                        appRuntimeData.deleteAssociationLearned(widget.knowledgeField.getName(), keyToDelete);
+                        appRuntimeData.deleteAssociationLearned(widget.knowledgeField.id, keyToDelete);
                         widget.associationsToDisplay.remove(toDelete);
                         setState(() {});
                       }
@@ -304,7 +304,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     widget.knowledgeField.replaceKeyValuePair(oldKey, newKey, newValue);
     appRuntimeData.updateKnowledgeField(widget.knowledgeField);
     if (newKey != oldKey) {
-      appRuntimeData.deleteAssociationLearned(widget.knowledgeField.getName(), oldKey);
+      appRuntimeData.deleteAssociationLearned(widget.knowledgeField.id, oldKey);
     }
     widget.associationsToDisplay.clear();
     widget.associationsToDisplayTextFilter.clear();
@@ -383,7 +383,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
         textResetQuestionDialogText.replaceFirst("<X>", num.toString()))
         .then((ok) {
       if (ok) {
-        appRuntimeData.deleteAllAssociationsLearned(widget.knowledgeField.getName());
+        appRuntimeData.deleteAllAssociationsLearned(widget.knowledgeField.id);
         setState(() {
         });
       }
@@ -402,17 +402,17 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   int getNumberOfLearningSuccesses() {
     List<String> learned = List.empty(growable: true);
     if (widget.forwardsButtonPressed) {
-      var forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.getName()];
+      var forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.id];
       if (forwardsLearned != null) learned.addAll(forwardsLearned);
       if (widget.backwardsButtonPressed) {
-        var backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.getName()];
+        var backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.id];
         if (backwardsLearned != null) {
           backwardsLearned.where((element) => ! learned.contains(element)).forEach((element) {learned.add(element);});
         }
       }
     } else {
       if (widget.backwardsButtonPressed) {
-        var backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.getName()];
+        var backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.id];
         if (backwardsLearned != null) learned.addAll(backwardsLearned);
       }
     }
@@ -428,11 +428,11 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     String learnedBackward = " ";
     String key = widget.knowledgeField.keyOfAssociation(association) ?? association.split("-").elementAt(0).trim();
     String value = widget.knowledgeField.keyValuePairs[key] ?? '';
-    List<String>? forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.getName()];
+    List<String>? forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.id];
     if (forwardsLearned != null && forwardsLearned.contains(key)) {
       learnedForward = "F ";
     }
-    List<String>? backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.getName()];
+    List<String>? backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.id];
     if (backwardsLearned != null && backwardsLearned.contains(key)) {
       learnedBackward = " B";
     }

@@ -5,7 +5,8 @@ import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/common/widgets/AssTraAppBar.dart';
 import 'package:asstra/common/widgets/FieldDisplay.dart';
 import 'package:asstra/common/widgets/StringInput.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
+import 'package:asstra/common/widgets/AppMainPage.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
@@ -197,13 +198,13 @@ class AssTraImportView extends StatelessWidget {
                                                       type.value,
                                                       forwardQuestionInput.value, backwardQuestionInput.value);
     knowledgeField.keyValuePairs.forEach((key, value) {newKnowledgeField.addKeyValuePair(key, value);});
-    bool isNew = appRuntimeData.isKnowledgeFieldNew(newKnowledgeField);
-    if (! isNew) {
+    var knownField = appRuntimeData.findKnowledgeFieldLike(newKnowledgeField);
+    if (knownField != null) {
       String message = textDialogNewKnowledgeFieldOverwritten.replaceFirst("<XY>", newKnowledgeField.getName());
       AssTraDialogUtil.showDecisionBox(context, textDialogOverwriteTitle, message).then((ok) {
         if (!context.mounted) return;
         if (ok) {
-          appRuntimeData.deleteKnowledgeField(newKnowledgeField.getName(), context, false);
+          appRuntimeData.deleteKnowledgeField(knownField.id);
           appRuntimeData.saveKnowledgeField(newKnowledgeField);
         }
         Navigator.push(context, MaterialPageRoute(builder: (context) => appMainPage.getDefaultPage()));

@@ -7,7 +7,8 @@ import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/common/widgets/FieldDisplay.dart';
 import 'package:flutter/material.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
+import 'package:asstra/common/widgets/AppMainPage.dart';
 
 import '../2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import '../4.view.hall.of.fame/do.halloffame.dart';
@@ -49,9 +50,9 @@ class AssTraExecResultView extends StatelessWidget {
     if (execResult.execConfig.startMode == StartMode.playing) return false;
     if (execResult.recentErrorsMode) return false; // learned state is not persisted for recent errors
     KnowledgeField trainedKnowledgeField = execResult.knowledgeFields.elementAt(0);
-    List<String>? learnedForwards = appRuntimeData.associationsLearned.forwardsLearned[trainedKnowledgeField.getName()];
+    List<String>? learnedForwards = appRuntimeData.associationsLearned.forwardsLearned[trainedKnowledgeField.id];
     learnedForwards ??= List.empty();
-    List<String>? learnedBackwards = appRuntimeData.associationsLearned.backwardsLearned[trainedKnowledgeField.getName()];
+    List<String>? learnedBackwards = appRuntimeData.associationsLearned.backwardsLearned[trainedKnowledgeField.id];
     learnedBackwards ??= List.empty();
     if (execResult.execConfig.directionMode == DirectionMode.forwards) {
       return learnedForwards.length == trainedKnowledgeField.keyValuePairs.length;
@@ -71,12 +72,12 @@ class AssTraExecResultView extends StatelessWidget {
   }
 
   Widget getInternalTrainingDoneScaffold(BuildContext context, ExecResult execResult) {
-    var knowledgeFieldName = execResult.knowledgeFields.elementAt(0).getName();
+    var knowledgeField = execResult.knowledgeFields.elementAt(0);
     String numForward = "0";
-    List<String>? list = appRuntimeData.associationsLearned.forwardsLearned[knowledgeFieldName];
+    List<String>? list = appRuntimeData.associationsLearned.forwardsLearned[knowledgeField.id];
     if (list != null) numForward = list.length.toString();
     String numBackward = "0";
-    list = appRuntimeData.associationsLearned.backwardsLearned[knowledgeFieldName];
+    list = appRuntimeData.associationsLearned.backwardsLearned[knowledgeField.id];
     if (list != null) numBackward = list.length.toString();
 
     return Scaffold(
@@ -85,7 +86,7 @@ class AssTraExecResultView extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: Column(children: <Widget>[
           AssTraStringUtil.markdownStringToSizedText22('Knowledge Field:'),
-          AssTraStringUtil.markdownStringToSizedText22('*' + knowledgeFieldName + '*'),
+          AssTraStringUtil.markdownStringToSizedText22('*${knowledgeField.getName()}*'),
           const SizedBox(height: 20),
           FieldDisplay(textResultviewFieldDisplayMode, buildModeString(execResult),
           style, nameWidth, fieldHeight, bkColor2, ''
@@ -228,9 +229,9 @@ class AssTraExecResultView extends StatelessWidget {
 
   Future<void> removeOldErrors(BuildContext context) async {
     var removable = execResult.removableRecentErrors;
-    for (var fieldName in removable.map((association) => association.knowledgeFieldName).toSet()) {
-      await appRuntimeData.removeRecentErrorIds(fieldName,
-          removable.where((association) => association.knowledgeFieldName == fieldName).map((association) => association.id).toList());
+    for (var fieldId in removable.map((association) => association.knowledgeFieldId).toSet()) {
+      await appRuntimeData.removeRecentErrorIds(fieldId,
+          removable.where((association) => association.knowledgeFieldId == fieldId).map((association) => association.id).toList());
     }
     if (context.mounted) onPressOK(context);
   }
@@ -245,15 +246,15 @@ class AssTraExecResultView extends StatelessWidget {
   }
 
   onPressOK(BuildContext context) {
-    String highScoreListName = execResult.knowledgeFields.elementAt(0).getName();
+    String highScoreListKey = execResult.knowledgeFields.elementAt(0).id;
     if (isAreaMode()) {
-      highScoreListName = execResult.knowledgeFields.elementAt(0).knowledgeArea;
+      highScoreListKey = execResult.knowledgeFields.elementAt(0).knowledgeArea;
     }
 
     if (isNewHighscore()) {
       Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => AssTraHallOfFameView(highScoreListName: highScoreListName,
+          MaterialPageRoute(builder: (context) => AssTraHallOfFameView(highScoreListKey: highScoreListKey,
                                                                        newEntryFor: '',
                                                                        execResult: execResult))
       );
@@ -268,15 +269,15 @@ class AssTraExecResultView extends StatelessWidget {
   bool isNewHighscore() {
     if (execResult.execConfig.startMode != StartMode.playing) return false;
     if (execResult.recentErrorsMode) return false; // no hall of fame for recent errors
-    String hallOfFameName = execResult.knowledgeFields.elementAt(0).getName();
+    String hallOfFameKey = execResult.knowledgeFields.elementAt(0).id;
     if (isAreaMode()) {
-      hallOfFameName = execResult.knowledgeFields.elementAt(0).knowledgeArea;
+      hallOfFameKey = execResult.knowledgeFields.elementAt(0).knowledgeArea;
     }
     if (execResult.questsDone == 0) return false;
     // integer arithmetic: errors/done <= limit/100
     int errors = execResult.questsDone - execResult.questsOk;
     if (errors * 100 > appRuntimeData.appConfigData.getErrorRateLimitForHighScores() * execResult.questsDone) return false;
-    var pos = 1 + HallOfFameEntry.findIndex(appRuntimeData.appHallOfFameData[hallOfFameName]!, execResult.questsOk, execResult.questsDone, execResult.durationInMillis);
+    var pos = 1 + HallOfFameEntry.findIndex(appRuntimeData.appHallOfFameData[hallOfFameKey]!, execResult.questsOk, execResult.questsDone, execResult.durationInMillis);
     return appRuntimeData.appConfigData.getNumberOfEntriesInHighscoreList() > pos;
   }
 

@@ -20,10 +20,12 @@ void main() {
     try { hiveDir.deleteSync(recursive: true); } catch (exception) { /* best effort only */ }
   });
 
+  // the id of the knowledge field, other than its name 'Key - Value'
+  const fieldId = 'fKeyValue';
   late AssTraRuntimeData runtimeData;
 
   setUp(() {
-    var field = KnowledgeField('Area', 'Key', 'Value', KnowledgeFieldType.twoWay.name, '', '');
+    var field = KnowledgeField('Area', 'Key', 'Value', KnowledgeFieldType.twoWay.name, '', '', id: fieldId);
     for (var i = 0; i < 4; i++) {
       field.addKeyValuePair('key $i', 'value $i');
     }
@@ -31,43 +33,42 @@ void main() {
         EndlessQuizProperties.fromString(""), AssociationsLearned.fromString(""));
   });
 
-  const name = 'Key - Value';
 
   group('keys and directions', () {
     test('an error is added once per key and direction', () async {
-      await runtimeData.addRecentError(name, 'key 0', false);
-      await runtimeData.addRecentError(name, 'key 0', false);
-      await runtimeData.addRecentError(name, 'key 0', true);
-      await runtimeData.addRecentError(name, 'key 1', false);
+      await runtimeData.addRecentError(fieldId, 'key 0', false);
+      await runtimeData.addRecentError(fieldId, 'key 0', false);
+      await runtimeData.addRecentError(fieldId, 'key 0', true);
+      await runtimeData.addRecentError(fieldId, 'key 1', false);
 
-      expect(runtimeData.getRecentErrors(name), [(key: 'key 0', reversed: false), (key: 'key 0', reversed: true), (key: 'key 1', reversed: false)]);
+      expect(runtimeData.getRecentErrors(fieldId), [(key: 'key 0', reversed: false), (key: 'key 0', reversed: true), (key: 'key 1', reversed: false)]);
       expect(runtimeData.getRecentErrorsTotal(), 3);
-      expect(runtimeData.hasRecentError(name, 'key 0', true), isTrue);
-      expect(runtimeData.hasRecentError(name, 'key 1', true), isFalse);
+      expect(runtimeData.hasRecentError(fieldId, 'key 0', true), isTrue);
+      expect(runtimeData.hasRecentError(fieldId, 'key 1', true), isFalse);
     });
 
     test('removing an error leaves the same key in the other direction', () async {
-      await runtimeData.addRecentError(name, 'key 0', false);
-      await runtimeData.addRecentError(name, 'key 0', true);
-      await runtimeData.removeRecentErrorIds(name, [(key: 'key 0', reversed: false)]);
+      await runtimeData.addRecentError(fieldId, 'key 0', false);
+      await runtimeData.addRecentError(fieldId, 'key 0', true);
+      await runtimeData.removeRecentErrorIds(fieldId, [(key: 'key 0', reversed: false)]);
 
-      expect(runtimeData.recentErrors[name], [(key: 'key 0', reversed: true)]);
-      await runtimeData.removeRecentErrorIds(name, [(key: 'key 0', reversed: true)]);
+      expect(runtimeData.recentErrors[fieldId], [(key: 'key 0', reversed: true)]);
+      await runtimeData.removeRecentErrorIds(fieldId, [(key: 'key 0', reversed: true)]);
       expect(runtimeData.recentErrors, isEmpty);
     });
 
     test('the reduced knowledge field holds each key with a recent error once', () async {
-      await runtimeData.addRecentError(name, 'key 2', false);
-      await runtimeData.addRecentError(name, 'key 2', true);
-      await runtimeData.addRecentError(name, 'key 0', true);
+      await runtimeData.addRecentError(fieldId, 'key 2', false);
+      await runtimeData.addRecentError(fieldId, 'key 2', true);
+      await runtimeData.addRecentError(fieldId, 'key 0', true);
 
-      expect(runtimeData.createRecentErrorsField(name).keyValuePairs.keys, ['key 2', 'key 0']);
+      expect(runtimeData.createRecentErrorsField(fieldId).keyValuePairs.keys, ['key 2', 'key 0']);
     });
 
     test('errors of deleted keys are not counted', () async {
-      await runtimeData.addRecentError(name, 'key 0', false);
-      await runtimeData.addRecentError(name, 'gone', true);
-      expect(runtimeData.getRecentErrors(name), [(key: 'key 0', reversed: false)]);
+      await runtimeData.addRecentError(fieldId, 'key 0', false);
+      await runtimeData.addRecentError(fieldId, 'gone', true);
+      expect(runtimeData.getRecentErrors(fieldId), [(key: 'key 0', reversed: false)]);
     });
   });
 
@@ -101,10 +102,10 @@ void main() {
     });
 
     test('survives Hive', () async {
-      await runtimeData.addRecentError(name, 'key 0', false);
-      await runtimeData.addRecentError(name, 'key 0', true);
+      await runtimeData.addRecentError(fieldId, 'key 0', false);
+      await runtimeData.addRecentError(fieldId, 'key 0', true);
       var box = await Hive.openBox(dbBoxNameRecentErrors);
-      expect(AssTraRuntimeData.decodeRecentErrors(box.get(name), twoWay: true), runtimeData.recentErrors[name]);
+      expect(AssTraRuntimeData.decodeRecentErrors(box.get(fieldId), twoWay: true), runtimeData.recentErrors[fieldId]);
       await box.clear();
     });
   });

@@ -6,13 +6,15 @@ import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/common/widgets/AssTraAppBar.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
+import 'package:asstra/common/widgets/AppMainPage.dart';
 
 import 'do.halloffame.dart';
 
 
 class AssTraHallOfFameHighScoreView extends StatelessWidget {
-  final String highScoreListName;
+  /// the id of a knowledge field or the name of a knowledge area
+  final String highScoreListKey;
   final bool withBackButton;
   static const List<Color> colors = [Color.fromRGBO(221, 0, 0, 100),
                                      Colors.orange,
@@ -25,7 +27,7 @@ class AssTraHallOfFameHighScoreView extends StatelessWidget {
                                      Color.fromRGBO(0, 229, 255, 100),
                                      Color.fromRGBO(0, 114, 255, 100)];
 
-  const AssTraHallOfFameHighScoreView( {required this.highScoreListName,
+  const AssTraHallOfFameHighScoreView( {required this.highScoreListKey,
                                         required this.withBackButton,
                                         super.key});
 
@@ -39,11 +41,11 @@ class AssTraHallOfFameHighScoreView extends StatelessWidget {
 
   Scaffold getInternalScaffoldShowList(BuildContext context) {
 
-    List<HallOfFameEntry>? highScoreList = appRuntimeData.appHallOfFameData[highScoreListName];
+    List<HallOfFameEntry>? highScoreList = appRuntimeData.appHallOfFameData[highScoreListKey];
 
     if (highScoreList == null || highScoreList.isEmpty) {
       return Scaffold(
-          appBar: AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: highScoreListName, withFlowControlIcon: withBackButton),
+          appBar: AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: appRuntimeData.hallOfFameListTitle(highScoreListKey), withFlowControlIcon: withBackButton),
           body: Container(
               alignment: Alignment.center,
               child: const Text(textHalloOfFameNoEntryYet, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold))
@@ -51,7 +53,7 @@ class AssTraHallOfFameHighScoreView extends StatelessWidget {
     }
 
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: highScoreListName, withFlowControlIcon: withBackButton),
+        appBar: AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: appRuntimeData.hallOfFameListTitle(highScoreListKey), withFlowControlIcon: withBackButton),
         body: SingleChildScrollView(
           child: Column(
               children: <Widget>[

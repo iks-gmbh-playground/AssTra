@@ -6,12 +6,13 @@ import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/common/widgets/DurationInput.dart';
 import 'package:asstra/common/widgets/IntegerInput.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
 import '../2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import '../common/widgets/AssTraAppBar.dart';
+import 'do.execution.dart';
 import 'do.train_and_play.dart';
 
 class AssTraStartDialog extends StatefulWidget {
@@ -74,23 +75,20 @@ class AssTraStartDialog extends StatefulWidget {
 class _AssTraStartDialogState extends State<AssTraStartDialog>{
   _AssTraStartDialogState();
 
-  DurationInput inputDurationInRace = DurationInput(initSeconds: 60, buttonColor: Colors.black, minSeconds: 0, maxSeconds: 60);
-  IntegerInput inputIntegerQuestsInMatch = IntegerInput(magnitude: 1, initValue: 1, buttonColor: Colors.black, minValue: 0, maxValue: 1);
+  // the inputs are built again with every click in the dialog, so the values chosen are kept here
+  late int secondsInRace;
+  late int questsInMatch;
 
   @override
   void initState() {
     super.initState();
+    secondsInRace = appRuntimeData.lastValueSetting.getLastNumberOfSecondsToPlayInRace();
+    questsInMatch = appRuntimeData.lastValueSetting.getLastNumberOfQuestsToPlayInMatch();
     widget.choicesComplete = areChoicesComplete();
   }
 
   @override
   Widget build(BuildContext context) {
-    inputDurationInRace = DurationInput(initSeconds: appRuntimeData.lastValueSetting.getLastNumberOfSecondsToPlayInRace(),
-                                        buttonColor: Theme.of(context).colorScheme.secondary,
-                                        minSeconds: minSecondsToPlayAllowed, maxSeconds: maxSecondsToPlayAllowed);
-    inputIntegerQuestsInMatch = IntegerInput(initValue: appRuntimeData.lastValueSetting.getLastNumberOfQuestsToPlayInMatch(),
-                                             magnitude: 3, buttonColor: Theme.of(context).colorScheme.secondary, minValue: 1, maxValue: maxQuestToPlayAllowed);
-
     return Scaffold(
         appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: true),
         body: getInternalScaffold()
@@ -99,7 +97,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
 
   /// the associations of the knowledge field, in recent errors mode its recent errors (one per key and direction)
   int countAssociations(KnowledgeField knowledgeField) {
-    if (widget.recentErrorsMode) return appRuntimeData.getRecentErrors(knowledgeField.getName()).length;
+    if (widget.recentErrorsMode) return appRuntimeData.getRecentErrors(knowledgeField.id).length;
     return knowledgeField.keyValuePairs.length;
   }
 
@@ -264,7 +262,9 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
                              child: const SizedBox(height: 10)
                   ),
                   Visibility(visible: widget.matchButtonPressed && widget.playingButtonPressed ? true : false,
-                             child: inputIntegerQuestsInMatch
+                             child: IntegerInput(initValue: questsInMatch, magnitude: 3, buttonColor: Theme.of(context).colorScheme.secondary,
+                                                 minValue: 1, maxValue: maxQuestToPlayAllowed,
+                                                 onChanged: (value) => questsInMatch = value)
                   ),
 
                   // fourth choice b
@@ -279,7 +279,9 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
                       child: const SizedBox(height: 10)
                   ),
                   Visibility(visible: widget.raceButtonPressed && widget.playingButtonPressed ? true : false,
-                      child: inputDurationInRace
+                      child: DurationInput(initSeconds: secondsInRace, buttonColor: Theme.of(context).colorScheme.secondary,
+                                           minSeconds: minSecondsToPlayAllowed, maxSeconds: maxSecondsToPlayAllowed,
+                                           onChanged: (seconds) => secondsInRace = seconds)
                   ),
 
                   // Bottom Line
@@ -419,10 +421,10 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
       int duration = -1;
       if (widget.matchButtonPressed) {
         playingMode = PlayingMode.match;
-        duration = inputIntegerQuestsInMatch.getValue();
+        duration = questsInMatch;
       } else {
         playingMode = PlayingMode.race;
-        duration = inputDurationInRace.getSeconds();
+        duration = secondsInRace;
       }
       execConfig = PlayingConfig(directionMode, playingMode, duration);
     } else {
@@ -440,10 +442,11 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
 
     updateLastSettings();
 
+    var session = ExecutionSession(appRuntimeData, knowledgeFields: widget.knowledgeFields, execConfig: execConfig,
+                                   recentErrorsMode: widget.recentErrorsMode);
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => AssTraExecutionView(knowledgeFields: widget.knowledgeFields, execConfig: execConfig,
-                                                                  recentErrorsMode: widget.recentErrorsMode)),
+      MaterialPageRoute(builder: (context) => AssTraExecutionView(session: session)),
     );
   }
 
@@ -452,10 +455,10 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
       var knowledgeField = widget.knowledgeFields.elementAt(0);
 
       var list = appRuntimeData.lastValueSetting.getLastKnowledgeUsageOrderAsList();
-      if (list.contains(knowledgeField.getName())) {
-        list.remove(knowledgeField.getName());
+      if (list.contains(knowledgeField.id)) {
+        list.remove(knowledgeField.id);
       }
-      String order = knowledgeField.getName() + toListSeparator + AssTraStringUtil.listToString(list, toListSeparator);
+      String order = knowledgeField.id + toListSeparator + AssTraStringUtil.listToString(list, toListSeparator);
       appRuntimeData.lastValueSetting.setLastKnowledgeUsageOrder(order);
     }
   }
@@ -486,8 +489,8 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
   void updateLastSettings() {
     updateLastChoices();
     updateLastUsageOrder();
-    appRuntimeData.lastValueSetting.setLastNumberOfSecondsToPlayInRace(inputDurationInRace.getSeconds().toString());
-    appRuntimeData.lastValueSetting.setLastNumberOfQuestsToPlayInMatch(inputIntegerQuestsInMatch.getValue().toString());
+    appRuntimeData.lastValueSetting.setLastNumberOfSecondsToPlayInRace(secondsInRace.toString());
+    appRuntimeData.lastValueSetting.setLastNumberOfQuestsToPlayInMatch(questsInMatch.toString());
     appRuntimeData.saveLastValueSetting(appRuntimeData.lastValueSetting);
   }
 

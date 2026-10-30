@@ -10,11 +10,13 @@ class DurationInput extends StatefulWidget {
   final Color buttonColor;
   final int minSeconds;
   final int maxSeconds;
+  /// called with the new duration whenever it is changed by a button
+  final ValueChanged<int>? onChanged;
 
   int seconds = 0;
 
   DurationInput( {required this.initSeconds, required this.buttonColor,
-                  required this.minSeconds, required this.maxSeconds, super.key}) {
+                  required this.minSeconds, required this.maxSeconds, this.onChanged, super.key}) {
     seconds = initSeconds;
   }
 
@@ -68,6 +70,7 @@ class _DurationInputState extends State<DurationInput> {
 
   addToSeconds(int addSeconds) {
     widget.seconds = (widget.seconds + addSeconds).clamp(widget.minSeconds, widget.maxSeconds);
+    widget.onChanged?.call(widget.seconds);
     setState((){});
   }
 }

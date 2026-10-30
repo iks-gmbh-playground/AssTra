@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/text.main.dart';
@@ -22,15 +24,28 @@ class KnowledgeField {
   late String type;
   @HiveField(6)
   final Map<String,String> keyValuePairs = {};
+  /// What identifies the knowledge field: all persisted data refers to it (learned state, errors, hall of fame, usage order).
+  /// The name is for display only, it may be equal for knowledge fields of different areas and is free to change.
+  @HiveField(7)
+  final String id;
   /// import only, not persisted: all lines of the import file, a key with several values and a value with several keys found in it
   final List<MapEntry<String,String>> importedPairs = [];
   String importFileName = '';
   MapEntry<String, Set<String>>? ambiguousKeyExample;
   MapEntry<String, Set<String>>? ambiguousValueExample;
 
-  KnowledgeField(this.knowledgeArea, this.keyName, this.valueName, this.type, this.questionTemplateForward, this.questionTemplateBackwards);
+  /// [id]: of an existing knowledge field (persisted, or a copy of it), a new one gets a new id
+  KnowledgeField(this.knowledgeArea, this.keyName, this.valueName, this.type, this.questionTemplateForward, this.questionTemplateBackwards, {String? id})
+      : id = id ?? newId();
 
-  KnowledgeField.empty() {
+  /// letters and digits only: the id is used inside persisted property strings and as a box key
+  static String newId() {
+    var random = Random.secure();
+    String part() => random.nextInt(1 << 32).toRadixString(16).padLeft(8, '0');
+    return 'f${part()}${part()}';
+  }
+
+  KnowledgeField.empty() : id = newId() {
     knowledgeArea = '';
     keyName = '';
     valueName = '';
@@ -60,7 +75,7 @@ class KnowledgeField {
     return "$key - ${keyValuePairs[key]!}";
   }
 
-  KnowledgeField.formString(String s) {
+  KnowledgeField.formString(String s) : id = newId() {
     List<String> lines = AssTraStringUtil.stringToList(s, "\n");
     knowledgeArea = lines.elementAt(0).trim();
     List<String> splitResult = toKeyValuePair(lines.elementAt(1));
@@ -154,8 +169,14 @@ class KnowledgeField {
     keyValuePairs.addEntries({key:value}.entries);
   }
 
+  /// for display, see [id]
   String getName() {
     return '$keyName - $valueName';
+  }
+
+  /// the same knowledge field by content: area and names, an import of it replaces the one already known
+  bool hasSameNameAs(KnowledgeField other) {
+    return knowledgeArea == other.knowledgeArea && keyName == other.keyName && valueName == other.valueName;
   }
 
   IconData getIcon() {
@@ -293,7 +314,7 @@ class KnowledgeField {
 
 class AssociationsLearned {
   static const String mapSeparator = "###";
-  // for each KnowledgeFieldName list of key-values-pairs that are already learned
+  // for each knowledge field id the keys of the associations that are already learned
   Map<String, List<String>> forwardsLearned = {};
   Map<String, List<String>> backwardsLearned = {};
 
@@ -311,16 +332,16 @@ class AssociationsLearned {
            AssTraStringUtil.mapWithStringListToString(backwardsLearned, keyValueSeparator, propertySeparator, toListSeparator);
   }
 
-  List<String> getForwardLearnedAssociations(String knowledgeFieldName) {
-    List<String>? toReturn = forwardsLearned[knowledgeFieldName];
+  List<String> getForwardLearnedAssociations(String knowledgeFieldId) {
+    List<String>? toReturn = forwardsLearned[knowledgeFieldId];
     if (toReturn == null) {
       return List.empty();
     }
     return toReturn;
   }
 
-  List<String> getBackwardLearnedAssociations(String knowledgeFieldName) {
-    List<String>? toReturn = backwardsLearned[knowledgeFieldName];
+  List<String> getBackwardLearnedAssociations(String knowledgeFieldId) {
+    List<String>? toReturn = backwardsLearned[knowledgeFieldId];
     if (toReturn == null) {
       return List.empty();
     }

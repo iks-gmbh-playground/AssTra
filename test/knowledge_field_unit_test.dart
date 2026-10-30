@@ -2,7 +2,7 @@ import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
 import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/do.main.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:asstra/common/asstra.constants.dart';
 

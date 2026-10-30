@@ -5,7 +5,7 @@ import '../2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import '../do.main.dart';
 
 class QuestData {
-  final String knowledgeFieldName;
+  final String knowledgeFieldId;
   final String question;
   final String questKey;
   final List<String> possibleAnswers = List.empty(growable: true);
@@ -18,7 +18,7 @@ class QuestData {
   final List<String> correctAnswers = List.empty(growable: true);
   String? actualAnswer;
 
-  QuestData(this.knowledgeFieldName, this.question, this.questKey,
+  QuestData(this.knowledgeFieldId, this.question, this.questKey,
             List<String> possibleAnswers, this.correctAnswer,
             this.directionReversed, {List<String>? associationKeys, List<String>? correctAnswers})
   {
@@ -29,25 +29,25 @@ class QuestData {
 
   @override
   String toString() {
-    return 'QuestData{knowledgeFieldName: $knowledgeFieldName, question: $question, questKey: $questKey, possibleAnswers: $possibleAnswers, correctAnswer: $correctAnswer, directionReversed: $directionReversed, associationKeys: $associationKeys, correctAnswers: $correctAnswers, actualAnswer: $actualAnswer}';
+    return 'QuestData{knowledgeFieldId: $knowledgeFieldId, question: $question, questKey: $questKey, possibleAnswers: $possibleAnswers, correctAnswer: $correctAnswer, directionReversed: $directionReversed, associationKeys: $associationKeys, correctAnswers: $correctAnswers, actualAnswer: $actualAnswer}';
   }
 }
 
 /// An association answered wrong in one direction, always listed in forward orientation (key and value as in the knowledge field).
 class WrongAssociation {
-  final String knowledgeFieldName;
+  final String knowledgeFieldId;
   final String key;
   final String value;
   /// asked backwards: the value was asked and the key was the answer
   final bool reversed;
 
-  WrongAssociation(this.knowledgeFieldName, this.key, this.value, {this.reversed = false});
+  WrongAssociation(this.knowledgeFieldId, this.key, this.value, {this.reversed = false});
 
   RecentErrorId get id => (key: key, reversed: reversed);
 
   @override
   String toString() {
-    return 'WrongAssociation{knowledgeFieldName: $knowledgeFieldName, key: $key, value: $value, reversed: $reversed}';
+    return 'WrongAssociation{knowledgeFieldId: $knowledgeFieldId, key: $key, value: $value, reversed: $reversed}';
   }
 }
 

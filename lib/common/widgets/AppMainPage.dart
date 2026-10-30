@@ -1,12 +1,15 @@
 
 import 'package:asstra/common/widgets/WaitStateWidget.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
 import '../asstra.constants.dart';
 import '../utils/asstra.util.string.dart';
 import 'AssTraAppBar.dart';
+
+/// the main page of the running app, set when the app starts; views go back to it with [AppMainPage.getDefaultPage]
+late AppMainPage appMainPage;
 
 class AppMainPage extends StatefulWidget {
   final String title;

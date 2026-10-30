@@ -6,7 +6,8 @@ import 'package:asstra/2.manage.knowledge.base/view.viewKnowledgeField.dart';
 import 'package:asstra/common/utils/asstra.util.io.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/common/widgets/AssTraAppBar.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
+import 'package:asstra/common/widgets/AppMainPage.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
@@ -212,6 +213,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
         future: future,
         targetWidget: appMainPage.getDefaultPage(),
         aCallBackFunction: (value) {
+          if (value == "") return; // cancelled in the file dialog or saving failed: nothing was exported
           WidgetsBinding.instance.addPostFrameCallback((_){
             AssTraDialogUtil.showInfoBox(context, textExportOkDialogTitle, textExportOkDialogMessage.replaceFirst('<XY>', filename));
           });
@@ -223,7 +225,10 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
     AssTraDialogUtil.showDecisionBox(context, textDeleteQuestionDialogTitle, 'Knowledge Field *${knowledgeField?.getName()}*').then((ok) {
       if (!context.mounted) return;
       if (ok) {
-        appRuntimeData.deleteKnowledgeField(knowledgeField!.getName(), context, true);
+        var name = knowledgeField!.getName();
+        appRuntimeData.deleteKnowledgeField(knowledgeField.id).then((_) {
+          if (context.mounted) AssTraDialogUtil.showInfoBox(context, "Note", "Knowledge field *$name* has been deleted.");
+        });
         Navigator.push(context, MaterialPageRoute(builder: (context) => appMainPage.getDefaultPage()));
       }
     });

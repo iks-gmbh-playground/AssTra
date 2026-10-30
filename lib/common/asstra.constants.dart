@@ -19,6 +19,9 @@ const dbBoxNameProperties = 'AssTraProperties';
 const dbEntryConfig = "Configuration";
 const dbEntryLastValueSettings = "LastValuesUsed";
 const dbEntryEndlessQuiz = "EndlessQuiz";
+/// version of the persisted data, see AssTraDbInit.migrate: missing = 1, 2 = everything refers to knowledge fields by their id
+const dbEntryDataVersion = "DataVersion";
+const dbDataVersionFieldIds = 2;
 
 const iksLogo = Image(image: AssetImage('assets/IKSLogo.png'));
 const iksLogoOhneSchrift = Image(image: AssetImage('assets/IKS.png'));

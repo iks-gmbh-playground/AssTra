@@ -4,7 +4,7 @@ import 'package:asstra/4.view.hall.of.fame/view.halloffame.newentry.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/common/widgets/AssTraAppBar.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:flutter/material.dart';
 
 import '../1.library.train.and.play/do.train_and_play.dart';
@@ -13,11 +13,12 @@ import '../text.main.dart';
 
 /// Entry point for all subviews of this component
 class AssTraHallOfFameView extends StatefulWidget {
-  final String highScoreListName;
+  /// the id of a knowledge field or the name of a knowledge area, empty: choose a list
+  final String highScoreListKey;
   final String newEntryFor;
   final ExecResult execResult;
 
-  const AssTraHallOfFameView( {required this.highScoreListName,
+  const AssTraHallOfFameView( {required this.highScoreListKey,
                                required this.newEntryFor,
                                required this.execResult,
                                super.key});
@@ -27,31 +28,34 @@ class AssTraHallOfFameView extends StatefulWidget {
 }
 
 class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
+  /// the keys of the lists with entries: ids of knowledge fields, names of knowledge areas
   List<String> highScoreListList = List.empty(growable: true);
   List<String> currentDisplayList = List.empty(growable: true);
 
   _AssTraHallOfFameViewState();
 
+  String titleOf(String highScoreListKey) => appRuntimeData.hallOfFameListTitle(highScoreListKey);
+
   /// Evaluated on every (re-)opening, because the page widget itself is created only once at app start.
   @override
   void initState() {
     super.initState();
-    var fieldList = appRuntimeData.getAllKnowledgeFields().map((field) => field.getName()).toList(growable: true);
+    var fieldList = appRuntimeData.getAllKnowledgeFields().map((field) => field.id).toList(growable: true);
     highScoreListList.addAll(fieldList);
     highScoreListList.addAll(appRuntimeData.getKnowledgeAreas());
-    highScoreListList.removeWhere((name) => appRuntimeData.appHallOfFameData[name]?.isNotEmpty != true);
-    AssTraStringUtil.abcSort(highScoreListList);
+    highScoreListList.removeWhere((key) => appRuntimeData.appHallOfFameData[key]?.isNotEmpty != true);
+    highScoreListList.sort((a, b) => AssTraStringUtil.abcCompare(titleOf(a), titleOf(b)));
     currentDisplayList.addAll(highScoreListList);
   }
 
   @override
   Widget build(BuildContext context) {
     Widget internalScaffhold;
-    if (widget.highScoreListName != '') {
+    if (widget.highScoreListKey != '') {
       if (widget.newEntryFor == '') {
         internalScaffhold = AssTraHallOfFameNewEntryView(execResult: widget.execResult);
       } else {
-        internalScaffhold = AssTraHallOfFameHighScoreView(highScoreListName: widget.highScoreListName, withBackButton: true);
+        internalScaffhold = AssTraHallOfFameHighScoreView(highScoreListKey: widget.highScoreListKey, withBackButton: true);
       }
     } else {
       internalScaffhold = getInternalScaffoldChooseKnowledgeField(context);
@@ -113,7 +117,7 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
                                 Expanded(child: Center(
-                                    child: Text(currentDisplayList.elementAt(index),
+                                    child: Text(titleOf(currentDisplayList.elementAt(index)),
                                         overflow: TextOverflow.ellipsis,
                                         style: standardTextStyle))),
                               ],
@@ -127,10 +131,10 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
     );
   }
 
-  void onChangedPressed(BuildContext context, String highScoreListName) {
+  void onChangedPressed(BuildContext context, String highScoreListKey) {
     Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => AssTraHallOfFameHighScoreView(highScoreListName: highScoreListName, withBackButton: true))
+        MaterialPageRoute(builder: (context) => AssTraHallOfFameHighScoreView(highScoreListKey: highScoreListKey, withBackButton: true))
     );
   }
 
@@ -139,7 +143,7 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
     if (value.trim().isEmpty) {
       currentDisplayList.addAll(highScoreListList);
     } else {
-      var matches = highScoreListList.where((e) => e.contains(value)).toList();
+      var matches = highScoreListList.where((key) => titleOf(key).contains(value)).toList();
       currentDisplayList.addAll(matches);
     }
     setState(() {});

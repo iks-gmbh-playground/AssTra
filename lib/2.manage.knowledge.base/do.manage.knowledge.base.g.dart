@@ -23,6 +23,8 @@ class KnowledgeFieldAdapter extends TypeAdapter<KnowledgeField> {
       fields[5] as String,
       fields[1] as String,
       fields[2] as String,
+      // knowledge fields saved before the ids were introduced have none: they get a new one, which the migration saves
+      id: fields[7] as String?,
     );
     fields[6].forEach((key,value) => toReturn.addKeyValuePair(key,value));
     return toReturn;
@@ -31,7 +33,7 @@ class KnowledgeFieldAdapter extends TypeAdapter<KnowledgeField> {
   @override
   void write(BinaryWriter writer, KnowledgeField obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.knowledgeArea)
       ..writeByte(1)
@@ -45,7 +47,9 @@ class KnowledgeFieldAdapter extends TypeAdapter<KnowledgeField> {
       ..writeByte(5)
       ..write(obj.type)
       ..writeByte(6)
-      ..write(obj.keyValuePairs);
+      ..write(obj.keyValuePairs)
+      ..writeByte(7)
+      ..write(obj.id);
   }
 
   @override

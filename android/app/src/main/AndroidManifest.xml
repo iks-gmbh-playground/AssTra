@@ -1,9 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <!-- android 11: <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" /> -->
+    <!-- no storage permissions: export and import use the system file dialogs -->
     <application
-        android:requestLegacyExternalStorage="true"
         android:label="AssTra"
         android:icon="@mipmap/launcher_icon">
         <activity

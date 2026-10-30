@@ -8,7 +8,7 @@ import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
 import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/do.main.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -29,6 +29,9 @@ void main() {
   setUp(() {
     createTestAppRuntimeData();
   });
+
+  /// the knowledge field with the name shown in the lists
+  KnowledgeField fieldNamed(String name) => appRuntimeData.knowledgeFields.firstWhere((field) => field.getName() == name);
 
   /// the headline of the field list of an area: the area name in quotes (bold, so a rich text)
   Finder areaHeadline(String area) => find.text('"$area":', findRichText: true);
@@ -110,6 +113,168 @@ void main() {
       expect(startDialog.knowledgeFields.map((field) => field.getName()).toSet(),
              {'physicist - discovery', 'quantity - unit', 'name - formula'});
       expect(find.text(textLibraryListKnowledgeFieldOfArea), findsNothing);
+    });
+  });
+
+  group('search and sort of the area overview', () {
+    // more areas than the search row needs, in the order the knowledge fields are stored
+    const physics = 'Physics (3)';
+    const chemistry = 'Chemistry (2)';
+    const geography = 'Geography (2)';
+    const zoology = 'Zoology (1)';
+    const astronomy = 'Astronomy (1)';
+    const biology = 'Biology (1)';
+    const art = 'art (1)';
+    const allAreas = [physics, chemistry, geography, zoology, astronomy, biology, art];
+
+    setUp(() {
+      for (var area in ['Zoology', 'Astronomy', 'Biology', 'art']) {
+        appRuntimeData.knowledgeFields.add(KnowledgeField(area, 'thing', 'property', KnowledgeFieldType.oneWay.name, '', ''));
+      }
+    });
+
+    /// the areas shown, top to bottom
+    List<String> shownAreas(WidgetTester tester) {
+      var shown = allAreas.where((area) => find.text(area).evaluate().isNotEmpty).toList();
+      shown.sort((a, b) => tester.getTopLeft(find.text(a)).dy.compareTo(tester.getTopLeft(find.text(b)).dy));
+      return shown;
+    }
+
+    Future<void> search(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextFormField), text);
+      await tester.pump();
+    }
+
+    Future<void> tapSort(WidgetTester tester) async {
+      await tester.tap(find.byWidgetPredicate((widget) => widget is Icon
+          && [standardSortIcon, abcSortIcon, zxySortIcon].contains(widget.icon)));
+      await tester.pump();
+    }
+
+    testWidgets('all areas are shown in the order of the knowledge fields to begin with', (tester) async {
+      await pumpLibrary(tester);
+      expect(find.byIcon(searchIcon), findsOneWidget);
+      expect(find.byIcon(standardSortIcon), findsOneWidget);
+      expect(shownAreas(tester), allAreas);
+    });
+
+    testWidgets('the search shows the areas which contain the text, upper and lower case letters are equal', (tester) async {
+      await pumpLibrary(tester);
+
+      await search(tester, 'PH');
+      expect(shownAreas(tester), [physics, geography]);
+
+      await search(tester, 'zoo');
+      expect(shownAreas(tester), [zoology]);
+
+      await search(tester, 'nothing like this');
+      expect(shownAreas(tester), isEmpty);
+    });
+
+    testWidgets('an empty search shows all areas again', (tester) async {
+      await pumpLibrary(tester);
+      await search(tester, 'ph');
+      expect(shownAreas(tester), hasLength(2));
+
+      await search(tester, '');
+      expect(shownAreas(tester), allAreas);
+      await search(tester, 'ph');
+      await search(tester, '   ');
+      expect(shownAreas(tester), allAreas);
+    });
+
+    testWidgets('the sort button cycles through a to z, z to a and the original order', (tester) async {
+      await pumpLibrary(tester);
+
+      await tapSort(tester);
+      expect(find.byIcon(abcSortIcon), findsOneWidget);
+      // upper and lower case letters are equal
+      expect(shownAreas(tester), [art, astronomy, biology, chemistry, geography, physics, zoology]);
+
+      await tapSort(tester);
+      expect(find.byIcon(zxySortIcon), findsOneWidget);
+      expect(shownAreas(tester), [zoology, physics, geography, chemistry, biology, astronomy, art]);
+
+      await tapSort(tester);
+      expect(find.byIcon(standardSortIcon), findsOneWidget);
+      expect(shownAreas(tester), allAreas);
+    });
+
+    testWidgets('search and sort work together', (tester) async {
+      await pumpLibrary(tester);
+      await search(tester, 'ph');
+
+      await tapSort(tester);
+      expect(shownAreas(tester), [geography, physics]);
+      await tapSort(tester);
+      expect(shownAreas(tester), [physics, geography]);
+
+      // the order is kept while the search changes
+      await search(tester, 'o');
+      expect(shownAreas(tester), [zoology, geography, biology, astronomy]);
+    });
+
+    testWidgets('search and sort are kept when the list mode is switched', (tester) async {
+      await pumpLibrary(tester);
+      await search(tester, 'ph');
+      await tapSort(tester);
+
+      await tester.tap(find.byIcon(libraryFilterAreaIcon));
+      await tester.pump();
+      expect(find.text(textLibraryListKnowledgeField), findsOneWidget);
+      await tester.tap(find.byIcon(libraryFilterFieldIcon));
+      await tester.pump();
+
+      expect(find.text('ph'), findsOneWidget); // in the search field
+      expect(find.byIcon(abcSortIcon), findsOneWidget);
+      expect(shownAreas(tester), [geography, physics]);
+    });
+
+    testWidgets('a knowledge area which is found can be chosen', (tester) async {
+      await pumpLibrary(tester);
+      await search(tester, 'astro');
+
+      await tester.tap(find.text(astronomy));
+      await tester.pump();
+      expect(areaHeadline('Astronomy'), findsOneWidget);
+    });
+
+    testWidgets('the area "Recent Errors" stays on top in every order, the search treats it like any other area', (tester) async {
+      var field = fieldNamed('country - capital');
+      for (var i = 0; i < 4; i++) {
+        field.addKeyValuePair('key $i', 'value $i');
+        appRuntimeData.recentErrors.putIfAbsent(field.id, () => []).add((key: 'key $i', reversed: false));
+      }
+      var recentErrors = '$textLibraryRecentErrorsArea (1)';
+      await pumpLibrary(tester);
+      expect(tester.getTopLeft(find.text(recentErrors)).dy, lessThan(tester.getTopLeft(find.text(physics)).dy));
+
+      for (var i = 0; i < 2; i++) {
+        await tapSort(tester);
+        for (var area in allAreas) {
+          expect(tester.getTopLeft(find.text(recentErrors)).dy, lessThan(tester.getTopLeft(find.text(area)).dy), reason: area);
+        }
+      }
+
+      await search(tester, 'ph');
+      expect(find.text(recentErrors), findsNothing);
+      await search(tester, 'recent');
+      expect(find.text(recentErrors), findsOneWidget);
+      expect(shownAreas(tester), isEmpty);
+    });
+
+    testWidgets('a search text which cannot be seen anymore does not filter', (tester) async {
+      var library = await pumpLibrary(tester);
+      await search(tester, 'ph');
+      expect(shownAreas(tester), hasLength(2));
+
+      // too few areas remain for the search row
+      appRuntimeData.knowledgeFields.removeWhere((field) => ['Zoology', 'Astronomy', 'Biology', 'art'].contains(field.knowledgeArea));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(home: library));
+
+      expect(find.byIcon(searchIcon), findsNothing);
+      expect(shownAreas(tester), [physics, chemistry, geography]);
     });
   });
 
@@ -233,10 +398,10 @@ void main() {
   group('recent errors', () {
     /// adds [number] associations to the knowledge field, all of them answered wrong
     void addRecentErrors(String knowledgeFieldName, int number) {
-      var field = appRuntimeData.getKnowledgeField(knowledgeFieldName);
+      var field = fieldNamed(knowledgeFieldName);
       for (var i = 0; i < number; i++) {
         field.addKeyValuePair('key $i', 'value $i');
-        appRuntimeData.recentErrors.putIfAbsent(knowledgeFieldName, () => []).add((key: 'key $i', reversed: false));
+        appRuntimeData.recentErrors.putIfAbsent(field.id, () => []).add((key: 'key $i', reversed: false));
       }
     }
 
@@ -258,7 +423,7 @@ void main() {
 
     testWidgets('recent errors of deleted associations are not counted', (WidgetTester tester) async {
       addRecentErrors('country - capital', 4);
-      appRuntimeData.getKnowledgeField('country - capital').keyValuePairs.remove('key 0');
+      fieldNamed('country - capital').keyValuePairs.remove('key 0');
       await pumpLibrary(tester);
       expect(find.textContaining(textLibraryRecentErrorsArea), findsNothing);
     });
@@ -285,7 +450,7 @@ void main() {
     testWidgets('choosing the area as a whole opens the start dialog for all fields reduced to their recent errors', (WidgetTester tester) async {
       addRecentErrors('country - capital', 4);
       addRecentErrors('element - symbol', 1);
-      appRuntimeData.getKnowledgeField('element - symbol').addKeyValuePair('no error', 'value');
+      fieldNamed('element - symbol').addKeyValuePair('no error', 'value');
       await pumpLibrary(tester);
 
       await tapModeButton(tester, textLibraryAreaChooseAsWhole);
@@ -332,6 +497,54 @@ void main() {
 
       var startDialog = tester.widget<AssTraStartDialog>(find.byType(AssTraStartDialog));
       expect(startDialog.knowledgeFields.map((field) => field.getName()), ['element - symbol']);
+    });
+  });
+
+  group('knowledge fields with the same name in different areas', () {
+    setUp(() {
+      appRuntimeData.knowledgeFields.add(KnowledgeField('Travel', 'country', 'capital', KnowledgeFieldType.twoWay.name, '', ''));
+    });
+
+    testWidgets('are listed both and the one which is tapped is chosen', (WidgetTester tester) async {
+      await pumpLibrary(tester);
+      await tester.tap(find.byIcon(libraryFilterAreaIcon));
+      await tester.pump();
+
+      expect(find.text('country - capital (0)'), findsNWidgets(2));
+
+      // each row starts with the first letters of its area
+      await tester.tap(find.ancestor(of: find.text('Tra'), matching: find.byType(InkWell)).first);
+      await tester.pumpAndSettle();
+
+      var startDialog = tester.widget<AssTraStartDialog>(find.byType(AssTraStartDialog));
+      expect(startDialog.knowledgeFields.single.knowledgeArea, 'Travel');
+      expect(startDialog.knowledgeFields.single.id, appRuntimeData.knowledgeFields.last.id);
+    });
+
+    testWidgets('of an area as a whole are the ones of this area only', (WidgetTester tester) async {
+      await pumpLibrary(tester);
+      await tapModeButton(tester, textLibraryAreaChooseAsWhole);
+      await tester.tap(find.text('Travel (1)'));
+      await tester.pumpAndSettle();
+
+      var startDialog = tester.widget<AssTraStartDialog>(find.byType(AssTraStartDialog));
+      expect(startDialog.knowledgeFields.map((field) => field.knowledgeArea), ['Travel']);
+    });
+
+    testWidgets('have their own recent errors', (WidgetTester tester) async {
+      var travel = appRuntimeData.knowledgeFields.last;
+      var geography = appRuntimeData.knowledgeFields.firstWhere((field) => field.knowledgeArea == 'Geography' && field.getName() == travel.getName());
+      for (var i = 0; i < 4; i++) {
+        travel.addKeyValuePair('key $i', 'value $i');
+        appRuntimeData.recentErrors.putIfAbsent(travel.id, () => []).add((key: 'key $i', reversed: false));
+      }
+      geography.addKeyValuePair('key 0', 'value 0');
+
+      expect(appRuntimeData.getRecentErrors(travel.id), hasLength(4));
+      expect(appRuntimeData.getRecentErrors(geography.id), isEmpty);
+      expect(appRuntimeData.getFieldIdsWithRecentErrors(0), [travel.id]);
+      await pumpLibrary(tester);
+      expect(find.text('$textLibraryRecentErrorsArea (1)'), findsOneWidget);
     });
   });
 }

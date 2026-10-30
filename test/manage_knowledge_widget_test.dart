@@ -8,9 +8,10 @@ import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
 import 'package:asstra/4.view.hall.of.fame/do.halloffame.dart';
 import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
+import 'package:asstra/common/widgets/AppMainPage.dart';
 import 'package:asstra/common/widgets/StringInput.dart';
 import 'package:asstra/do.main.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -216,6 +217,81 @@ void main() {
     });
   });
 
+
+  group('import of a knowledge field which is known already', () {
+    final okButton = find.widgetWithText(ElevatedButton, textMainOkButtonText);
+
+    /// 'Country - Continent' of the area 'Geography' is known and has learned associations
+    Future<KnowledgeField> pumpImportOf(WidgetTester tester, KnowledgeField imported) async {
+      var known = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([known]);
+      appRuntimeData.associationsLearned.forwardsLearned[known.id] = ['Peru'];
+      appMainPage = AppMainPage(title: 'AssTra', mainMenuTitle: 'Menu', mainMenuNames: const ['Library'],
+                                appPagesFuture: Future.value(<Widget>[const Text('main page')]));
+      await pumpView(tester, AssTraImportView(imported));
+      return known;
+    }
+
+    /// Saving runs on in the background, in several steps which need the real time of the file access each:
+    /// waits until [done], at most [maxSteps] steps.
+    Future<void> waitForSaving(WidgetTester tester, {bool Function()? done, int maxSteps = 10}) async {
+      for (var step = 0; step < maxSteps && !(done?.call() ?? false); step++) {
+        await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the same area and names replace it after a confirmation, its data is gone', (tester) async {
+      var known = await pumpImportOf(tester, fieldWithAmbiguousValues('Name a country in <>!'));
+      await tester.tap(okButton);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(textDialogOverwriteTitle), findsOneWidget);
+
+      await tester.tap(find.text('Yes, do it!'));
+      await waitForSaving(tester, maxSteps: 300, done: () => appRuntimeData.knowledgeFields.length == 1
+          && appRuntimeData.knowledgeFields.single.id != known.id
+          && appRuntimeData.associationsLearned.forwardsLearned[known.id] == null);
+      await waitForSaving(tester, done: () => appRuntimeData.knowledgeFields.length == 1 && appRuntimeData.knowledgeFields.single.id != known.id, maxSteps: 300);
+
+      expect(appRuntimeData.knowledgeFields, hasLength(1));
+      expect(appRuntimeData.knowledgeFields.single.getName(), 'Country - Continent');
+      expect(appRuntimeData.knowledgeFields.single.id, isNot(known.id));
+      expect(appRuntimeData.associationsLearned.forwardsLearned[known.id], isNull);
+      expect(find.text('main page'), findsOneWidget);
+    });
+
+    testWidgets('without the confirmation the known knowledge field stays', (tester) async {
+      var known = await pumpImportOf(tester, fieldWithAmbiguousValues('Name a country in <>!'));
+      await tester.tap(okButton);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('No, cancel.'));
+      await tester.pumpAndSettle();
+      await waitForSaving(tester);
+
+      expect(appRuntimeData.knowledgeFields, [known]);
+      expect(appRuntimeData.associationsLearned.forwardsLearned[known.id], ['Peru']);
+      expect(find.text('main page'), findsOneWidget);
+    });
+
+    testWidgets('the same names in another area are a knowledge field of its own, nothing is replaced', (tester) async {
+      var imported = KnowledgeField.formString('Atlas\nCountry # Continent\nOn which continent is <>?\nName a country in <>!\n'
+          'Chile # Südamerika\nIsland # Europa\nChina # Asien\nJapan # Asien\nKenia # Afrika');
+      var known = await pumpImportOf(tester, imported);
+      await tester.tap(okButton);
+      await tester.pumpAndSettle();
+      await waitForSaving(tester);
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(appRuntimeData.knowledgeFields, hasLength(2));
+      expect(appRuntimeData.knowledgeFields.map((field) => field.getName()).toSet(), {'Country - Continent'});
+      expect(appRuntimeData.knowledgeFields.map((field) => field.knowledgeArea).toSet(), {'Geography', 'Atlas'});
+      expect(appRuntimeData.knowledgeFields.map((field) => field.id).toSet(), hasLength(2));
+      expect(appRuntimeData.knowledgeFields.first, same(known));
+      expect(appRuntimeData.associationsLearned.forwardsLearned[known.id], ['Peru']);
+    });
+  });
   group('knowledge field view', () {
     testWidgets('the type button switches the type of the knowledge field', (tester) async {
       var field = fieldWithAmbiguousValues('');
@@ -299,7 +375,7 @@ void main() {
     testWidgets('changing the key of an association keeps the position and forgets the learned state of the old key', (tester) async {
       var field = fieldWithAmbiguousValues('Name a country in <>!');
       initRuntimeData([field]);
-      appRuntimeData.associationsLearned.forwardsLearned[field.getName()] = ['Peru'];
+      appRuntimeData.associationsLearned.forwardsLearned[field.id] = ['Peru'];
       await pumpView(tester, AssTraViewKnowledgeFieldView(field));
 
       await tester.tap(find.text('Peru'));
@@ -311,7 +387,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(field.keyValuePairs.keys.toList(), ['Brasilien', 'Chile', 'Island', 'China', 'Japan']);
-      expect(appRuntimeData.associationsLearned.forwardsLearned[field.getName()] ?? [], isNot(contains('Peru')));
+      expect(appRuntimeData.associationsLearned.forwardsLearned[field.id] ?? [], isNot(contains('Peru')));
     });
 
     testWidgets('cancel leaves the edit page without a change', (tester) async {

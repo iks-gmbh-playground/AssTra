@@ -1,5 +1,5 @@
 import 'package:asstra/common/asstra.constants.dart';
-import 'package:asstra/main.dart';
+import 'package:asstra/app.runtime.dart';
 import 'package:flutter/material.dart';
 
 import '../../2.manage.knowledge.base/do.manage.knowledge.base.dart';
@@ -13,25 +13,26 @@ class KnowledgeFieldSelection extends StatefulWidget {
   final Text headline;
   /// if set, only the knowledge fields of this knowledge area can be selected
   final String? knowledgeArea;
-  /// if set, only the knowledge fields named by this function can be selected (overrules [knowledgeArea])
-  final List<String> Function()? selectableNames;
-  /// if set, the number shown behind each name, otherwise the number of its associations
-  final int Function(String knowledgeFieldName)? displayedCount;
+  /// if set, only the knowledge fields with the ids given by this function can be selected (overrules [knowledgeArea])
+  final List<String> Function()? selectableIds;
+  /// if set, the number shown behind each name (the argument is the id of the knowledge field), otherwise the number of its associations
+  final int Function(String knowledgeFieldId)? displayedCount;
+  /// the ids of the knowledge fields shown
   final List<String> knowledgeFieldsToDisplay = List.empty(growable: true);
   SortMode sortMode = SortMode.standard;
   Row headRow = noRow;
 
   KnowledgeFieldSelection({super.key, required this.onSelect, required this.headline, this.knowledgeArea,
-                           this.selectableNames, this.displayedCount, headRow}) {
+                           this.selectableIds, this.displayedCount, headRow}) {
     if (headRow != null) this.headRow = headRow;
-    knowledgeFieldsToDisplay.addAll(getSelectableNames());
+    knowledgeFieldsToDisplay.addAll(getSelectableIds());
   }
 
-  List<String> getSelectableNames() {
-    if (selectableNames != null) return selectableNames!();
+  List<String> getSelectableIds() {
+    if (selectableIds != null) return selectableIds!();
     var area = knowledgeArea;
-    if (area == null) return appRuntimeData.knowledgeFields.map((kf) => kf.getName()).toList();
-    return appRuntimeData.getKnowledgeFieldNames(area);
+    if (area == null) return appRuntimeData.knowledgeFields.map((kf) => kf.id).toList();
+    return appRuntimeData.getKnowledgeFieldIds(area);
   }
 
   @override
@@ -44,12 +45,12 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
 
   @override
   Widget build(BuildContext context) {
-    bool showSearchField = widget.getSelectableNames().length > appRuntimeData.appConfigData.getMinListSizeToShowSearchField();
+    bool showSearchField = widget.getSelectableIds().length > appRuntimeData.appConfigData.getMinListSizeToShowSearchField();
 
     if (widget.sortMode == SortMode.zxy) {
-      widget.knowledgeFieldsToDisplay.sort((a, b) => a.compareTo(b));
+      widget.knowledgeFieldsToDisplay.sort((a, b) => getNameOf(a).compareTo(getNameOf(b)));
     } else if (widget.sortMode == SortMode.abc) {
-      widget.knowledgeFieldsToDisplay.sort((a, b) => b.compareTo(a));
+      widget.knowledgeFieldsToDisplay.sort((a, b) => getNameOf(b).compareTo(getNameOf(a)));
     } else {
       widget.knowledgeFieldsToDisplay.sort((a, b) => getUsageIndexOf(a).compareTo(getUsageIndexOf(b)));
     }
@@ -106,7 +107,7 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
                           Center(child: Text(appRuntimeData.getKnowledgeField(widget.knowledgeFieldsToDisplay.elementAt(index)).knowledgeArea.substring(0,3))),
                           const Center(child: Text(' ', style: standardTextStyle)),
                           Expanded(child: Center(
-                              child: Text("${widget.knowledgeFieldsToDisplay[index]} (${getDisplayedCount(widget.knowledgeFieldsToDisplay[index])})",
+                              child: Text("${getNameOf(widget.knowledgeFieldsToDisplay[index])} (${getDisplayedCount(widget.knowledgeFieldsToDisplay[index])})",
                                           overflow: TextOverflow.ellipsis,
                                           style: standardTextStyle))),
                           const Center(child: Text(' ', style: standardTextStyle)),
@@ -123,9 +124,9 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
   applySearchFilter(value, BuildContext context) {
     widget.knowledgeFieldsToDisplay.clear();
     if (value.trim().isEmpty) {
-      widget.knowledgeFieldsToDisplay.addAll(widget.getSelectableNames());
+      widget.knowledgeFieldsToDisplay.addAll(widget.getSelectableIds());
     } else {
-      var matches = widget.getSelectableNames().where((e) => e.contains(value)).toList();
+      var matches = widget.getSelectableIds().where((id) => getNameOf(id).contains(value)).toList();
       widget.knowledgeFieldsToDisplay.addAll(matches);
     }
     setState(() {});
@@ -149,12 +150,14 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
     return const Icon(standardSortIcon, size: 44);
   }
 
-  int getDisplayedCount(String knowledgeFieldName) {
-    if (widget.displayedCount != null) return widget.displayedCount!(knowledgeFieldName);
-    return appRuntimeData.getKnowledgeField(knowledgeFieldName).keyValuePairs.length;
+  String getNameOf(String knowledgeFieldId) => appRuntimeData.getKnowledgeField(knowledgeFieldId).getName();
+
+  int getDisplayedCount(String knowledgeFieldId) {
+    if (widget.displayedCount != null) return widget.displayedCount!(knowledgeFieldId);
+    return appRuntimeData.getKnowledgeField(knowledgeFieldId).keyValuePairs.length;
   }
 
-  int getUsageIndexOf(String knowledgeFieldName) {
-    return appRuntimeData.lastValueSetting.getLastKnowledgeUsageOrderAsList().indexWhere((field) => field == knowledgeFieldName);
+  int getUsageIndexOf(String knowledgeFieldId) {
+    return appRuntimeData.lastValueSetting.getLastKnowledgeUsageOrderAsList().indexWhere((id) => id == knowledgeFieldId);
   }
 }

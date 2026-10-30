@@ -11,13 +11,15 @@ class IntegerInput extends StatefulWidget {
   final Color buttonColor;
   final int maxValue;
   final int minValue;
+  /// called with the new value whenever it is changed by a button
+  final ValueChanged<int>? onChanged;
 
   int value = 0;
   int scaleMaxValue = 0;
 
   IntegerInput( {required this.magnitude, required this.initValue,
                  required this.buttonColor, required this.minValue, required this.maxValue,
-                 super.key}) {
+                 this.onChanged, super.key}) {
     value = initValue;
     if (maxValue.toString().startsWith("1")) {
       scaleMaxValue = maxValue.toString().length - 2;
@@ -114,6 +116,7 @@ class _IntegerInputState extends State<IntegerInput> {
       newValue = widget.maxValue;
     }
     widget.value = newValue;
+    widget.onChanged?.call(newValue);
     setState((){});
   }
 
