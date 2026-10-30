@@ -209,13 +209,20 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
   void doExport(BuildContext context, KnowledgeField? knowledgeField) {
     var filename = 'AssTra_${knowledgeField?.getName().replaceFirst(' - ', '_')}.txt';
     var future = AssTraIoUtil.saveFile(filename, knowledgeField.toString());
+    var done = false;
     Navigator.push(context, MaterialPageRoute(builder: (context) => WaitStateWidget(
         future: future,
-        targetWidget: appMainPage.getDefaultPage(),
+        targetWidget: const Scaffold(),
         aCallBackFunction: (value) {
-          if (value == "") return; // cancelled in the file dialog or saving failed: nothing was exported
+          if (done) return;
+          done = true;
           WidgetsBinding.instance.addPostFrameCallback((_){
-            AssTraDialogUtil.showInfoBox(context, textExportOkDialogTitle, textExportOkDialogMessage.replaceFirst('<XY>', filename));
+            appMainPage.goToDefaultPage(context);
+            // value == "": cancelled in the file dialog or saving failed, nothing was exported
+            var mainContext = appMainPage.mainContext;
+            if (value != "" && mainContext != null) {
+              AssTraDialogUtil.showInfoBox(mainContext, textExportOkDialogTitle, textExportOkDialogMessage.replaceFirst('<XY>', filename));
+            }
           });
         })
     ));
@@ -227,9 +234,10 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
       if (ok) {
         var name = knowledgeField!.getName();
         appRuntimeData.deleteKnowledgeField(knowledgeField.id).then((_) {
-          if (context.mounted) AssTraDialogUtil.showInfoBox(context, "Note", "Knowledge field *$name* has been deleted.");
+          var mainContext = appMainPage.mainContext;
+          if (mainContext != null) AssTraDialogUtil.showInfoBox(mainContext, "Note", "Knowledge field *$name* has been deleted.");
         });
-        Navigator.push(context, MaterialPageRoute(builder: (context) => appMainPage.getDefaultPage()));
+        appMainPage.goToDefaultPage(context);
       }
     });
   }

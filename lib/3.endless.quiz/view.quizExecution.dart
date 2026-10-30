@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../common/asstra.constants.dart';
 import 'do.endlessquiz.dart';
+import 'text.endlessquiz.dart';
 
 /// introducing view for "train and play"
 class AssTraEndlessQuizView extends StatefulWidget {
@@ -17,11 +18,13 @@ class AssTraEndlessQuizView extends StatefulWidget {
 }
 
 class _EndlessQuizState extends State<AssTraEndlessQuizView> {
-  late final ExecutionSession session;
+  /// null without knowledge fields: there is nothing to ask
+  ExecutionSession? session;
 
   @override
   void initState() {
     super.initState();
+    if (appRuntimeData.knowledgeFields.isEmpty) return;
     if (EndlessQuiz.resetSeriesIfObsolete(appRuntimeData.endlessQuizData)) {
       appRuntimeData.saveEndlessQuizData(appRuntimeData.endlessQuizData);
     }
@@ -31,7 +34,12 @@ class _EndlessQuizState extends State<AssTraEndlessQuizView> {
 
   @override
   Widget build(BuildContext context) {
-    return AssTraExecutionView(session: session);
+    var sessionToPlay = session;
+    if (sessionToPlay == null) {
+      return const Center(child: Padding(padding: EdgeInsets.all(24),
+          child: Text(textEndlessQuizNoKnowledge, textAlign: TextAlign.center, style: TextStyle(fontSize: 20))));
+    }
+    return AssTraExecutionView(session: sessionToPlay);
   }
 
 }

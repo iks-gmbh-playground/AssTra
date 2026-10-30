@@ -11,6 +11,13 @@ void main() {
     expect(result.elementAt(8).name, 'Rob');
   });
 
+  test('sort leaves the given list untouched', () {
+    var data = getHallOfFameData();
+    var before = data.map((e) => e.name).toList();
+    HallOfFameEntry.sort(data);
+    expect(data.map((e) => e.name).toList(), before);
+  });
+
   test('find position for new HallOfFameEntry', () {
     int result = HallOfFameEntry.findIndex(getHallOfFameData(), 10, 10, 100);
     expect(result, 2);

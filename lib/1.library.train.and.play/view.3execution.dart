@@ -44,6 +44,8 @@ class _ExecutionState extends State<AssTraExecutionView> {
   final Set<String> truncatedAnswers = {}; // filled while building the answer buttons
   bool questionTruncated = false; // set while building the headline
   Timer? countdownTimer; // race only
+  bool resultsShown = false; // the result page is on top of this one
+  bool nextQuestPending = false; // the next quest was due while the result page was shown
   Timer? learningSkipLock; // learning only: active while Skip ignores taps, see scheduleNextQuest
 
   ExecutionSession get session => widget.session;
@@ -213,12 +215,21 @@ class _ExecutionState extends State<AssTraExecutionView> {
   }
 
   void navigateToResultPage() {
+    if (resultsShown) return;
+    resultsShown = true;
     var route = MaterialPageRoute(builder: (context) => AssTraExecResultView(execResult: session.createResult()));
     // the time of a race is up: there is no quest left to go back to
     if (session.timeIsUp && ModalRoute.of(context)?.isCurrent == true) {
       Navigator.pushReplacement(context, route);
     } else {
-      Navigator.push(context, route);
+      Navigator.push(context, route).then((_) {
+        resultsShown = false;
+        // the next quest was due while the results were shown: go on with it now
+        if (mounted && nextQuestPending) {
+          nextQuestPending = false;
+          startNewQuestOrExit();
+        }
+      });
     }
   }
 
@@ -494,6 +505,10 @@ class _ExecutionState extends State<AssTraExecutionView> {
   /// the answer was shown for a moment: on with the next quest or with the results
   void startNewQuestOrExit() {
     if (!mounted || session.timeIsUp) return; // left meanwhile, or the results of the race are shown already
+    if (resultsShown) { // "Stop" was pressed meanwhile: the results are shown already
+      nextQuestPending = true;
+      return;
+    }
     if (session.finishQuest()) {
       navigateToResultPage();
     } else {

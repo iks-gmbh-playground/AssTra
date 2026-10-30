@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
@@ -228,7 +229,13 @@ void main() {
       appRuntimeData.associationsLearned.forwardsLearned[known.id] = ['Peru'];
       appMainPage = AppMainPage(title: 'AssTra', mainMenuTitle: 'Menu', mainMenuNames: const ['Library'],
                                 appPagesFuture: Future.value(<Widget>[const Text('main page')]));
-      await pumpView(tester, AssTraImportView(imported));
+      // like in the app: the main page is the first route, the import view is pushed on it
+      await pumpView(tester, appMainPage);
+      await tester.pumpAndSettle();
+      expect(find.text('main page'), findsOneWidget);
+      unawaited(tester.state<NavigatorState>(find.byType(Navigator)).push(MaterialPageRoute(builder: (context) => AssTraImportView(imported))));
+      await tester.pumpAndSettle();
+      expect(find.text('main page'), findsNothing);
       return known;
     }
 

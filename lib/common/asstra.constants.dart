@@ -22,6 +22,8 @@ const dbEntryEndlessQuiz = "EndlessQuiz";
 /// version of the persisted data, see AssTraDbInit.migrate: missing = 1, 2 = everything refers to knowledge fields by their id
 const dbEntryDataVersion = "DataVersion";
 const dbDataVersionFieldIds = 2;
+/// set as soon as the app has started once: an empty knowledge base afterwards is the user's choice, not a first start
+const dbEntryStartedBefore = "StartedBefore";
 
 const iksLogo = Image(image: AssetImage('assets/IKSLogo.png'));
 const iksLogoOhneSchrift = Image(image: AssetImage('assets/IKS.png'));

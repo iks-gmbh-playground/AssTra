@@ -99,7 +99,7 @@ class AssTraDialogUtil {
   }
 
   static Future<bool> showDecisionBox(BuildContext context, String title, String text) async {
-    bool toReturn = await showDialog(context: context, builder: (context) => AlertDialog(
+    bool? toReturn = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: Row(children: <Widget>[const Icon(warningIcon, color: warningIconColor), Expanded(child: Text('  $title', overflow: TextOverflow.ellipsis))]),
       content: AssTraStringUtil.markdownStringToSizedText16(text),
       actions: [TextButton(
@@ -110,7 +110,7 @@ class AssTraDialogUtil {
         onPressed: () => {Navigator.pop(context, false)},
       )],
     ));
-    return toReturn;
+    return toReturn ?? false; // dismissed by tapping outside or "Back"
   }
 
 }

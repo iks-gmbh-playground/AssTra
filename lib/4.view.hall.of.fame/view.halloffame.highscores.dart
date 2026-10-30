@@ -192,10 +192,7 @@ class AssTraHallOfFameHighScoreView extends StatelessWidget {
   }
 
   onPressStart(BuildContext context) {
-    Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => appMainPage.getDefaultPage())
-    );
+    appMainPage.goToDefaultPage(context);
   }
 
   void showDetail(HallOfFameEntry hallOfFameEntry, Color bkColor, int place, BuildContext context) {

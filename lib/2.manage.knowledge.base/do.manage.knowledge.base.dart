@@ -235,7 +235,7 @@ class KnowledgeField {
   String toString() {
     final buffer = StringBuffer(knowledgeArea);
     buffer.write('\n');
-    buffer.write(getName().replaceFirst('-', '#'));
+    buffer.write('$keyName $propertySeparator $valueName');
     buffer.write('\n');
     buffer.write(questionTemplateForward);
     buffer.write('\n');

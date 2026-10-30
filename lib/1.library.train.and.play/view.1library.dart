@@ -29,6 +29,8 @@ class AssTraLibrary extends StatefulWidget {
   final List<String> knowledgeAreaToDisplay = List.empty(growable: true);
 
   AssTraLibrary( {required this.libraryData, super.key}) {
+    // only the area and the field list are remembered: the fields of an area need a selected area
+    if (appRuntimeData.lastValueSetting.getLastLibraryFilterMode() == LibraryListMode.field.name) libraryListMode = LibraryListMode.field;
     knowledgeAreaToDisplay.addAll(getAreasToDisplay());
   }
 
@@ -316,7 +318,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
       // from the field list as well as from the fields of an area back to the area overview
       widget.libraryListMode = LibraryListMode.area;
     }
-    appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction(widget.libraryListMode.name);
+    appRuntimeData.lastValueSetting.setLastLibraryFilterMode(widget.libraryListMode.name);
 
     appRuntimeData.saveLastValueSetting(appRuntimeData.lastValueSetting);
     setState(() {});

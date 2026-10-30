@@ -133,33 +133,21 @@ class AssTraStringUtil {
 
 
   static String millisToDurationString(int millis) {
-    int millisPerHour = 1000 * 60 * 60;
-    int hourCounter = 0;
-    while (millis > millisPerHour) {
-      hourCounter++;
-      millis -= millisPerHour;
-    }
-
-    int minuteCounter = 0;
-    int millisPerMinute =  1000 * 60;
-    while (millis > millisPerMinute) {
-      minuteCounter++;
-      millis -= millisPerMinute;
-    }
-
-    int secondsCounter = 0;
-    int millisPerSecond =  1000;
-    while (millis > millisPerSecond) {
-      secondsCounter++;
-      millis -= millisPerSecond;
-    }
+    int hourCounter = millis ~/ (1000 * 60 * 60);
+    millis %= 1000 * 60 * 60;
+    int minuteCounter = millis ~/ (1000 * 60);
+    millis %= 1000 * 60;
+    int secondsCounter = millis ~/ 1000;
+    millis %= 1000;
 
     if (hourCounter == 0 && minuteCounter == 0 && secondsCounter == 0) {
       return '$millis millis';
     } else if (hourCounter == 0 && minuteCounter == 0) {
-      return '$secondsCounter,$millis secs';
+      // 5050 ms -> '5,05 secs': the milliseconds are the decimals, without trailing zeros
+      String decimals = millis.toString().padLeft(3, '0').replaceFirst(RegExp(r'0+$'), '');
+      return decimals.isEmpty ? '$secondsCounter secs' : '$secondsCounter,$decimals secs';
     } else if (hourCounter == 0) {
-      return '$minuteCounter min, $secondsCounter.${millis.toString().characters.first} secs';
+      return '$minuteCounter min, $secondsCounter.${millis ~/ 100} secs';
     } else {
       return '$hourCounter h, $minuteCounter min, $secondsCounter secs';
     }

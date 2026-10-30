@@ -259,10 +259,7 @@ class AssTraExecResultView extends StatelessWidget {
                                                                        execResult: execResult))
       );
     } else {
-      Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => appMainPage.getDefaultPage())
-      );
+      appMainPage.goToDefaultPage(context);
     }
   }
 
@@ -278,7 +275,7 @@ class AssTraExecResultView extends StatelessWidget {
     int errors = execResult.questsDone - execResult.questsOk;
     if (errors * 100 > appRuntimeData.appConfigData.getErrorRateLimitForHighScores() * execResult.questsDone) return false;
     var pos = 1 + HallOfFameEntry.findIndex(appRuntimeData.appHallOfFameData[hallOfFameKey]!, execResult.questsOk, execResult.questsDone, execResult.durationInMillis);
-    return appRuntimeData.appConfigData.getNumberOfEntriesInHighscoreList() > pos;
+    return appRuntimeData.appConfigData.getNumberOfEntriesInHighscoreList() >= pos;
   }
 
   String getInfoText(StartMode startMode) {

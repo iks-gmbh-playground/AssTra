@@ -97,9 +97,6 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
     widget.appConfigData.setNumberOfCorrectAnswersToJudgeLearned(learnLimitInput.getValue());
     appRuntimeData.saveConfig(widget.appConfigData);
 
-    Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => appMainPage.getDefaultPage())
-    );
+    appMainPage.goToDefaultPage(context);
   }
 }

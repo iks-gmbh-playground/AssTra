@@ -25,9 +25,9 @@ class HallOfFameEntry {
 
   String get scoreText => questsTotal == numberOfOkQuestInSequence ? '$numberOfOkQuestInSequence' : '$numberOfOkQuestInSequence/$questsTotal';
 
+  /// A new list, best entry first; [list] itself stays untouched.
   static List<HallOfFameEntry> sort(List<HallOfFameEntry> list) {
-    list.sort((a, b) => compare(a,b));
-    return list.reversed.toList();
+    return list.toList()..sort((a, b) => compare(b, a));
   }
 
   static int findIndex(List<HallOfFameEntry> hallOfFameData, int questsOk, int questsTotal, int millisNeeded) {

@@ -8,7 +8,7 @@ import '../asstra.constants.dart';
 import '../utils/asstra.util.string.dart';
 import 'AssTraAppBar.dart';
 
-/// the main page of the running app, set when the app starts; views go back to it with [AppMainPage.getDefaultPage]
+/// the main page of the running app, set when the app starts; views go back to it with [AppMainPage.goToDefaultPage]
 late AppMainPage appMainPage;
 
 class AppMainPage extends StatefulWidget {
@@ -20,6 +20,9 @@ class AppMainPage extends StatefulWidget {
   List<Widget> pages = List.empty(growable: true);
   bool firstTime = true;
   int _selectedIndex = 0;
+  /// changes with every return to the default page: the page shown is built anew, not kept with its old state
+  int _pageGeneration = 0;
+  _AppMainPageState? _state;
 
   AppMainPage({required this.title, required this.appPagesFuture,
                required this.mainMenuTitle, required this.mainMenuNames,
@@ -27,14 +30,36 @@ class AppMainPage extends StatefulWidget {
 
   @override State<AppMainPage> createState() => _AppMainPageState();
 
-  AppMainPage getDefaultPage() {
+  /// The context of the main page, which outlives the page shown in it (see [goToDefaultPage]); null if it is not shown.
+  BuildContext? get mainContext => _state?.mounted == true ? _state!.context : null;
+
+  /// Closes all pages above the main page, which is the first route, and shows its default page again.
+  void goToDefaultPage(BuildContext context) {
     _selectedIndex = 0;
-    return this;
+    _pageGeneration++;
+    Navigator.popUntil(context, (route) => route.isFirst);
+    _state?.refresh();
   }
 }
 
 
 class _AppMainPageState extends State<AppMainPage> {
+
+  @override
+  void initState() {
+    super.initState();
+    widget._state = this;
+  }
+
+  @override
+  void dispose() {
+    if (widget._state == this) widget._state = null;
+    super.dispose();
+  }
+
+  void refresh() {
+    if (mounted) setState(() {});
+  }
 
   @override Widget build(BuildContext context) {
 
@@ -60,7 +85,7 @@ class _AppMainPageState extends State<AppMainPage> {
         widget._selectedIndex = 5;
         appRuntimeData.firstAppStart = false;
       }
-      currentTargetWidget = pages.elementAt(widget._selectedIndex);
+      currentTargetWidget = KeyedSubtree(key: ValueKey(widget._pageGeneration), child: pages.elementAt(widget._selectedIndex));
     } else {
       if (widget.waitStateImage == null) {
         return WaitStateWidget.createWaitStateScaffold(noImage, appStartWaitStateText, Colors.green);

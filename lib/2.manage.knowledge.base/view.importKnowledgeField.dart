@@ -207,11 +207,11 @@ class AssTraImportView extends StatelessWidget {
           appRuntimeData.deleteKnowledgeField(knownField.id);
           appRuntimeData.saveKnowledgeField(newKnowledgeField);
         }
-        Navigator.push(context, MaterialPageRoute(builder: (context) => appMainPage.getDefaultPage()));
+        appMainPage.goToDefaultPage(context);
       });
     } else {
       appRuntimeData.saveKnowledgeField(newKnowledgeField);
-      Navigator.push(context, MaterialPageRoute(builder: (context) => appMainPage.getDefaultPage()));
+      appMainPage.goToDefaultPage(context);
     }
   }
 

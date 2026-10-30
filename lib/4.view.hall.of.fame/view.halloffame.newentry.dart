@@ -107,13 +107,14 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
 
   onPressOK(BuildContext context) {
     String hallOfFameKey = getHallOfFameKey();
-    List<HallOfFameEntry>? currentHighscores = appRuntimeData.appHallOfFameData[hallOfFameKey];
-    if (currentHighscores == null) return;
+    List<HallOfFameEntry>? savedHighscores = appRuntimeData.appHallOfFameData[hallOfFameKey];
+    if (savedHighscores == null) return;
 
     if (!entrySaved) {
       entrySaved = true;
+      List<HallOfFameEntry> currentHighscores = HallOfFameEntry.sort(savedHighscores); // best first: the worst entries are the last ones
       while (currentHighscores.length >= appRuntimeData.appConfigData.getNumberOfEntriesInHighscoreList()) {
-        currentHighscores.remove(currentHighscores.elementAt(currentHighscores.length-1));
+        currentHighscores.removeLast();
       }
 
       HallOfFameEntry newEntry = HallOfFameEntry(widget.execResult.questsOk, widget.newEntryFor, AssTraStringUtil.createTimestampAsString(), widget.execResult.durationInMillis, widget.execResult.execConfig.directionMode.name, widget.execResult.questsDone);
@@ -127,10 +128,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
           MaterialPageRoute(builder: (context) => AssTraHallOfFameHighScoreView(highScoreListKey: hallOfFameKey, withBackButton: false))
       );
     } else {
-      Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => appMainPage.getDefaultPage())
-      );
+      appMainPage.goToDefaultPage(context);
     }
   }
 

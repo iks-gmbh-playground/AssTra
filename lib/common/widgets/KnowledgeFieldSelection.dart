@@ -104,7 +104,7 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
                         mainAxisSize: MainAxisSize.max,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
-                          Center(child: Text(appRuntimeData.getKnowledgeField(widget.knowledgeFieldsToDisplay.elementAt(index)).knowledgeArea.substring(0,3))),
+                          Center(child: Text(appRuntimeData.getKnowledgeField(widget.knowledgeFieldsToDisplay.elementAt(index)).knowledgeArea.characters.take(3).toString())),
                           const Center(child: Text(' ', style: standardTextStyle)),
                           Expanded(child: Center(
                               child: Text("${getNameOf(widget.knowledgeFieldsToDisplay[index])} (${getDisplayedCount(widget.knowledgeFieldsToDisplay[index])})",

@@ -131,8 +131,11 @@ class AssTraDbInit {
     var box = await Hive.openBox(dbBoxNameKnowledge);
     if (resetDB) box.clear();
     List<KnowledgeField> fields = box.values.map((e) => e as KnowledgeField).toList();
+    var propertiesBox = await Hive.openBox(dbBoxNameProperties);
+    if (resetDB) propertiesBox.clear();
+    bool startedBefore = fields.isNotEmpty || propertiesBox.get(dbEntryStartedBefore) != null;
     bool firstAppStart = false;
-    if (fields.isEmpty) {
+    if (! startedBefore) {
       firstAppStart = true;
       var defaultKnowledgeFields = await createDefaultKnowledgeFields();
       for (var element in defaultKnowledgeFields) {
@@ -140,6 +143,7 @@ class AssTraDbInit {
         box.put(element.id, element);
       }
     }
+    await propertiesBox.put(dbEntryStartedBefore, 'true');
     return (fields: fields, firstAppStart: firstAppStart);
   }
 
