@@ -267,6 +267,48 @@ void main() {
       expect(skipButton, findsOneWidget);
     });
 
+    testWidgets('a double tap on Correct does not skip the next question unseen', (tester) async {
+      var view = await pumpExecution(tester, shortAnswers, learning: true, width: 600); // wide enough for the buttons side by side
+      await tester.tap(tellButton);
+      await tester.pump();
+      var tapPosition = tester.getCenter(correctButton);
+      await tester.tapAt(tapPosition);
+      await tester.pump(); // the next question is shown, Skip sits where Correct was
+      expect(skipButton, findsOneWidget);
+      expect(tester.getRect(skipButton).contains(tapPosition), isTrue);
+      var nextQuest = view.questData;
+      await tester.tapAt(tapPosition);
+      await tester.pump();
+
+      expect(view.questOkCounter, 1);
+      expect(view.learnedAssociationKeysThisSession, isEmpty);
+      expect(appRuntimeData.associationsLearned.forwardsLearned[keyValueId], isNull);
+      expect(view.questData, same(nextQuest)); // still waiting for the user
+      expect(skipButton, findsOneWidget);
+
+      // later Skip works again
+      await tester.pump(const Duration(milliseconds: kLearningSkipLockMillis));
+      await tester.tapAt(tapPosition);
+      await tester.pump();
+      expect(view.questOkCounter, 2);
+      expect(view.learnedAssociationKeysThisSession, {nextQuest.questKey});
+    });
+
+    testWidgets('a second tap on Correct before the view is rebuilt does not rate the next question', (tester) async {
+      var view = await pumpExecution(tester, shortAnswers, learning: true);
+      await tester.tap(tellButton);
+      await tester.pump();
+      await tester.tap(correctButton);
+      var nextQuest = view.questData;
+      await tester.tap(correctButton); // the button of the first quest is still in the tree, no frame was built yet
+      await tester.pump();
+
+      expect(view.questOkCounter, 1);
+      expect(view.questData, same(nextQuest));
+      expect(view.questData.actualAnswer, isNull);
+      expect(skipButton, findsOneWidget);
+    });
+
     testWidgets('Skip is saved as learned and counted in the footer progress', (tester) async {
       var view = await pumpExecution(tester, shortAnswers, learning: true);
       var firstKey = view.questData.questKey;
@@ -413,6 +455,7 @@ void main() {
         await tester.pump();
       }
       expect(view.questData.questKey, 'A');
+      await tester.pump(const Duration(milliseconds: kLearningSkipLockMillis)); // Skip ignores taps right after a new quest
       await tester.tap(find.widgetWithText(ElevatedButton, textExecutionSkipButton));
       await tester.pump();
       expect(view.learnedAssociationKeysThisSession, containsAll(['key 0', 'key 1', 'key 2']));

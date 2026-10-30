@@ -21,6 +21,7 @@ const double kAnswerButtonVerticalReserve = 16; // padding + widest border (8) o
 const double kAnswerButtonGapDivisor = 40;
 const double kLearningButtonWidth = 140; // two buttons still fit next to each other on a 360 dp wide screen
 const double kLearningButtonHeight = 64;
+const int kLearningSkipLockMillis = 400; // longer than a double tap takes, far shorter than reading a new question
 const int kMaxAnswerLines = 3;
 const int kMaxQuestionLines = 5;
 const double kQuestionFontSize = 22; // as in AssTraStringUtil.markdownStringToSizedText22
@@ -43,6 +44,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
   final Set<String> truncatedAnswers = {}; // filled while building the answer buttons
   bool questionTruncated = false; // set while building the headline
   Timer? countdownTimer; // race only
+  Timer? learningSkipLock; // learning only: active while Skip ignores taps, see scheduleNextQuest
 
   ExecutionSession get session => widget.session;
 
@@ -57,6 +59,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
   @override
   void dispose() {
     countdownTimer?.cancel();
+    learningSkipLock?.cancel();
     super.dispose();
   }
 
@@ -272,8 +275,12 @@ class _ExecutionState extends State<AssTraExecutionView> {
   }
 
   /// Training and game show the result for a moment first, learning goes on at once (the answer was already visible).
+  /// In learning the new Skip button sits where the pressed Correct, Wrong or Skip button was: the second tap of a double tap
+  /// would skip the new quest unseen, so Skip ignores taps for a moment.
   void scheduleNextQuest() {
     if (session.isLearning) {
+      learningSkipLock?.cancel();
+      learningSkipLock = Timer(const Duration(milliseconds: kLearningSkipLockMillis), () {});
       startNewQuestOrExit();
     } else {
       Future.delayed(Duration(milliseconds: session.runtime.appConfigData.getMillisToWaitForNewQuest()), () => startNewQuestOrExit());
@@ -353,13 +360,14 @@ class _ExecutionState extends State<AssTraExecutionView> {
   }
 
   void onLearningSkip() {
-    if (session.questData.actualAnswer != null) return;
+    if (session.questData.actualAnswer != null || (learningSkipLock?.isActive ?? false)) return;
     skipAssociation(session.questData.correctAnswer);
   }
 
   /// The user rates himself: counts like a correct or a wrong answer in training.
+  /// Only for a revealed answer: a second tap on the Correct or Wrong button that is gone already must not rate the new quest.
   void onSelfAssessment(bool answerOk) {
-    if (session.questData.actualAnswer != null) return;
+    if (session.questData.actualAnswer != null || ! session.answerRevealed) return;
     session.storeAnswer(answerOk ? session.questData.correctAnswer : '', answerOk: answerOk);
     scheduleNextQuest();
   }
