@@ -102,8 +102,11 @@ class ExecutionSession {
   }
 
   /// the directions to learn: both for mixed (a one way field has forwards only)
-  List<bool> getDirectionsToLearn() {
-    if (knowledgeFields.elementAt(0).type == KnowledgeFieldType.oneWay.name) return const [false];
+  List<bool> getDirectionsToLearn() => getDirectionsOf(knowledgeFields.elementAt(0));
+
+  /// the directions asked in the field: both for mixed (a one way field has forwards only)
+  List<bool> getDirectionsOf(KnowledgeField knowledgeField) {
+    if (knowledgeField.type == KnowledgeFieldType.oneWay.name) return const [false];
     return switch (execConfig.directionMode) {
       DirectionMode.forwards => const [false],
       DirectionMode.backwards => const [true],
@@ -334,6 +337,11 @@ class ExecutionSession {
 
   bool isDirectionReversed(KnowledgeField knowledgeField, String key) {
     if (knowledgeField.type == KnowledgeFieldType.oneWay.name) return false;
+    // games ignore the learned state: a random one of the directions of this field
+    if (isPlaying) {
+      var directions = getDirectionsOf(knowledgeField);
+      return directions[random.nextInt(directions.length)];
+    }
     if (keysNumberCorrectlyAnsweredDirection.containsKey(key)) return keysNumberCorrectlyAnsweredDirection[key] as bool;
     return chooseDirectionToLearn(knowledgeField.id, key);
   }
@@ -357,9 +365,10 @@ class ExecutionSession {
     recordLastAnswer(answerOk);
     if (!answerOk) recordWrongAssociations();
     if (answerOk) removeResolvedRecentErrors();
+    // games never change the learned state, only the endless quiz keeps its score
     if (isEndlessQuiz) {
       saveEndlessQuizResult(answerOk);
-    } else {
+    } else if (! isPlaying) {
       storeTrainingResult(answerOk);
     }
   }

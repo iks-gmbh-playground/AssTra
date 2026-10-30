@@ -1051,6 +1051,92 @@ void main() {
       });
     });
 
+    group('games and the learned state', () {
+      KnowledgeField twoWayField(String id) {
+        var field = KnowledgeField('Area', 'Key', 'Value', KnowledgeFieldType.twoWay.name, 'What is <X>?', 'What is <X>?', id: id);
+        for (var i = 0; i < 4; i++) {
+          field.addKeyValuePair('key $i', 'answer $i');
+        }
+        return field;
+      }
+
+      AssociationsLearned learnedEverything(KnowledgeField field) {
+        var learned = AssociationsLearned();
+        learned.forwardsLearned[field.id] = field.keyValuePairs.keys.toList();
+        learned.backwardsLearned[field.id] = field.keyValuePairs.keys.toList();
+        return learned;
+      }
+
+      void useRuntime(List<KnowledgeField> fields, AssociationsLearned learned) {
+        appRuntimeData = AssTraRuntimeData(false, AssTraConfig.fromString(""), AppLastValueSetting.fromString(""), fields, {},
+            EndlessQuizProperties.fromString(""), learned);
+      }
+
+      for (var playingMode in [PlayingMode.match, PlayingMode.race]) {
+        test('a ${playingMode.name} neither changes nor duplicates the learned state', () {
+          var field = twoWayField(keyValueId);
+          var learned = learnedEverything(field);
+          useRuntime([field], learned);
+          var session = newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.mixed, playingMode, 1000));
+          session.beginQuestIfNeeded();
+          for (var i = 0; i < 40; i++) {
+            session.storeAnswer(session.questData.correctAnswer);
+            session.finishQuest();
+          }
+
+          expect(learned.forwardsLearned[field.id], hasLength(4));
+          expect(learned.backwardsLearned[field.id], hasLength(4));
+          expect(session.createResult().associationsLearned, 0);
+        });
+      }
+
+      test('a match learns nothing from correct answers', () {
+        var field = twoWayField(keyValueId);
+        var learned = AssociationsLearned();
+        useRuntime([field], learned);
+        var session = newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.mixed, PlayingMode.match, 1000));
+        session.beginQuestIfNeeded();
+        for (var i = 0; i < 4; i++) {
+          session.storeAnswer(session.questData.correctAnswer);
+          session.finishQuest();
+        }
+
+        expect(learned.forwardsLearned, isEmpty);
+        expect(learned.backwardsLearned, isEmpty);
+      });
+
+      test('the endless quiz asks backwards whichever knowledge field comes first, never in a one way field', () {
+        var oneWay = KnowledgeField('Area', 'Key', 'Value', KnowledgeFieldType.oneWay.name, 'What is <X>?', 'What is <X>?', id: 'fOneWay');
+        for (var i = 0; i < 4; i++) {
+          oneWay.addKeyValuePair('key $i', 'answer $i');
+        }
+        var twoWay = twoWayField('fTwoWay');
+        for (var fields in [[oneWay, twoWay], [twoWay, oneWay]]) {
+          useRuntime(fields, AssociationsLearned());
+          var session = newSession(knowledgeFields: fields, execConfig: PlayingConfig(DirectionMode.mixed, PlayingMode.endlessQuiz, -1));
+          var backwardsInTwoWay = 0;
+          for (var i = 0; i < 400; i++) {
+            var quest = session.getNextQuestData();
+            if (quest.knowledgeFieldId == oneWay.id) expect(quest.directionReversed, isFalse);
+            if (quest.knowledgeFieldId == twoWay.id && quest.directionReversed) backwardsInTwoWay++;
+          }
+          expect(backwardsInTwoWay, inInclusiveRange(50, 150));
+        }
+      });
+
+      test('the direction in a game does not depend on the learned state', () {
+        var field = twoWayField(keyValueId);
+        useRuntime([field], learnedEverything(field));
+        var session = newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.mixed, PlayingMode.endlessQuiz, -1));
+        var backwards = 0;
+        for (var i = 0; i < 400; i++) {
+          if (session.getNextQuestData().directionReversed) backwards++;
+        }
+
+        expect(backwards, inInclusiveRange(120, 280));
+      });
+    });
+
     test('a new quest which is not shown yet is not subtracted when the time is up', () {
       var session = newRace(5);
       session.beginQuestIfNeeded();
