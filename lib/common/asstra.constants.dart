@@ -22,6 +22,11 @@ const dbEntryEndlessQuiz = "EndlessQuiz";
 /// version of the persisted data, see AssTraDbInit.migrate: missing = 1, 2 = everything refers to knowledge fields by their id
 const dbEntryDataVersion = "DataVersion";
 const dbDataVersionFieldIds = 2;
+/// 3 = the learned associations are saved as a map per knowledge field id, no more as one string
+const dbDataVersionLearnedAsMap = 3;
+/// the learned associations of a knowledge field are saved as map with the keys learned in each direction
+const dbLearnedForwards = 'forwards';
+const dbLearnedBackwards = 'backwards';
 /// set as soon as the app has started once: an empty knowledge base afterwards is the user's choice, not a first start
 const dbEntryStartedBefore = "StartedBefore";
 

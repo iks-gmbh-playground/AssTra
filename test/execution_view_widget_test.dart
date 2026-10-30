@@ -62,7 +62,7 @@ void main() {
         [field],
         {},
         EndlessQuizProperties.fromString(""),
-        AssociationsLearned.fromString(""));
+        AssociationsLearned());
     var view = newSession(
         knowledgeFields: [field],
         execConfig: learning ? LearningConfig(direction, TrainingMode.muchKnowledge)
@@ -793,7 +793,7 @@ void main() {
       var field = fieldWithAnswers(List.generate(4, (i) => 'answer $i'), 'What is <X>?', type: KnowledgeFieldType.twoWay.name);
       var keys = field.keyValuePairs.keys.toList();
       appRuntimeData = AssTraRuntimeData(false, AssTraConfig.fromString(""), AppLastValueSetting.fromString(""), [field], {},
-          EndlessQuizProperties.fromString(""), AssociationsLearned.fromString(""));
+          EndlessQuizProperties.fromString(""), AssociationsLearned());
       appRuntimeData.associationsLearned.forwardsLearned[field.id] = List.of(keys);
       appRuntimeData.associationsLearned.backwardsLearned[field.id] = List.of(keys);
       var view = newSession(knowledgeFields: [field], execConfig: TrainingConfig(direction, TrainingMode.muchKnowledge));
@@ -952,7 +952,7 @@ void main() {
     ExecutionSession newRace(int seconds) {
       var field = fieldWithAnswers(List.generate(4, (i) => 'answer $i'), 'What is <X>?');
       appRuntimeData = AssTraRuntimeData(false, AssTraConfig.fromString(""), AppLastValueSetting.fromString(""), [field], {},
-          EndlessQuizProperties.fromString(""), AssociationsLearned.fromString(""));
+          EndlessQuizProperties.fromString(""), AssociationsLearned());
       return newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.forwards, PlayingMode.race, seconds));
     }
 
@@ -996,7 +996,7 @@ void main() {
         var field = fieldWithAnswers(List.generate(4, (i) => 'answer $i'), 'What is <X>?',
             type: direction == DirectionMode.forwards ? KnowledgeFieldType.oneWay.name : KnowledgeFieldType.twoWay.name);
         appRuntimeData = AssTraRuntimeData(false, AssTraConfig.fromString(""), AppLastValueSetting.fromString(""), [field], {},
-            EndlessQuizProperties.fromString(""), AssociationsLearned.fromString(""));
+            EndlessQuizProperties.fromString(""), AssociationsLearned());
         var session = newSession(knowledgeFields: [field], execConfig: TrainingConfig(direction, TrainingMode.muchKnowledge));
         session.beginQuestIfNeeded();
         return session;

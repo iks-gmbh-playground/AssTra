@@ -49,7 +49,7 @@ void main() {
         knowledgeFields,
         {},
         EndlessQuizProperties.fromString(''),
-        AssociationsLearned.fromString(''));
+        AssociationsLearned());
   }
 
   Future<void> pumpView(WidgetTester tester, Widget view) async {
@@ -259,7 +259,8 @@ void main() {
       await waitForSaving(tester, maxSteps: 300, done: () => appRuntimeData.knowledgeFields.length == 1
           && appRuntimeData.knowledgeFields.single.id != known.id
           && appRuntimeData.associationsLearned.forwardsLearned[known.id] == null);
-      await waitForSaving(tester, done: () => appRuntimeData.knowledgeFields.length == 1 && appRuntimeData.knowledgeFields.single.id != known.id, maxSteps: 300);
+      // the main page is shown when everything is written
+      await waitForSaving(tester, done: () => find.text('main page').evaluate().isNotEmpty, maxSteps: 300);
 
       expect(appRuntimeData.knowledgeFields, hasLength(1));
       expect(appRuntimeData.knowledgeFields.single.getName(), 'Country - Continent');

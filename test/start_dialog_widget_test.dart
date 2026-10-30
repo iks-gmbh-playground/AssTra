@@ -35,7 +35,7 @@ void main() {
       fields,
       {},
       EndlessQuizProperties.fromString(""),
-      AssociationsLearned.fromString(""));
+      AssociationsLearned());
 
   setUp(() {
     appRuntimeData = runtimeWith([]);

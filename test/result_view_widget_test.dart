@@ -43,7 +43,7 @@ void main() {
         [field],
         {},
         EndlessQuizProperties.fromString(""),
-        AssociationsLearned.fromString(""));
+        AssociationsLearned());
   });
 
   final wrongAssociations = List.generate(3, (i) => WrongAssociation(fieldId, 'key $i', 'value $i'));

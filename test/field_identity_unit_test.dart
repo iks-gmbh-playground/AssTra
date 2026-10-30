@@ -45,7 +45,7 @@ void main() {
     inEurope = capitals('Europe');
     inAsia = capitals('Asia');
     data = AssTraRuntimeData(false, AssTraConfig.fromString(''), AppLastValueSetting.fromString(''), [],
-        {}, EndlessQuizProperties.fromString(''), AssociationsLearned.fromString(''));
+        {}, EndlessQuizProperties.fromString(''), AssociationsLearned());
     await data.saveKnowledgeField(inEurope);
     await data.saveKnowledgeField(inAsia);
   });

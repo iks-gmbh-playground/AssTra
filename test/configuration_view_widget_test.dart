@@ -22,7 +22,7 @@ void main() {
         [],
         {},
         EndlessQuizProperties.fromString(""),
-        AssociationsLearned.fromString(""));
+        AssociationsLearned());
     await tester.pumpWidget(MaterialApp(home: AssTraConfigView(configData)));
   }
 

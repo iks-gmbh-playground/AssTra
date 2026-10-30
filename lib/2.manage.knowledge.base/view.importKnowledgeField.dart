@@ -201,17 +201,18 @@ class AssTraImportView extends StatelessWidget {
     var knownField = appRuntimeData.findKnowledgeFieldLike(newKnowledgeField);
     if (knownField != null) {
       String message = textDialogNewKnowledgeFieldOverwritten.replaceFirst("<XY>", newKnowledgeField.getName());
-      AssTraDialogUtil.showDecisionBox(context, textDialogOverwriteTitle, message).then((ok) {
+      AssTraDialogUtil.showDecisionBox(context, textDialogOverwriteTitle, message).then((ok) async {
         if (!context.mounted) return;
         if (ok) {
-          appRuntimeData.deleteKnowledgeField(knownField.id);
-          appRuntimeData.saveKnowledgeField(newKnowledgeField);
+          await appRuntimeData.deleteKnowledgeField(knownField.id);
+          await appRuntimeData.saveKnowledgeField(newKnowledgeField);
         }
-        appMainPage.goToDefaultPage(context);
+        if (context.mounted) appMainPage.goToDefaultPage(context);
       });
     } else {
-      appRuntimeData.saveKnowledgeField(newKnowledgeField);
-      appMainPage.goToDefaultPage(context);
+      appRuntimeData.saveKnowledgeField(newKnowledgeField).then((_) {
+        if (context.mounted) appMainPage.goToDefaultPage(context);
+      });
     }
   }
 

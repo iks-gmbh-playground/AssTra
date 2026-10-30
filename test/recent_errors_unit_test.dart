@@ -30,7 +30,7 @@ void main() {
       field.addKeyValuePair('key $i', 'value $i');
     }
     runtimeData = AssTraRuntimeData(false, AssTraConfig.fromString(""), AppLastValueSetting.fromString(""), [field], {},
-        EndlessQuizProperties.fromString(""), AssociationsLearned.fromString(""));
+        EndlessQuizProperties.fromString(""), AssociationsLearned());
   });
 
 

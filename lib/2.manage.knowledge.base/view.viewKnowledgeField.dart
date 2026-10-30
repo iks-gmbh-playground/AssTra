@@ -64,6 +64,8 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                   inputFieldKey,
                   const SizedBox(height: 20),
                   inputFieldValue,
+                  if (isInputInvalid()) Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                      child: const Text(textKeyValueInvalid, style: TextStyle(color: Colors.red, fontSize: 16))),
                   const SizedBox(height: 20),
                   Row(children: [
                     const Spacer(),
@@ -253,7 +255,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
 
   void onDeletePressed(BuildContext context) {
     String toDelete = widget.associationsToDisplay.elementAt(0);
-    String keyOfToDelete = toDelete.split(" - ").elementAt(0);
+    String keyOfToDelete = widget.knowledgeField.keyOfAssociation(toDelete) ?? toDelete.split(" - ").first;
     if (! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterChange(keyOfToDelete, null))) {
       AssTraDialogUtil.showProblemBox(context, textDeleteProblemDialogTitle, textDeleteProblemDialogMessage);
       return;
@@ -263,8 +265,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                       if (ok) {
                         widget.knowledgeField.deleteKeyValuePair(widget.associationsToDisplay.elementAt(0));
                         appRuntimeData.updateKnowledgeField(widget.knowledgeField);
-                        String keyToDelete = toDelete.split("-").elementAt(0).trim();
-                        appRuntimeData.deleteAssociationLearned(widget.knowledgeField.id, keyToDelete);
+                        appRuntimeData.deleteAssociationLearned(widget.knowledgeField.id, keyOfToDelete);
                         widget.associationsToDisplay.remove(toDelete);
                         setState(() {});
                       }
@@ -277,7 +278,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     widget.editedOldKey = key;
     widget.enteredKey = key;
     widget.enteredValue = widget.knowledgeField.keyValuePairs[key]!;
-    widget.isOkAllowed = true;
+    widget.isOkAllowed = ! isInputInvalid();
     widget.isEditModeActive = true;
     setState(() {});
   }
@@ -364,8 +365,14 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   checkOkAllowed() {
     widget.enteredKey = inputFieldKey.getValue();
     widget.enteredValue = inputFieldValue.getValue();
-    widget.isOkAllowed = widget.enteredKey.isNotEmpty && widget.enteredValue.isNotEmpty;
+    widget.isOkAllowed = widget.enteredKey.isNotEmpty && widget.enteredValue.isNotEmpty && ! isInputInvalid();
     setState(() {});
+  }
+
+  /// something was entered which would not survive the export file; an empty input is just not finished yet
+  bool isInputInvalid() {
+    bool invalid(String text) => text.isNotEmpty && ! KnowledgeField.isValidKeyOrValue(text);
+    return invalid(widget.enteredKey) || invalid(widget.enteredValue);
   }
 
   void resetLearnedResults() {

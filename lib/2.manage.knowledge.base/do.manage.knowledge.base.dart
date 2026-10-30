@@ -304,10 +304,14 @@ class KnowledgeField {
     }
   }
 
+  /// [toDelete]: the displayed association "key - value"
   void deleteKeyValuePair(String toDelete) {
-    var splitResult = toDelete.split(" - ");
-    String key = splitResult.elementAt(0);
-    keyValuePairs.remove(key);
+    keyValuePairs.remove(keyOfAssociation(toDelete) ?? toDelete.split(" - ").first);
+  }
+
+  /// A key or value has to survive the export file: not empty, no separator of key and value, no line break.
+  static bool isValidKeyOrValue(String text) {
+    return text.trim().isNotEmpty && ! RegExp('[$propertySeparator\r\n]').hasMatch(text);
   }
 
 }
@@ -318,18 +322,38 @@ class AssociationsLearned {
   Map<String, List<String>> forwardsLearned = {};
   Map<String, List<String>> backwardsLearned = {};
 
-  AssociationsLearned.fromString(String s) {
+  AssociationsLearned();
+
+  /// The format until data version 3, one string for all knowledge fields without any escaping: a key with one of
+  /// its separators is lost or breaks the parsing. Only the migration reads it, see AssTraDbInit.migrate.
+  AssociationsLearned.fromLegacyString(String s) {
     if (s.isEmpty) return;
     var splitResult = s.split(mapSeparator);
     forwardsLearned.addAll(AssTraStringUtil.stringToMapWithStringList(splitResult.elementAt(0), keyValueSeparator, propertySeparator, toListSeparator));
     backwardsLearned.addAll(AssTraStringUtil.stringToMapWithStringList(splitResult.elementAt(1), keyValueSeparator, propertySeparator, toListSeparator));
   }
 
-  @override
-  String toString() {
+  String toLegacyString() {
     return AssTraStringUtil.mapWithStringListToString(forwardsLearned, keyValueSeparator, propertySeparator, toListSeparator)
            + mapSeparator +
            AssTraStringUtil.mapWithStringListToString(backwardsLearned, keyValueSeparator, propertySeparator, toListSeparator);
+  }
+
+  /// what is saved for the knowledge field, null if nothing is learned in any direction
+  Map<String, List<String>>? encode(String knowledgeFieldId) {
+    var forwards = forwardsLearned[knowledgeFieldId] ?? const [];
+    var backwards = backwardsLearned[knowledgeFieldId] ?? const [];
+    if (forwards.isEmpty && backwards.isEmpty) return null;
+    return {dbLearnedForwards: List.of(forwards), dbLearnedBackwards: List.of(backwards)};
+  }
+
+  /// [saved]: what [encode] returned, as it comes back from the database
+  void decode(String knowledgeFieldId, dynamic saved) {
+    if (saved is! Map) return;
+    var forwards = [for (var key in saved[dbLearnedForwards] ?? []) key as String];
+    var backwards = [for (var key in saved[dbLearnedBackwards] ?? []) key as String];
+    if (forwards.isNotEmpty) forwardsLearned[knowledgeFieldId] = forwards;
+    if (backwards.isNotEmpty) backwardsLearned[knowledgeFieldId] = backwards;
   }
 
   List<String> getForwardLearnedAssociations(String knowledgeFieldId) {

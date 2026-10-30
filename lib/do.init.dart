@@ -33,7 +33,7 @@ class AssTraDbInit {
     AppLastValueSetting lastValueSettings = await initLastValueSettings(appKnowledgeFieldData);
     Map<String,List<HallOfFameEntry>> appHallOfFameData = await initHallOfFameData(appKnowledgeFieldData);
     EndlessQuizProperties endlessQuizData = await initEndlessQuizData();
-    AssociationsLearned associationsLearned = await initAssociationsLearned();
+    AssociationsLearned associationsLearned = await initAssociationsLearned(appKnowledgeFieldData);
 
     var runtimeData = AssTraRuntimeData(knowledgeFieldsLoaded.firstAppStart, config, lastValueSettings, appKnowledgeFieldData,
                                         appHallOfFameData, endlessQuizData, associationsLearned);
@@ -44,6 +44,24 @@ class AssTraDbInit {
   static Future<void> initDB() async {
     Directory dbDir = await getApplicationDocumentsDirectory();
     Hive.init('${dbDir.path}/$dbFileName');
+  }
+
+  /// Deletes everything saved: the way out for an app which cannot start with its data anymore.
+  static Future<void> deleteAllData() async {
+    const boxNames = [dbBoxNameKnowledge, dbBoxNameHallOfFame, dbBoxNameAssociationLearned,
+                      dbBoxNameRecentErrors, dbBoxNameProperties];
+    try {
+      await Hive.close();
+      for (var name in boxNames) {
+        await Hive.deleteBoxFromDisk(name); // also boxes which were not opened yet when the start failed
+      }
+    } catch (exception) {
+      // Hive is not initialized if that was what failed at the start
+      await initDB();
+      for (var name in boxNames) {
+        await Hive.deleteBoxFromDisk(name);
+      }
+    }
   }
 
   static void registerAdapters() {
@@ -60,9 +78,48 @@ class AssTraDbInit {
   static Future<void> migrate(List<KnowledgeField> knowledgeFields, {required bool firstAppStart}) async {
     var propertiesBox = await Hive.openBox(dbBoxNameProperties);
     int version = int.tryParse('${propertiesBox.get(dbEntryDataVersion) ?? ''}') ?? 1;
-    if (version >= dbDataVersionFieldIds) return;
-    if (! firstAppStart) await migrateToFieldIds(knowledgeFields);
-    await propertiesBox.put(dbEntryDataVersion, dbDataVersionFieldIds.toString());
+    if (version < dbDataVersionFieldIds) {
+      if (! firstAppStart) await migrateToFieldIds(knowledgeFields);
+      await propertiesBox.put(dbEntryDataVersion, dbDataVersionFieldIds.toString());
+    }
+    if (version < dbDataVersionLearnedAsMap) {
+      await migrateLearnedToMap(knowledgeFields);
+      await propertiesBox.put(dbEntryDataVersion, dbDataVersionLearnedAsMap.toString());
+    }
+  }
+
+  /// Until version 3 the learned associations of all knowledge fields were one string under one key. Now each knowledge
+  /// field has its own entry, a map with the keys learned in each direction.
+  /// Learned associations which cannot be read anymore (the old format has no escaping) are lost, the app starts anyway.
+  static Future<void> migrateLearnedToMap(List<KnowledgeField> knowledgeFields) async {
+    var ids = knowledgeFields.map((field) => field.id).toSet();
+    var idOfName = {for (var field in knowledgeFields) field.getName(): field.id};
+    String? idOf(String key) => idOfName[key] ?? (ids.contains(key) ? key : null);
+
+    var learnedBox = await Hive.openBox(dbBoxNameAssociationLearned);
+    var legacy = learnedBox.get(dbBoxNameAssociationLearned);
+    if (legacy is! String) return; // nothing saved in the old format, or migrated already
+    AssociationsLearned learned = AssociationsLearned();
+    try {
+      learned = AssociationsLearned.fromLegacyString(legacy);
+    } catch (exception) {
+      // unreadable: starts empty
+    }
+    var learnedById = AssociationsLearned();
+    learned.forwardsLearned.forEach((name, keys) {
+      var id = idOf(name);
+      if (id != null) learnedById.forwardsLearned[id] = keys;
+    });
+    learned.backwardsLearned.forEach((name, keys) {
+      var id = idOf(name);
+      if (id != null) learnedById.backwardsLearned[id] = keys;
+    });
+    for (var id in {...learnedById.forwardsLearned.keys, ...learnedById.backwardsLearned.keys}) {
+      var saved = learnedById.encode(id);
+      if (saved != null) await learnedBox.put(id, saved);
+    }
+    // last: an interrupted migration finds the old string still there and just runs again
+    await learnedBox.delete(dbBoxNameAssociationLearned);
   }
 
   static Future<void> migrateToFieldIds(List<KnowledgeField> knowledgeFields) async {
@@ -101,13 +158,7 @@ class AssTraDbInit {
       if (! ids.contains(key)) await errorsBox.delete(key);
     }
 
-    var learnedBox = await Hive.openBox(dbBoxNameAssociationLearned);
-    var learned = AssociationsLearned.fromString(learnedBox.get(dbBoxNameAssociationLearned) ?? "");
-    Map<String, List<String>> byId(Map<String, List<String>> byKey) =>
-        {for (var entry in byKey.entries) if (idOf(entry.key) != null) idOf(entry.key)!: entry.value};
-    learned.forwardsLearned = byId(learned.forwardsLearned);
-    learned.backwardsLearned = byId(learned.backwardsLearned);
-    await learnedBox.put(dbBoxNameAssociationLearned, learned.toString());
+    // the learned associations are migrated to the map format afterwards, see migrateLearnedToMap, and by then use the ids
 
     var propertiesBox = await Hive.openBox(dbBoxNameProperties);
     var lastValues = propertiesBox.get(dbEntryLastValueSettings);
@@ -140,7 +191,7 @@ class AssTraDbInit {
       var defaultKnowledgeFields = await createDefaultKnowledgeFields();
       for (var element in defaultKnowledgeFields) {
         fields.add(element);
-        box.put(element.id, element);
+        await box.put(element.id, element);
       }
     }
     await propertiesBox.put(dbEntryStartedBefore, 'true');
@@ -162,19 +213,19 @@ class AssTraDbInit {
     if (resetDB) box.clear();
     for (var field in appKnowledgeFieldData) {
       if (! box.keys.contains(field.id)) {
-        box.put(field.id, List<HallOfFameEntry>.empty(growable: true));
+        await box.put(field.id, List<HallOfFameEntry>.empty(growable: true));
       }
     }
     var areas = appKnowledgeFieldData.map((e) => e.knowledgeArea).toSet();
     for (var area in areas) {
       if (! box.keys.contains(area)) {
-        box.put(area, List<HallOfFameEntry>.empty(growable: true));
+        await box.put(area, List<HallOfFameEntry>.empty(growable: true));
       }
     }
     // drop high score lists of knowledge fields/areas which do not exist anymore
     var validKeys = {...appKnowledgeFieldData.map((e) => e.id), ...areas};
     for (var key in box.keys.toList()) {
-      if (! validKeys.contains(key)) box.delete(key);
+      if (! validKeys.contains(key)) await box.delete(key);
     }
 
     Map<String,List<HallOfFameEntry>> toReturn = {};
@@ -196,12 +247,24 @@ class AssTraDbInit {
     return EndlessQuizProperties.fromString(persistedInstanceString);
   }
 
-  static Future<AssociationsLearned> initAssociationsLearned() async {
+  /// one entry per knowledge field id, see [AssociationsLearned.encode]; whatever else is in the box is dropped
+  static Future<AssociationsLearned> initAssociationsLearned(List<KnowledgeField> appKnowledgeFieldData) async {
     var box = await Hive.openBox(dbBoxNameAssociationLearned);
-    if (resetDB) box.clear();
-    var persistedInstanceString = box.get(dbBoxNameAssociationLearned);
-    persistedInstanceString ??= "";
-    return AssociationsLearned.fromString(persistedInstanceString);
+    if (resetDB) await box.clear();
+    var validIds = appKnowledgeFieldData.map((e) => e.id).toSet();
+    AssociationsLearned toReturn = AssociationsLearned();
+    for (var key in box.keys.toList()) {
+      if (! validIds.contains(key)) {
+        await box.delete(key);
+        continue;
+      }
+      try {
+        toReturn.decode(key, box.get(key));
+      } catch (exception) {
+        await box.delete(key); // unreadable: the learned state of this knowledge field starts again
+      }
+    }
+    return toReturn;
   }
 
   static Future<Map<String, List<RecentErrorId>>> initRecentErrors(List<KnowledgeField> appKnowledgeFieldData) async {
@@ -210,7 +273,7 @@ class AssTraDbInit {
     // drop recent errors of knowledge fields which do not exist anymore
     var validIds = appKnowledgeFieldData.map((e) => e.id).toSet();
     for (var key in box.keys.toList()) {
-      if (! validIds.contains(key)) box.delete(key);
+      if (! validIds.contains(key)) await box.delete(key);
     }
 
     Map<String, List<RecentErrorId>> toReturn = {};

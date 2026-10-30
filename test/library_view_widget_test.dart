@@ -566,5 +566,5 @@ createTestAppRuntimeData() {
       fields,
       {},
       EndlessQuizProperties.fromString(""),
-      AssociationsLearned.fromString(""));
+      AssociationsLearned());
 }

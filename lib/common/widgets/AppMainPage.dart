@@ -16,6 +16,8 @@ class AppMainPage extends StatefulWidget {
   final String mainMenuTitle;
   final Future<List<Widget>> appPagesFuture;
   final List<String> mainMenuNames;
+  /// offered if the app cannot start, see [WaitStateWidget.onResetData]
+  final Future<void> Function()? onResetData;
   Image? waitStateImage;
   List<Widget> pages = List.empty(growable: true);
   bool firstTime = true;
@@ -26,7 +28,7 @@ class AppMainPage extends StatefulWidget {
 
   AppMainPage({required this.title, required this.appPagesFuture,
                required this.mainMenuTitle, required this.mainMenuNames,
-               this.waitStateImage, super.key});
+               this.waitStateImage, this.onResetData, super.key});
 
   @override State<AppMainPage> createState() => _AppMainPageState();
 
@@ -68,13 +70,14 @@ class _AppMainPageState extends State<AppMainPage> {
       widget.appPagesFuture.then((value)  {
         widget.pages.addAll(value);
         setState(() {});
-      });
+      }, onError: (_) {}); // shown by the wait state widget
     }
 
     return WaitStateWidget(future: widget.appPagesFuture,
                            targetWidget: createContentPage(context, widget.pages),
                            aWaitStateText: appStartWaitStateText,
                            anErrorText: appStartErrorStateText,
+                           onResetData: widget.onResetData,
                            aWaitStateImage: widget.waitStateImage);
   }
 

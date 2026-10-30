@@ -40,7 +40,7 @@ void main() {
         [field],
         {},
         EndlessQuizProperties.fromString(''),
-        AssociationsLearned.fromString(''));
+        AssociationsLearned());
     appRuntimeData.appHallOfFameData[field.id] = [];
     var execResult = ExecResult(TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge), [field], 12000, 5, 5, 5, 0);
 

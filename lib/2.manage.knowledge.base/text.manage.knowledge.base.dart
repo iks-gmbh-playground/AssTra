@@ -34,6 +34,7 @@ const textTypeLabel = 'Type:';
 
 const textNewAssociation = 'Add new association for';
 const textEditAssociation = 'Edit association of';
+const textKeyValueInvalid = 'Key and value must not be empty and must not contain # or line breaks.';
 
 const textDialogOverwriteTitle= 'Really Overwrite?';
 const textDialogNewKnowledgeFieldOverwritten = 'The Knowledge Field *<XY>* already exists and its data will be overwritten.';

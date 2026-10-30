@@ -17,17 +17,38 @@ import 'do.main.dart';
 
 void main() => runApp(const AssTraApp());
 
-class AssTraApp extends StatelessWidget {
+class AssTraApp extends StatefulWidget {
   const AssTraApp({super.key});
+
+  @override State<AssTraApp> createState() => _AssTraAppState();
+}
+
+class _AssTraAppState extends State<AssTraApp> {
+
+  @override void initState() {
+    super.initState();
+    appMainPage = createMainPage();
+  }
+
+  /// a new main page with its own start: it loads everything again
+  AppMainPage createMainPage() {
+    return AppMainPage(key: UniqueKey(),
+                       title: textMainAppTitle,
+                       mainMenuTitle: textMainmenuTitle,
+                       appPagesFuture: createAppPages(),
+                       mainMenuNames: createPageNames(),
+                       waitStateImage: assTraLogo,
+                       onResetData: resetData);
+  }
+
+  /// the app could not start with the saved data: delete it and start again
+  Future<void> resetData() async {
+    await AssTraDbInit.deleteAllData();
+    if (mounted) setState(() => appMainPage = createMainPage());
+  }
 
   @override Widget build(BuildContext context) {
     var asstraColorScheme = ColorScheme.fromSeed(seedColor: Colors.blue.shade800, secondary: Colors.blue.shade300, tertiary: Colors.blue.shade100);
-
-    appMainPage = AppMainPage(title: textMainAppTitle,
-                              mainMenuTitle: textMainmenuTitle,
-                              appPagesFuture: createAppPages(),
-                              mainMenuNames: createPageNames(),
-                              waitStateImage: assTraLogo);
 
     return MaterialApp(
       title: textMainAppName,

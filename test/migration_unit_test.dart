@@ -74,12 +74,12 @@ void main() {
     await hallOfFame.put('Geografie', [hallOfFameEntry, hallOfFameEntry]);
     await hallOfFame.put(goneName, [hallOfFameEntry]);
 
-    var learned = AssociationsLearned.fromString('');
+    var learned = AssociationsLearned();
     learned.forwardsLearned[capitalName] = ['Norwegen', 'Schweden'];
     learned.backwardsLearned[capitalName] = ['Norwegen'];
     learned.forwardsLearned[goneName] = ['x'];
     var learnedBox = await Hive.openBox(dbBoxNameAssociationLearned);
-    await learnedBox.put(dbBoxNameAssociationLearned, learned.toString());
+    await learnedBox.put(dbBoxNameAssociationLearned, learned.toLegacyString());
 
     var errors = await Hive.openBox(dbBoxNameRecentErrors);
     await errors.put(capitalName, AssTraRuntimeData.encodeRecentErrors([(key: 'Finnland', reversed: true)]));
@@ -135,7 +135,7 @@ void main() {
       var box = await Hive.openBox(dbBoxNameKnowledge);
       expect(box.keys.toSet(), second.knowledgeFields.map((field) => field.id).toSet());
       var properties = await Hive.openBox(dbBoxNameProperties);
-      expect(properties.get(dbEntryDataVersion), dbDataVersionFieldIds.toString());
+      expect(properties.get(dbEntryDataVersion), dbDataVersionLearnedAsMap.toString());
     });
 
     test('a migration which ran before is not done again: later changes stay', () async {

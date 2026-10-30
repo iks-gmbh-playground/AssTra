@@ -13,6 +13,10 @@ an error occurred
 while starting
 $textMainAppName!''';
 
+const String appStartResetButtonText = 'Delete app data';
+const String appStartResetTitle = 'Delete app data?';
+const String appStartResetQuestion = '''All your knowledge fields, learned associations, hall of fame entries and settings will be deleted and the default knowledge fields are installed again.''';
+
 const textKeyOrValue = 'Key or value';
 
 // Texts for main menu

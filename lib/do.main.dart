@@ -61,108 +61,94 @@ class AssTraRuntimeData {
     return knowledgeFields.where((field) => field.id == highScoreListKey).firstOrNull?.getName() ?? highScoreListKey;
   }
 
+  /// The data in memory changes at once, the returned future completes when everything is written.
   Future<void> deleteKnowledgeField(String knowledgeFieldId) async {
-    var box = await Hive.openBox(dbBoxNameKnowledge);
-    box.delete(knowledgeFieldId);
     var knowledgeField = getKnowledgeField(knowledgeFieldId);
     knowledgeFields.remove(knowledgeField);
-    var hallOfFameBox = await Hive.openBox(dbBoxNameHallOfFame);
     appHallOfFameData.remove(knowledgeFieldId);
-    hallOfFameBox.delete(knowledgeFieldId);
-    if (getKnowledgeFieldIds(knowledgeField.knowledgeArea).isEmpty) {
-      appHallOfFameData.remove(knowledgeField.knowledgeArea);
-      hallOfFameBox.delete(knowledgeField.knowledgeArea);
-    }
-    deleteAllAssociationsLearned(knowledgeFieldId);
-    removeRecentErrors([knowledgeFieldId]);
+    bool areaGone = getKnowledgeFieldIds(knowledgeField.knowledgeArea).isEmpty;
+    if (areaGone) appHallOfFameData.remove(knowledgeField.knowledgeArea);
+
+    var box = await Hive.openBox(dbBoxNameKnowledge);
+    await box.delete(knowledgeFieldId);
+    var hallOfFameBox = await Hive.openBox(dbBoxNameHallOfFame);
+    await hallOfFameBox.delete(knowledgeFieldId);
+    if (areaGone) await hallOfFameBox.delete(knowledgeField.knowledgeArea);
+    await deleteAllAssociationsLearned(knowledgeFieldId);
+    await removeRecentErrors([knowledgeFieldId]);
   }
 
   Future<void> saveConfig(AssTraConfig appConfigData) async {
     var box = await Hive.openBox(dbBoxNameProperties);
-    box.delete(dbEntryConfig);
-    box.put(dbEntryConfig, appConfigData.toString());
+    await box.put(dbEntryConfig, appConfigData.toString());
   }
 
   Future<void> saveLastValueSetting(AppLastValueSetting lastValueSetting) async {
     var box = await Hive.openBox(dbBoxNameProperties);
-    box.delete(dbEntryLastValueSettings);
-    box.put(dbEntryLastValueSettings, lastValueSetting.toString());
+    await box.put(dbEntryLastValueSettings, lastValueSetting.toString());
   }
 
   /// persists a changed property of an already saved knowledge field (no new entry, hall of fame unchanged)
   Future<void> updateKnowledgeField(KnowledgeField knowledgeField) async {
     var box = await Hive.openBox(dbBoxNameKnowledge);
-    box.put(knowledgeField.id, knowledgeField);
+    await box.put(knowledgeField.id, knowledgeField);
   }
 
   Future<void> saveKnowledgeField(KnowledgeField newKnowledgeField) async {
     bool createHighscoreListForArea = getKnowledgeFieldIds(newKnowledgeField.knowledgeArea).isEmpty;
     knowledgeFields.add(newKnowledgeField);
     var box = await Hive.openBox(dbBoxNameKnowledge);
-    box.put(newKnowledgeField.id, newKnowledgeField);
-    saveHallOfFameHighscoreList(newKnowledgeField.id, List<HallOfFameEntry>.empty(growable: true));
-    if (createHighscoreListForArea) saveHallOfFameHighscoreList(newKnowledgeField.knowledgeArea, List<HallOfFameEntry>.empty(growable: true));
+    await box.put(newKnowledgeField.id, newKnowledgeField);
+    await saveHallOfFameHighscoreList(newKnowledgeField.id, List<HallOfFameEntry>.empty(growable: true));
+    if (createHighscoreListForArea) await saveHallOfFameHighscoreList(newKnowledgeField.knowledgeArea, List<HallOfFameEntry>.empty(growable: true));
   }
 
   /// [highScoreListKey]: the id of a knowledge field or the name of a knowledge area
   Future<void> saveHallOfFameHighscoreList(String highScoreListKey, List<HallOfFameEntry> highScorelist) async {
     appHallOfFameData.addEntries({highScoreListKey:highScorelist}.entries);
     var box = await Hive.openBox(dbBoxNameHallOfFame);
-    box.put(highScoreListKey, highScorelist);
+    await box.put(highScoreListKey, highScorelist);
   }
 
   Future<void> saveEndlessQuizData(EndlessQuizProperties quizData) async {
     var box = await Hive.openBox(dbBoxNameProperties);
-    box.delete(dbEntryEndlessQuiz);
-    box.put(dbEntryEndlessQuiz, quizData.toString());
+    await box.put(dbEntryEndlessQuiz, quizData.toString());
   }
 
   Future<void> saveAssociationsLearned(String knowledgeFieldId, bool backwards, String learnedAssociationKey) async {
-    String key = knowledgeFieldId;
-    if (backwards) {
-      if ( ! associationsLearned.backwardsLearned.containsKey(key)) {
-        List<String> value = List.empty(growable: true);
-        associationsLearned.backwardsLearned.addEntries({key:value}.entries);
-      }
-      associationsLearned.backwardsLearned[key]?.add(learnedAssociationKey);
-    } else {
-      if ( ! associationsLearned.forwardsLearned.containsKey(key)) {
-        List<String> value = List.empty(growable: true);
-        associationsLearned.forwardsLearned.addEntries({key: value}.entries);
-      }
-      associationsLearned.forwardsLearned[key]?.add(learnedAssociationKey);
-    }
-
-    var box = await Hive.openBox(dbBoxNameAssociationLearned);
-    box.delete(dbBoxNameAssociationLearned);
-    box.put(dbBoxNameAssociationLearned, associationsLearned.toString());
+    var learnedByField = backwards ? associationsLearned.backwardsLearned : associationsLearned.forwardsLearned;
+    var learned = learnedByField.putIfAbsent(knowledgeFieldId, () => List.empty(growable: true));
+    if (! learned.contains(learnedAssociationKey)) learned.add(learnedAssociationKey);
+    await saveLearnedOf(knowledgeFieldId);
   }
 
+  /// saves the learned state of the knowledge field as it is in memory; nothing learned: nothing saved
+  Future<void> saveLearnedOf(String knowledgeFieldId) async {
+    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    var saved = associationsLearned.encode(knowledgeFieldId);
+    if (saved == null) {
+      await box.delete(knowledgeFieldId);
+    } else {
+      await box.put(knowledgeFieldId, saved);
+    }
+  }
 
   Future<void> deleteAllAssociationsLearned(String knowledgeFieldId) async {
-    associationsLearned.forwardsLearned.remove(knowledgeFieldId);
-    associationsLearned.backwardsLearned.remove(knowledgeFieldId);
-    var box = await Hive.openBox(dbBoxNameAssociationLearned);
-    box.delete(dbBoxNameAssociationLearned);
-    box.put(dbBoxNameAssociationLearned, associationsLearned.toString());
+    await deleteAssociationsLearnedInDirection(knowledgeFieldId, forwards: true, backwards: true);
   }
 
   /// deletes the learned state of one or both directions of the knowledge field
   Future<void> deleteAssociationsLearnedInDirection(String knowledgeFieldId, {required bool forwards, required bool backwards}) async {
     if (forwards) associationsLearned.forwardsLearned.remove(knowledgeFieldId);
     if (backwards) associationsLearned.backwardsLearned.remove(knowledgeFieldId);
-    var box = await Hive.openBox(dbBoxNameAssociationLearned);
-    box.delete(dbBoxNameAssociationLearned);
-    box.put(dbBoxNameAssociationLearned, associationsLearned.toString());
+    await saveLearnedOf(knowledgeFieldId);
   }
 
   Future<void> deleteAssociationLearned(String knowledgeFieldId, String keyToDelete) async {
     // nothing learned yet in a direction: no list for the knowledge field
     associationsLearned.forwardsLearned[knowledgeFieldId]?.remove(keyToDelete);
     associationsLearned.backwardsLearned[knowledgeFieldId]?.remove(keyToDelete);
-    var box = await Hive.openBox(dbBoxNameAssociationLearned);
-    box.delete(dbBoxNameAssociationLearned);
-    box.put(dbBoxNameAssociationLearned, associationsLearned.toString());
+    await saveLearnedOf(knowledgeFieldId);
   }
 
   /// the recent errors whose key still exists in the knowledge field
@@ -203,7 +189,7 @@ class AssTraRuntimeData {
     if (errors.contains(error)) return;
     errors.add(error);
     var box = await Hive.openBox(dbBoxNameRecentErrors);
-    box.put(knowledgeFieldId, encodeRecentErrors(errors));
+    await box.put(knowledgeFieldId, encodeRecentErrors(errors));
   }
 
   /// a knowledge field without any recent errors left is dropped
@@ -214,9 +200,9 @@ class AssTraRuntimeData {
     if (errors.isEmpty) recentErrors.remove(knowledgeFieldId);
     var box = await Hive.openBox(dbBoxNameRecentErrors);
     if (errors.isEmpty) {
-      box.delete(knowledgeFieldId);
+      await box.delete(knowledgeFieldId);
     } else {
-      box.put(knowledgeFieldId, encodeRecentErrors(errors));
+      await box.put(knowledgeFieldId, encodeRecentErrors(errors));
     }
   }
 
@@ -250,7 +236,7 @@ class AssTraRuntimeData {
       recentErrors.remove(id);
     }
     var box = await Hive.openBox(dbBoxNameRecentErrors);
-    box.deleteAll(knowledgeFieldIds);
+    await box.deleteAll(knowledgeFieldIds);
   }
 }
 

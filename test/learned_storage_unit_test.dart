@@ -1,0 +1,135 @@
+import 'dart:io';
+
+import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
+import 'package:asstra/common/asstra.constants.dart';
+import 'package:asstra/do.init.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+
+void main() {
+  // the assets of the default knowledge fields are loaded on the first start
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory hiveDir;
+
+  setUp(() {
+    hiveDir = Directory.systemTemp.createTempSync('asstra_learned_test');
+    Hive.init(hiveDir.path);
+  });
+
+  tearDown(() async {
+    await Hive.close();
+    try { hiveDir.deleteSync(recursive: true); } catch (exception) { /* best effort only */ }
+  });
+
+  const tricky = ['1+1=2', 'a|b', 'x#y', 'one - two', 'a###b'];
+
+  test('keys with separators of the old format are saved and loaded again', () async {
+    var first = await AssTraDbInit.loadData();
+    var id = first.knowledgeFields.first.id;
+    for (var key in tricky) {
+      await first.saveAssociationsLearned(id, false, key);
+    }
+    await first.saveAssociationsLearned(id, true, 'x#y');
+    await Hive.close();
+
+    var second = await AssTraDbInit.loadData();
+
+    expect(second.associationsLearned.forwardsLearned[id], tricky);
+    expect(second.associationsLearned.backwardsLearned[id], ['x#y']);
+  });
+
+  test('deleting the learned state is saved as well, nothing learned leaves no entry', () async {
+    var first = await AssTraDbInit.loadData();
+    var id = first.knowledgeFields.first.id;
+    await first.saveAssociationsLearned(id, false, 'a');
+    await first.saveAssociationsLearned(id, true, 'b');
+    await first.deleteAssociationsLearnedInDirection(id, forwards: true, backwards: false);
+    await Hive.close();
+
+    var second = await AssTraDbInit.loadData();
+    expect(second.associationsLearned.forwardsLearned[id], isNull);
+    expect(second.associationsLearned.backwardsLearned[id], ['b']);
+
+    await second.deleteAssociationLearned(id, 'b');
+    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    expect(box.keys, isEmpty);
+  });
+
+  /// the state of an app of data version 2: one string for all knowledge fields
+  Future<String> writeLegacyData(String Function(String id) legacy) async {
+    var first = await AssTraDbInit.loadData();
+    var id = first.knowledgeFields.first.id;
+    await Hive.close();
+    var learnedBox = await Hive.openBox(dbBoxNameAssociationLearned);
+    await learnedBox.clear();
+    await learnedBox.put(dbBoxNameAssociationLearned, legacy(id));
+    var properties = await Hive.openBox(dbBoxNameProperties);
+    await properties.put(dbEntryDataVersion, dbDataVersionFieldIds.toString());
+    await Hive.close();
+    return id;
+  }
+
+  test('the old string is migrated to one entry per knowledge field', () async {
+    var id = await writeLegacyData((id) => '$id=Peru|China###$id=Peru');
+
+    var data = await AssTraDbInit.loadData();
+
+    expect(data.associationsLearned.forwardsLearned, {id: ['Peru', 'China']});
+    expect(data.associationsLearned.backwardsLearned, {id: ['Peru']});
+    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    expect(box.keys.toSet(), {id});
+    var properties = await Hive.openBox(dbBoxNameProperties);
+    expect(properties.get(dbEntryDataVersion), dbDataVersionLearnedAsMap.toString());
+  });
+
+  test('an old string which cannot be read does not stop the start', () async {
+    // a key with a # was saved: the old parsing throws a RangeError
+    var id = await writeLegacyData((id) => '$id=a#b|c###');
+    await Hive.close();
+
+    var data = await AssTraDbInit.loadData();
+
+    expect(data.knowledgeFields, isNotEmpty);
+    expect(data.associationsLearned.forwardsLearned, isEmpty);
+    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    expect(box.containsKey(dbBoxNameAssociationLearned), isFalse);
+    expect(box.containsKey(id), isFalse);
+  });
+
+  test('the learned state of a knowledge field which does not exist anymore is dropped', () async {
+    var first = await AssTraDbInit.loadData();
+    await first.saveAssociationsLearned(first.knowledgeFields.first.id, false, 'a');
+    var box = await Hive.openBox(dbBoxNameAssociationLearned);
+    await box.put('fgone', {dbLearnedForwards: ['x'], dbLearnedBackwards: <String>[]});
+    await box.put('fbroken', 'not a map');
+    await Hive.close();
+
+    var second = await AssTraDbInit.loadData();
+
+    expect(second.associationsLearned.forwardsLearned.keys, [first.knowledgeFields.first.id]);
+    var reopened = await Hive.openBox(dbBoxNameAssociationLearned);
+    expect(reopened.keys.toSet(), {first.knowledgeFields.first.id});
+  });
+
+  test('keys and values which would not survive the export file are not valid', () {
+    expect(KnowledgeField.isValidKeyOrValue('1+1=2'), isTrue);
+    expect(KnowledgeField.isValidKeyOrValue('a|b - c'), isTrue);
+    expect(KnowledgeField.isValidKeyOrValue(''), isFalse);
+    expect(KnowledgeField.isValidKeyOrValue('   '), isFalse);
+    expect(KnowledgeField.isValidKeyOrValue('x#y'), isFalse);
+    expect(KnowledgeField.isValidKeyOrValue('two\nlines'), isFalse);
+  });
+
+  test('deleting everything lets the app start like the first time', () async {
+    var first = await AssTraDbInit.loadData();
+    await first.deleteKnowledgeField(first.knowledgeFields.first.id);
+    await Hive.close();
+
+    await AssTraDbInit.deleteAllData();
+    var data = await AssTraDbInit.loadData();
+
+    expect(data.firstAppStart, isTrue);
+    expect(data.knowledgeFields, hasLength(6));
+  });
+}
