@@ -31,6 +31,9 @@ class AssTraHallOfFameNewEntryView extends StatefulWidget {
 class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryView> {
   _AssTraHallOfFameNewEntryViewState();
 
+  /// This page stays on the navigation stack after "OK", so "Back" and another "OK" must not save the result again.
+  bool entrySaved = false;
+
   @override
   Widget build(BuildContext context) {
     int place = 1 + HallOfFameEntry.findIndex(appRuntimeData.appHallOfFameData[getHallOfFameKey()]!, widget.execResult.questsOk, widget.execResult.questsDone, widget.execResult.durationInMillis);
@@ -107,13 +110,16 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
     List<HallOfFameEntry>? currentHighscores = appRuntimeData.appHallOfFameData[hallOfFameKey];
     if (currentHighscores == null) return;
 
-    while (currentHighscores.length >= appRuntimeData.appConfigData.getNumberOfEntriesInHighscoreList()) {
-      currentHighscores.remove(currentHighscores.elementAt(currentHighscores.length-1));
-    }
+    if (!entrySaved) {
+      entrySaved = true;
+      while (currentHighscores.length >= appRuntimeData.appConfigData.getNumberOfEntriesInHighscoreList()) {
+        currentHighscores.remove(currentHighscores.elementAt(currentHighscores.length-1));
+      }
 
-    HallOfFameEntry newEntry = HallOfFameEntry(widget.execResult.questsOk, widget.newEntryFor, AssTraStringUtil.createTimestampAsString(), widget.execResult.durationInMillis, widget.execResult.execConfig.directionMode.name, widget.execResult.questsDone);
-    currentHighscores.add(newEntry);
-    appRuntimeData.saveHallOfFameHighscoreList(hallOfFameKey, currentHighscores);
+      HallOfFameEntry newEntry = HallOfFameEntry(widget.execResult.questsOk, widget.newEntryFor, AssTraStringUtil.createTimestampAsString(), widget.execResult.durationInMillis, widget.execResult.execConfig.directionMode.name, widget.execResult.questsDone);
+      currentHighscores.add(newEntry);
+      appRuntimeData.saveHallOfFameHighscoreList(hallOfFameKey, currentHighscores);
+    }
 
     if (widget.navigateToHallOfFame) {
       Navigator.push(
