@@ -90,7 +90,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: true),
+        appBar: const AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: true),
         body: getInternalScaffold()
     );
   }

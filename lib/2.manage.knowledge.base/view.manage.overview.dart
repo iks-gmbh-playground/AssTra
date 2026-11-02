@@ -113,7 +113,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
 
   Widget createActionSelectScaffold() {
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: '', withFlowControlIcon: false),
+        appBar: const AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: '', withFlowControlIcon: false),
         body: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(

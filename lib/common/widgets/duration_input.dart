@@ -13,21 +13,15 @@ class DurationInput extends StatefulWidget {
   /// called with the new duration whenever it is changed by a button
   final ValueChanged<int>? onChanged;
 
-  int seconds = 0;
-
-  DurationInput( {required this.initSeconds, required this.buttonColor,
-                  required this.minSeconds, required this.maxSeconds, this.onChanged, super.key}) {
-    seconds = initSeconds;
-  }
+  const DurationInput( {required this.initSeconds, required this.buttonColor,
+                        required this.minSeconds, required this.maxSeconds, this.onChanged, super.key});
 
   @override State<DurationInput> createState() => _DurationInputState();
-
-  int getSeconds() {
-    return seconds;
-  }
 }
 
 class _DurationInputState extends State<DurationInput> {
+  late int _seconds = widget.initSeconds;
+
   @override
   Widget build(BuildContext context) {
 
@@ -60,7 +54,7 @@ class _DurationInputState extends State<DurationInput> {
         button('++', 60),
         button('+', secondsStepToPlay),
         const SizedBox(width: 15),
-        AssTraStringUtil.markdownStringToSizedText16('*${AssTraStringUtil.secondsToShortString(widget.seconds)}*'),
+        AssTraStringUtil.markdownStringToSizedText16('*${AssTraStringUtil.secondsToShortString(_seconds)}*'),
         const SizedBox(width: 15),
         button('-', -secondsStepToPlay),
         button('--', -60),
@@ -69,8 +63,7 @@ class _DurationInputState extends State<DurationInput> {
   }
 
   void addToSeconds(int addSeconds) {
-    widget.seconds = (widget.seconds + addSeconds).clamp(widget.minSeconds, widget.maxSeconds);
-    widget.onChanged?.call(widget.seconds);
-    setState((){});
+    setState(() => _seconds = (_seconds + addSeconds).clamp(widget.minSeconds, widget.maxSeconds));
+    widget.onChanged?.call(_seconds);
   }
 }

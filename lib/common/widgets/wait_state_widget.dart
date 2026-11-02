@@ -8,20 +8,15 @@ class WaitStateWidget extends StatefulWidget {
   final Future<dynamic> future;
   /// the page shown when the future has completed, built from its result (again with every build of this widget)
   final Widget Function(dynamic data) targetBuilder;
-  late String waitStateText;
-  late String errorText;
-  late Image waitStateImage;
+  final String waitStateText;
+  final String errorText;
+  final Image waitStateImage;
   /// offered in the error state: a way out if the error is caused by the saved data, completes when it is deleted
   final Future<void> Function()? onResetData;
 
-  WaitStateWidget({required this.future, required this.targetBuilder,
-                   String? aWaitStateText, String? anErrorText, Image? aWaitStateImage,
-                   this.onResetData,
-                   super.key}) {
-    waitStateText = aWaitStateText ?? textDefaultWaitStateText;
-    errorText = anErrorText ?? textDefaultErrorText;
-    waitStateImage = aWaitStateImage ?? noImage;
-  }
+  const WaitStateWidget({required this.future, required this.targetBuilder,
+                         this.waitStateText = textDefaultWaitStateText, this.errorText = textDefaultErrorText,
+                         this.waitStateImage = noImage, this.onResetData, super.key});
 
   @override State<WaitStateWidget> createState() => _WaitStateState();
 

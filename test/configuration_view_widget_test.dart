@@ -27,7 +27,11 @@ void main() {
   }
 
   Finder answersInput() => find.byType(IntegerInput).last;
-  int answersValue(WidgetTester tester) => tester.widget<IntegerInput>(answersInput()).getValue();
+  /// the number shown by the input: the value is kept by the input itself
+  int answersValue(WidgetTester tester) {
+    var texts = tester.widgetList<RichText>(find.descendant(of: answersInput(), matching: find.byType(RichText)));
+    return int.parse(texts.map((text) => text.text.toPlainText()).firstWhere((text) => int.tryParse(text) != null));
+  }
 
   Future<void> tapAnswersButton(WidgetTester tester, String label, int times) async {
     final button = find.descendant(of: answersInput(), matching: find.widgetWithText(TextButton, label));

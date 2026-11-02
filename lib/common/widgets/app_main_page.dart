@@ -8,8 +8,23 @@ import '../asstra.constants.dart';
 import '../utils/asstra.util.string.dart';
 import 'asstra_app_bar.dart';
 
-/// the main page of the running app, set when the app starts; views go back to it with [AppMainPage.goToDefaultPage]
-late AppMainPage appMainPage;
+/// The way to the main page of the running app: views go back to it with [goToDefaultPage].
+/// It is set when the app starts (see [AssTraApp]) and replaced when the app data is deleted.
+late AppMainPageController appMainPage;
+
+/// Controls the [AppMainPage] which is shown; the page itself keeps its state. Not a widget: it holds no view state.
+class AppMainPageController {
+  _AppMainPageState? _state;
+
+  /// Closes all pages above the main page, which is the first route, and shows its default page again.
+  void goToDefaultPage(BuildContext context) {
+    Navigator.popUntil(context, (route) => route.isFirst);
+    _state?.showDefaultPage();
+  }
+
+  /// The context of the main page, which outlives the page shown in it; null if it is not shown.
+  BuildContext? get mainContext => _state?.mounted == true ? _state!.context : null;
+}
 
 class AppMainPage extends StatefulWidget {
   final String title;
@@ -18,43 +33,34 @@ class AppMainPage extends StatefulWidget {
   final List<String> mainMenuNames;
   /// offered if the app cannot start, see [WaitStateWidget.onResetData]
   final Future<void> Function()? onResetData;
-  Image? waitStateImage;
-  List<Widget> pages = List.empty(growable: true);
-  int _selectedIndex = 0;
-  /// changes with every return to the default page: the page shown is built anew, not kept with its old state
-  int _pageGeneration = 0;
-  _AppMainPageState? _state;
+  final Image? waitStateImage;
+  final AppMainPageController controller;
 
-  AppMainPage({required this.title, required this.appPagesFuture,
-               required this.mainMenuTitle, required this.mainMenuNames,
-               this.waitStateImage, this.onResetData, super.key});
+  const AppMainPage({required this.title, required this.appPagesFuture,
+                     required this.mainMenuTitle, required this.mainMenuNames,
+                     required this.controller,
+                     this.waitStateImage, this.onResetData, super.key});
 
   @override State<AppMainPage> createState() => _AppMainPageState();
-
-  /// The context of the main page, which outlives the page shown in it (see [goToDefaultPage]); null if it is not shown.
-  BuildContext? get mainContext => _state?.mounted == true ? _state!.context : null;
-
-  /// Closes all pages above the main page, which is the first route, and shows its default page again.
-  void goToDefaultPage(BuildContext context) {
-    _selectedIndex = 0;
-    _pageGeneration++;
-    Navigator.popUntil(context, (route) => route.isFirst);
-    _state?.refresh();
-  }
 }
 
 
 class _AppMainPageState extends State<AppMainPage> {
+  /// the pages of the main menu, taken over once they are loaded
+  List<Widget> pages = List.empty(growable: true);
+  int selectedIndex = 0;
+  /// changes with every return to the default page: the page shown is built anew, not kept with its old state
+  int pageGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    widget._state = this;
+    widget.controller._state = this;
     // the pages are taken over once, when they are loaded: not while building
     widget.appPagesFuture.then((value) {
-      widget.pages..clear()..addAll(value);
+      pages..clear()..addAll(value);
       if (appRuntimeData.firstAppStart) {
-        widget._selectedIndex = 5; // the first start shows the About page
+        selectedIndex = 5; // the first start shows the About page
         appRuntimeData.firstAppStart = false;
       }
       if (mounted) setState(() {});
@@ -63,28 +69,33 @@ class _AppMainPageState extends State<AppMainPage> {
 
   @override
   void dispose() {
-    if (widget._state == this) widget._state = null;
+    if (widget.controller._state == this) widget.controller._state = null;
     super.dispose();
   }
 
-  void refresh() {
-    if (mounted) setState(() {});
+  /// called by the controller: the default page is built anew
+  void showDefaultPage() {
+    if (! mounted) return;
+    setState(() {
+      selectedIndex = 0;
+      pageGeneration++;
+    });
   }
 
   @override Widget build(BuildContext context) {
 
     return WaitStateWidget(future: widget.appPagesFuture,
-                           targetBuilder: (_) => createContentPage(context, widget.pages),
-                           aWaitStateText: appStartWaitStateText,
-                           anErrorText: appStartErrorStateText,
+                           targetBuilder: (_) => createContentPage(context),
+                           waitStateText: appStartWaitStateText,
+                           errorText: appStartErrorStateText,
                            onResetData: widget.onResetData,
-                           aWaitStateImage: widget.waitStateImage);
+                           waitStateImage: widget.waitStateImage ?? noImage);
   }
 
-  Widget createContentPage(BuildContext context, List<Widget> pages) {
+  Widget createContentPage(BuildContext context) {
     Widget currentTargetWidget;
     if (pages.isNotEmpty) {
-      currentTargetWidget = KeyedSubtree(key: ValueKey(widget._pageGeneration), child: pages.elementAt(widget._selectedIndex));
+      currentTargetWidget = KeyedSubtree(key: ValueKey(pageGeneration), child: pages.elementAt(selectedIndex));
     } else {
       if (widget.waitStateImage == null) {
         return WaitStateWidget.createWaitStateScaffold(noImage, appStartWaitStateText, Colors.green);
@@ -103,7 +114,7 @@ class _AppMainPageState extends State<AppMainPage> {
 
   void onTabMenuItem(int index) {
     setState(() {
-      widget._selectedIndex = index;
+      selectedIndex = index;
     });
   }
 
@@ -136,7 +147,7 @@ class _AppMainPageState extends State<AppMainPage> {
                       padding: const EdgeInsets.all(margin),
                       color: Colors.grey.shade300,
                       child: AssTraStringUtil.markdownStringToSizedText22(widget.mainMenuNames.elementAt(index))),
-                  selected: widget._selectedIndex == index,
+                  selected: selectedIndex == index,
                   onTap: () {
                     onTabMenuItem(index); // Update the state of the app
                     Navigator.pop(context); // close the drawer

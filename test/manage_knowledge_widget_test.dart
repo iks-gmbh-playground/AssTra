@@ -75,7 +75,6 @@ void main() {
       expect(find.text(twoWay), findsOneWidget);
       expect(find.byIcon(twoWayArrow), findsOneWidget);
       expect(find.widgetWithText(ElevatedButton, textMainOkButtonText), findsOneWidget);
-      expect(view.type.value, twoWay);
     });
 
     testWidgets('the backward question is shown also if empty, the type follows it', (tester) async {
@@ -88,12 +87,10 @@ void main() {
       await tester.enterText(backwardQuestionField(), 'Name a country in <>!');
       await tester.pump();
       expect(find.text(twoWay), findsOneWidget);
-      expect(view.type.value, twoWay);
 
       await tester.enterText(backwardQuestionField(), '  ');
       await tester.pump();
       expect(find.text(oneWay), findsOneWidget);
-      expect(view.type.value, oneWay);
     });
 
     testWidgets('the arrow icon switches the type', (tester) async {
@@ -105,12 +102,10 @@ void main() {
       await tester.pump();
       expect(find.text(oneWay), findsOneWidget);
       expect(find.byIcon(oneWayArrow), findsOneWidget);
-      expect(view.type.value, oneWay);
 
       await tester.tap(find.byIcon(oneWayArrow));
       await tester.pump();
       expect(find.text(twoWay), findsOneWidget);
-      expect(view.type.value, twoWay);
     });
 
     testWidgets('a file ambiguous in both directions is rejected with an example for each direction', (tester) async {
@@ -208,7 +203,7 @@ void main() {
       expect(find.widgetWithText(ElevatedButton, textMainOkButtonText), findsOneWidget);
       expect(find.text('5'), findsOneWidget); // # Associations
 
-      List<String> inputValues = tester.widgetList<AsstraStringInput>(find.byType(AsstraStringInput)).map((input) => input.value).toList();
+      List<String> inputValues = tester.widgetList<TextFormField>(find.byType(TextFormField)).map((field) => field.initialValue ?? '').toList();
       expect(inputValues, ['Geography', 'State', 'Continent', 'On which continent is <>?', 'Name a country in <>!']);
     });
 
@@ -229,10 +224,11 @@ void main() {
       var known = fieldWithAmbiguousValues('Name a country in <>!');
       initRuntimeData([known]);
       appRuntimeData.associationsLearned.forwardsLearned[known.id] = ['Peru'];
-      appMainPage = AppMainPage(title: 'AssTra', mainMenuTitle: 'Menu', mainMenuNames: const ['Library'],
-                                appPagesFuture: Future.value(<Widget>[const Text('main page')]));
+      appMainPage = AppMainPageController();
+      var mainPage = AppMainPage(controller: appMainPage, title: 'AssTra', mainMenuTitle: 'Menu', mainMenuNames: const ['Library'],
+                                 appPagesFuture: Future.value(<Widget>[const Text('main page')]));
       // like in the app: the main page is the first route, the import view is pushed on it
-      await pumpView(tester, appMainPage);
+      await pumpView(tester, mainPage);
       await tester.pumpAndSettle();
       expect(find.text('main page'), findsOneWidget);
       unawaited(tester.state<NavigatorState>(find.byType(Navigator)).push(MaterialPageRoute(builder: (context) => AssTraImportView(imported))));

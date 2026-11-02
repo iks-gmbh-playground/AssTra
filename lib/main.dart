@@ -28,15 +28,18 @@ class AssTraApp extends StatefulWidget {
 }
 
 class _AssTraAppState extends State<AssTraApp> {
+  late AppMainPage mainPage;
 
   @override void initState() {
     super.initState();
-    appMainPage = createMainPage();
+    mainPage = createMainPage();
   }
 
   /// a new main page with its own start: it loads everything again
   AppMainPage createMainPage() {
+    appMainPage = AppMainPageController();
     return AppMainPage(key: UniqueKey(),
+                       controller: appMainPage,
                        title: textMainAppTitle,
                        mainMenuTitle: textMainmenuTitle,
                        appPagesFuture: createAppPages(),
@@ -48,7 +51,7 @@ class _AssTraAppState extends State<AssTraApp> {
   /// the app could not start with the saved data: delete it and start again
   Future<void> resetData() async {
     await AssTraDbInit.deleteAllData();
-    if (mounted) setState(() => appMainPage = createMainPage());
+    if (mounted) setState(() => mainPage = createMainPage());
   }
 
   @override Widget build(BuildContext context) {
@@ -61,7 +64,7 @@ class _AssTraAppState extends State<AssTraApp> {
         colorScheme: asstraColorScheme,
         useMaterial3: true,
       ),
-      home: appMainPage
+      home: mainPage
     );
   }
 

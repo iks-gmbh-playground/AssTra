@@ -104,7 +104,7 @@ class _AssTraAboutViewState extends State<AssTraAboutView> {
     }
 
     return Scaffold(
-      appBar:  AssTraAppBar(mainTitle: '', subTitle: textAboutTitle, subTitleSubLine: '', withFlowControlIcon: true),
+      appBar:  const AssTraAppBar(mainTitle: '', subTitle: textAboutTitle, subTitleSubLine: '', withFlowControlIcon: true),
       body: SingleChildScrollView(
         controller: scrollController,
         padding: const EdgeInsets.all(10),

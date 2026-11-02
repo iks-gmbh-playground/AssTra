@@ -26,7 +26,7 @@ class AssTraErrorListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
+        appBar: const AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
         body: Scaffold(
             appBar: AssTraAppBar(mainTitle: '', subTitle: subTitle ?? '$textErrorsSubtitle (${wrongAssociations.length})', subTitleSubLine: textErrorsSubtitleSubLine, withFlowControlIcon: false),
             body: Padding(

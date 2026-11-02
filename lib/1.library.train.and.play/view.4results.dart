@@ -38,7 +38,7 @@ class AssTraExecResultView extends StatelessWidget {
     }
 
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
+        appBar: const AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
         body: Center(
             child: scaffold
         )
@@ -62,7 +62,7 @@ class AssTraExecResultView extends StatelessWidget {
     if (list != null) numBackward = list.length.toString();
 
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: '', subTitle: textResultviewSubtitleLine2, subTitleSubLine: '', withFlowControlIcon: false),
+        appBar: const AssTraAppBar(mainTitle: '', subTitle: textResultviewSubtitleLine2, subTitleSubLine: '', withFlowControlIcon: false),
         body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(children: <Widget>[
@@ -105,7 +105,7 @@ class AssTraExecResultView extends StatelessWidget {
     var score = execResult.questsDone == 0 ? '-' : getErrorRateAsString();
 
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: '', subTitle: textResultviewSubtitleLine1, subTitleSubLine: '', withFlowControlIcon: false),
+        appBar: const AssTraAppBar(mainTitle: '', subTitle: textResultviewSubtitleLine1, subTitleSubLine: '', withFlowControlIcon: false),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(

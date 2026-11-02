@@ -164,8 +164,14 @@ void main() {
   group('duration of a race and number of quests of a match', () {
     Finder gameButton(PlayingMode mode) => find.widgetWithText(ElevatedButton, mode.displayValue);
     Finder directionButton(DirectionMode mode) => find.widgetWithText(ElevatedButton, mode.displayValue);
-    int raceSeconds(WidgetTester tester) => tester.widget<DurationInput>(find.byType(DurationInput)).getSeconds();
-    int matchQuests(WidgetTester tester) => tester.widget<IntegerInput>(find.byType(IntegerInput)).getValue();
+    // the inputs keep their value themselves: the value is read as it is shown
+    String shownText(WidgetTester tester, Finder input) => tester.widgetList<RichText>(find.descendant(of: input, matching: find.byType(RichText)))
+        .map((text) => text.text.toPlainText()).firstWhere((text) => RegExp(r'\d').hasMatch(text));
+    int raceSeconds(WidgetTester tester) {
+      var match = RegExp(r'^(?:(\d+)m)?\s*(?:(\d+)s)?$').firstMatch(shownText(tester, find.byType(DurationInput)).trim())!;
+      return int.parse(match.group(1) ?? '0') * 60 + int.parse(match.group(2) ?? '0');
+    }
+    int matchQuests(WidgetTester tester) => int.parse(shownText(tester, find.byType(IntegerInput)));
 
     Future<void> tap(WidgetTester tester, Finder finder) async {
       await tester.tap(finder);

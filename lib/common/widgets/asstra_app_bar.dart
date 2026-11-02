@@ -7,25 +7,14 @@ class AssTraAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String subTitle;
   final String subTitleSubLine;
   final bool withFlowControlIcon;
+  final VoidCallback? backFunction;
 
-  double height = 0;
-  VoidCallback? backFunction;
-
-  AssTraAppBar({required this.mainTitle,
-                required this.subTitle,
-                required this.subTitleSubLine,
-                required this.withFlowControlIcon,
-                this.backFunction,
-                super.key}) {
-    if (mainTitle != '') {
-      height = 60.0;
-    } else if (subTitleSubLine == '') {
-      height = 50.0;
-    } else {
-      height = 80.0;
-    }
-  }
-
+  const AssTraAppBar({required this.mainTitle,
+                      required this.subTitle,
+                      required this.subTitleSubLine,
+                      required this.withFlowControlIcon,
+                      this.backFunction,
+                      super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +62,13 @@ class AssTraAppBar extends StatelessWidget implements PreferredSizeWidget {
       );
   }
 
+  /// the height of the bar depends on the lines it shows
+  double get height {
+    if (mainTitle != '') return 60.0;
+    if (subTitleSubLine == '') return 50.0;
+    return 80.0;
+  }
+
   @override
-  Size get preferredSize =>  Size.fromHeight(height);
+  Size get preferredSize => Size.fromHeight(height);
 }

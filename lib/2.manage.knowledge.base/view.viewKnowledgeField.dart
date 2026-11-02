@@ -44,19 +44,16 @@ class AssTraViewKnowledgeFieldView extends StatefulWidget {
 class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldView>{
   _AssTraViewKnowledgeFieldViewState();
 
-  var inputFieldKey = AsstraStringInput(name: '', initValue: '');
-  var inputFieldValue = AsstraStringInput(name: '', initValue: '');
-
   @override
   Widget build(BuildContext context) {
     if (widget.isAddModeActive || widget.isEditModeActive) {
 
-      inputFieldKey = AsstraStringInput(name: 'Key', initValue: widget.enteredKey, multiline: true, onChanged: (value) => {checkOkAllowed()});
-      inputFieldValue = AsstraStringInput(name: 'Value', initValue: widget.enteredValue, multiline: true, onChanged: (value) => {checkOkAllowed()});
+      final inputFieldKey = AsstraStringInput(name: 'Key', initValue: widget.enteredKey, multiline: true, onChanged: (value) => checkOkAllowed(key: value));
+      final inputFieldValue = AsstraStringInput(name: 'Value', initValue: widget.enteredValue, multiline: true, onChanged: (value) => checkOkAllowed(value: value));
       return Scaffold(
-          appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
+          appBar: const AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
           body: Scaffold(
-              appBar: AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textViewModifySubtitle, withFlowControlIcon: true),
+              appBar: const AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textViewModifySubtitle, withFlowControlIcon: true),
               body: SingleChildScrollView(child: Column(children: [
                   const SizedBox(height: 20),
                   Center(child: AssTraStringUtil.markdownStringToSizedText22(widget.isEditModeActive ? textEditAssociation : textNewAssociation)),
@@ -91,9 +88,9 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     bool showLearnNumber = widget.forwardsButtonPressed || widget.backwardsButtonPressed || isTextFilterActive();
 
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
+        appBar: const AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
         body: Scaffold(
-            appBar: AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textViewModifySubtitle, withFlowControlIcon: true),
+            appBar: const AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textViewModifySubtitle, withFlowControlIcon: true),
             body: Column(children: [
               const SizedBox(height: 20),
               Center(child: AssTraStringUtil.markdownStringToSizedText22('*${widget.knowledgeField.getName()}*')),
@@ -280,7 +277,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   Future<void> onPressSaveEdit(BuildContext context) async {
-    String newKey = inputFieldKey.getValue().trim();
+    String newKey = widget.enteredKey.trim();
     if (newKey != widget.editedOldKey && widget.knowledgeField.doesKeyExist(newKey)) {
       String? existingValue = widget.knowledgeField.keyValuePairs[newKey];
       bool ok = await AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$newKey - $existingValue'));
@@ -291,8 +288,8 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
 
   Future<void> onPressSaveEdit2(BuildContext context) async {
     String oldKey = widget.editedOldKey;
-    String newKey = inputFieldKey.getValue().trim();
-    String newValue = inputFieldValue.getValue().trim();
+    String newKey = widget.enteredKey.trim();
+    String newValue = widget.enteredValue.trim();
     if (! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterReplace(oldKey, newKey, newValue))) {
       AssTraDialogUtil.showProblemBox(context, textOverwriteProblemDialogTitle, textOverwriteProblemDialogMessage);
       return;
@@ -311,7 +308,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
       await onPressSaveEdit(context);
       return;
     }
-    String enteredKey = inputFieldKey.getValue().trim();
+    String enteredKey = widget.enteredKey.trim();
     if (widget.knowledgeField.doesKeyExist(enteredKey)) {
       String? oldValue = widget.knowledgeField.keyValuePairs[enteredKey];
       bool ok = await AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$enteredKey - $oldValue'));
@@ -321,8 +318,8 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   Future<void> onPressAdd2(BuildContext context) async {
-    String enteredKey = inputFieldKey.getValue().trim();
-    String enteredValue = inputFieldValue.getValue().trim();
+    String enteredKey = widget.enteredKey.trim();
+    String enteredValue = widget.enteredValue.trim();
     if (widget.knowledgeField.doesKeyExist(enteredKey)
         && ! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterChange(enteredKey, enteredValue))) {
       AssTraDialogUtil.showProblemBox(context, textOverwriteProblemDialogTitle, textOverwriteProblemDialogMessage);
@@ -344,16 +341,15 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   void onPressCancel(BuildContext context) {
-    inputFieldKey.value = '';
-    inputFieldValue.value = '';
     widget.isAddModeActive = false;
     widget.isEditModeActive = false;
     setState(() {});
   }
 
-  void checkOkAllowed() {
-    widget.enteredKey = inputFieldKey.getValue();
-    widget.enteredValue = inputFieldValue.getValue();
+  /// the inputs report every change: the values entered are kept by the widget for the OK button
+  void checkOkAllowed({String? key, String? value}) {
+    widget.enteredKey = key ?? widget.enteredKey;
+    widget.enteredValue = value ?? widget.enteredValue;
     widget.isOkAllowed = widget.enteredKey.isNotEmpty && widget.enteredValue.isNotEmpty && ! isInputInvalid();
     setState(() {});
   }

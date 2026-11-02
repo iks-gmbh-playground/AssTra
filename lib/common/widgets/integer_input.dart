@@ -13,33 +13,23 @@ class IntegerInput extends StatefulWidget {
   final int minValue;
   /// called with the new value whenever it is changed by a button
   final ValueChanged<int>? onChanged;
-
-  int value = 0;
-  int scaleMaxValue = 0;
+  /// the exponent of the largest step, derived from [maxValue]
+  final int scaleMaxValue;
 
   IntegerInput( {required this.magnitude, required this.initValue,
                  required this.buttonColor, required this.minValue, required this.maxValue,
-                 this.onChanged, super.key}) {
-    value = initValue;
-    if (maxValue.toString().startsWith("1")) {
-      scaleMaxValue = maxValue.toString().length - 2;
-    } else {
-      scaleMaxValue = maxValue.toString().length - 1;
-    }
-
+                 this.onChanged, super.key})
+      : scaleMaxValue = maxValue.toString().startsWith("1") ? maxValue.toString().length - 2 : maxValue.toString().length - 1 {
     if (magnitude > 3) throw Exception("Magnitude values larger than 3 not supported");
     if (magnitude < 1) throw Exception("Magnitude values lower than 1 not supported");
-
   }
 
   @override State<IntegerInput> createState() => _IntegerInputState();
-
-  int getValue() {
-    return value;
-  }
 }
 
 class _IntegerInputState extends State<IntegerInput> {
+  late int _value = widget.initValue;
+
   @override
   Widget build(BuildContext context) {
 
@@ -83,7 +73,7 @@ class _IntegerInputState extends State<IntegerInput> {
                   style: buttonStyle,
                   child: Text('+', style: textStyle)),
           const SizedBox(width: 15),
-          AssTraStringUtil.markdownStringToSizedText16('*${widget.value}*'),
+          AssTraStringUtil.markdownStringToSizedText16('*$_value*'),
           const SizedBox(width: 15),
           TextButton(
               onPressed: () {addToValue(-1 * getDimensionButton1());},
@@ -109,15 +99,14 @@ class _IntegerInputState extends State<IntegerInput> {
   }
 
   void addToValue(int addValue) {
-    int newValue = widget.value + addValue;
+    int newValue = _value + addValue;
     if (newValue < widget.minValue) {
       newValue = widget.minValue;
     } else if (widget.minValue <= widget.maxValue &&newValue > widget.maxValue) {
       newValue = widget.maxValue;
     }
-    widget.value = newValue;
+    setState(() => _value = newValue);
     widget.onChanged?.call(newValue);
-    setState((){});
   }
 
   int getDimensionButton1() {

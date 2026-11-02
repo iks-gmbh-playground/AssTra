@@ -41,7 +41,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
   Widget build(BuildContext context) {
     int place = 1 + HallOfFameEntry.findIndex(appRuntimeData.appHallOfFameData[getHallOfFameKey()]!, widget.execResult.questsOk, widget.execResult.questsDone, widget.execResult.durationInMillis);
 
-    return Scaffold(appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
+    return Scaffold(appBar: const AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
                     body: Scaffold(
         appBar: AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: appRuntimeData.hallOfFameListTitle(getHallOfFameKey()), withFlowControlIcon: false),
         body: SingleChildScrollView(

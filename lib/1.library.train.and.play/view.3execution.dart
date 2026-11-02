@@ -108,7 +108,7 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
     }
     session.beginQuestIfNeeded();
     return Scaffold(
-        appBar: session.isEndlessQuiz ? null : AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: true),
+        appBar: session.isEndlessQuiz ? null : const AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: true),
         body: getInternalScaffold()
     );
   }
@@ -555,7 +555,7 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
     var fieldInfoStyle = standardTextStyle.copyWith(color: Colors.black);
     // same headers and knowledge field line as the start page
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: true),
+        appBar: const AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: true),
         body: Scaffold(
             appBar: AssTraAppBar(mainTitle: '', subTitle: textStartdialogTitle, subTitleSubLine: firstField.knowledgeArea, withFlowControlIcon: false),
             body: SafeArea(child: Column(children: <Widget>[

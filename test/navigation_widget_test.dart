@@ -66,9 +66,10 @@ void main() {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    appMainPage = AppMainPage(title: 'AssTra', mainMenuTitle: 'Menu', mainMenuNames: const ['Main'],
-                              appPagesFuture: Future.value(pages ?? <Widget>[const Text('main page')]));
-    await tester.pumpWidget(MaterialApp(home: appMainPage));
+    appMainPage = AppMainPageController();
+    var mainPage = AppMainPage(controller: appMainPage, title: 'AssTra', mainMenuTitle: 'Menu', mainMenuNames: const ['Main'],
+                               appPagesFuture: Future.value(pages ?? <Widget>[const Text('main page')]));
+    await tester.pumpWidget(MaterialApp(home: mainPage));
     await tester.pumpAndSettle();
     return tester.state<NavigatorState>(find.byType(Navigator));
   }

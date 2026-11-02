@@ -70,7 +70,7 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
 
     if (highScoreListList.isEmpty) {
       return Scaffold(
-          appBar: AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: '', withFlowControlIcon: true),
+          appBar: const AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: '', withFlowControlIcon: true),
           body: Container(
               alignment: Alignment.center,
               child: const Text(textHallOfFameNoHighScoresYet, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold))
@@ -80,7 +80,7 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
     bool showSearchField = highScoreListList.length > appRuntimeData.appConfigData.getMinListSizeToShowSearchField();
 
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: '', withFlowControlIcon: true),
+        appBar: const AssTraAppBar(mainTitle: '', subTitle: textHallOfFameTitle, subTitleSubLine: '', withFlowControlIcon: true),
         body: Column(children: <Widget>[
           Visibility(visible: showSearchField, child: const SizedBox(height: 10)),
           Visibility(visible: showSearchField, child: Row(children: [

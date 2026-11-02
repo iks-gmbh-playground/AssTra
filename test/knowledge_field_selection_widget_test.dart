@@ -53,4 +53,29 @@ void main() {
 
     expect(selectable, ['f1', 'f2', 'f3']);
   });
+
+  testWidgets('the sort and the search text stay when the page which shows the selection is built again', (tester) async {
+    initRuntimeData();
+    appRuntimeData.appConfigData.addProperty('minListSizeToShowSearchField', '1');
+    Widget page(List<String> selectable) => MaterialApp(home: Scaffold(body: KnowledgeFieldSelection(
+        onSelect: (field) {}, headline: const Text('Choose'), selectableIds: () => selectable)));
+    await tester.pumpWidget(page(['f1', 'f2', 'f3']));
+    await tester.pump();
+
+    await tester.tap(find.byIcon(standardSortIcon));
+    await tester.pump();
+    // 'b' is in no other name ('Value' has an 'a', so 'a' would not filter)
+    await tester.enterText(find.byType(TextFormField), 'b');
+    await tester.pump();
+    expect(shownNames(tester), ['b - Value']);
+
+    await tester.pumpWidget(page(['f1', 'f2', 'f3'])); // the parent builds its selection again
+    await tester.pump();
+
+    expect(shownNames(tester), ['b - Value']); // the text shown in the field still filters the list
+
+    await tester.enterText(find.byType(TextFormField), '');
+    await tester.pump();
+    expect(shownNames(tester), ['a - Value', 'b - Value', 'C - Value'], reason: 'the chosen alphabetical order is kept');
+  });
 }

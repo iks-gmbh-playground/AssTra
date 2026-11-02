@@ -20,38 +20,24 @@ class AssTraConfigView extends StatefulWidget {
 }
 
 class _AssTraConfigViewState extends State<AssTraConfigView> {
+  // the values as the user has set them, the inputs report every change
+  late int millisToWait = widget.appConfigData.getMillisToWaitForNewQuest();
+  late int learnLimit = widget.appConfigData.getNumberOfCorrectAnswersToJudgeLearned();
+  late int errorRateLimit = widget.appConfigData.getErrorRateLimitForHighScores();
+  late int answersInQuest = widget.appConfigData.getNumberOfAnswersInQuest();
+
   _AssTraConfigViewState();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: '', subTitle: textConfigTitle, subTitleSubLine: '', withFlowControlIcon: false),
+        appBar: const AssTraAppBar(mainTitle: '', subTitle: textConfigTitle, subTitleSubLine: '', withFlowControlIcon: false),
         body: getInternalScaffold()
     );
   }
 
   Widget getInternalScaffold() {
     const buttonColor = Colors.grey;
-    IntegerInput millisToWaitInput = IntegerInput(magnitude: 2,
-                                                  initValue: widget.appConfigData.getMillisToWaitForNewQuest(),
-                                                  buttonColor: buttonColor,
-                                                  minValue: 100,
-                                                  maxValue: 9000);
-    IntegerInput learnLimitInput = IntegerInput(magnitude: 1,
-                                                initValue: widget.appConfigData.getNumberOfCorrectAnswersToJudgeLearned(),
-                                                buttonColor: buttonColor,
-                                                minValue: 1,
-                                                maxValue: 9);
-    IntegerInput errorRateLimitInput = IntegerInput(magnitude: 2,
-                                                    initValue: widget.appConfigData.getErrorRateLimitForHighScores(),
-                                                    buttonColor: buttonColor,
-                                                    minValue: 0,
-                                                    maxValue: 50);
-    IntegerInput answersInQuestInput = IntegerInput(magnitude: 1,
-                                                    initValue: widget.appConfigData.getNumberOfAnswersInQuest(),
-                                                    buttonColor: buttonColor,
-                                                    minValue: minAnswersInQuestAllowed,
-                                                    maxValue: maxAnswersInQuestAllowed);
 
     return Scaffold(body:
       Padding(
@@ -59,24 +45,44 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
         child: SingleChildScrollView(child: Column(
           children: [
             Center(child: AssTraStringUtil.markdownStringToSizedText18(textConfigMillisToWait)),
-            millisToWaitInput,
+            IntegerInput(magnitude: 2,
+                         initValue: millisToWait,
+                         buttonColor: buttonColor,
+                         minValue: 100,
+                         maxValue: 9000,
+                         onChanged: (value) { millisToWait = value; }),
             const SizedBox(height: 15),
             Center(child: AssTraStringUtil.markdownStringToSizedText18(textConfigLearnedLimit)),
-            learnLimitInput,
+            IntegerInput(magnitude: 1,
+                         initValue: learnLimit,
+                         buttonColor: buttonColor,
+                         minValue: 1,
+                         maxValue: 9,
+                         onChanged: (value) { learnLimit = value; }),
             const SizedBox(height: 15),
             Center(child: AssTraStringUtil.markdownStringToSizedText18(textConfigErrorRateLimit)),
-            errorRateLimitInput,
+            IntegerInput(magnitude: 2,
+                         initValue: errorRateLimit,
+                         buttonColor: buttonColor,
+                         minValue: 0,
+                         maxValue: 50,
+                         onChanged: (value) { errorRateLimit = value; }),
             const SizedBox(height: 15),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
               Flexible(child: AssTraStringUtil.markdownStringToSizedText18(textConfigAnswersInQuest)),
               IconButton(onPressed: () => AssTraDialogUtil.showInfoBox(context, textConfigAnswersInQuestInfoTitle, textConfigAnswersInQuestHelpText),
                   icon: const Icon(infoIcon, color: infoIconColor))
             ]),
-            answersInQuestInput,
+            IntegerInput(magnitude: 1,
+                         initValue: answersInQuest,
+                         buttonColor: buttonColor,
+                         minValue: minAnswersInQuestAllowed,
+                         maxValue: maxAnswersInQuestAllowed,
+                         onChanged: (value) { answersInQuest = value; }),
             const SizedBox(height: 20),
             Align(
               alignment: Alignment.bottomCenter,
-              child: ElevatedButton(onPressed: () => onPressSave(millisToWaitInput, learnLimitInput, errorRateLimitInput, answersInQuestInput),
+              child: ElevatedButton(onPressed: onPressSave,
                   style: okButtonStyle,
                   child: const Text(textConfigSaveButton)
               ),
@@ -87,14 +93,11 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
     );
   }
 
-  Future<void> onPressSave(IntegerInput millisToWaitInput,
-                           IntegerInput learnLimitInput,
-                           IntegerInput errorRateLimitInput,
-                           IntegerInput answersInQuestInput) async {
-    widget.appConfigData.setErrorRateLimitForHighScores(errorRateLimitInput.getValue());
-    widget.appConfigData.setNumberOfAnswersInQuest(answersInQuestInput.getValue());
-    widget.appConfigData.setMillisToWaitForNewQuest(millisToWaitInput.getValue());
-    widget.appConfigData.setNumberOfCorrectAnswersToJudgeLearned(learnLimitInput.getValue());
+  Future<void> onPressSave() async {
+    widget.appConfigData.setErrorRateLimitForHighScores(errorRateLimit);
+    widget.appConfigData.setNumberOfAnswersInQuest(answersInQuest);
+    widget.appConfigData.setMillisToWaitForNewQuest(millisToWait);
+    widget.appConfigData.setNumberOfCorrectAnswersToJudgeLearned(learnLimit);
     // a failure is shown and the page stays
     if (! await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveConfig(widget.appConfigData))) return;
 
