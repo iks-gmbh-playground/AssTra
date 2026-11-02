@@ -17,10 +17,7 @@ import 'do.halloffame.dart';
 class AssTraHallOfFameNewEntryView extends StatefulWidget {
   final ExecResult execResult;
 
-  String newEntryFor = 'Me';
-  bool navigateToHallOfFame = true;
-
-  AssTraHallOfFameNewEntryView( {
+  const AssTraHallOfFameNewEntryView( {
     required this.execResult,
     super.key
   });
@@ -30,6 +27,10 @@ class AssTraHallOfFameNewEntryView extends StatefulWidget {
 }
 
 class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryView> {
+  // the name of the entry, and whether "OK" leads to the hall of fame (true) or to the main page (false)
+  String newEntryFor = 'Me';
+  bool navigateToHallOfFame = true;
+
   _AssTraHallOfFameNewEntryViewState();
 
   /// This page stays on the navigation stack after "OK", so "Back" and another "OK" must not save the result again.
@@ -77,7 +78,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
               const SizedBox(height: 40),
               AsstraStringInput(
                       name: textHallOfFameInputLabel,
-                      initValue: widget.newEntryFor,
+                      initValue: newEntryFor,
                       onChanged: onChanged
               ),
               const SizedBox(height: 40),
@@ -85,7 +86,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
                   alignment: Alignment.bottomCenter,
                   child: ElevatedButton(
                       onPressed:() => onPressSkipHighScores(context),
-                      style: widget.navigateToHallOfFame ?
+                      style: navigateToHallOfFame ?
                                     ElevatedButton.styleFrom(foregroundColor: Colors.black,
                                                              backgroundColor: Colors.grey) :
                                     ElevatedButton.styleFrom(foregroundColor: Colors.white,
@@ -108,7 +109,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
     );
   }
 
-  bool isNameGiven() => widget.newEntryFor.trim().isNotEmpty;
+  bool isNameGiven() => newEntryFor.trim().isNotEmpty;
 
   Future<void> onPressOK(BuildContext context) async {
     String hallOfFameKey = getHallOfFameKey();
@@ -122,7 +123,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
         currentHighscores.removeLast();
       }
 
-      HallOfFameEntry newEntry = HallOfFameEntry(widget.execResult.questsOk, widget.newEntryFor.trim(),AssTraStringUtil.createTimestampAsString(), widget.execResult.durationInMillis, widget.execResult.execConfig.directionMode.name, widget.execResult.questsDone);
+      HallOfFameEntry newEntry = HallOfFameEntry(widget.execResult.questsOk, newEntryFor.trim(), AssTraStringUtil.createTimestampAsString(), widget.execResult.durationInMillis, widget.execResult.execConfig.directionMode.name, widget.execResult.questsDone);
       currentHighscores.add(newEntry);
       // a failure to write it is shown and the page stays; the entry is in the memory already, another OK leaves the page
       saving = true;
@@ -131,7 +132,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
       if (! saved || ! context.mounted) return;
     }
 
-    if (widget.navigateToHallOfFame) {
+    if (navigateToHallOfFame) {
       Navigator.push(
           context,
           MaterialPageRoute<void>(builder: (context) => AssTraHallOfFameHighScoreView(highScoreListKey: hallOfFameKey, withBackButton: false))
@@ -142,12 +143,12 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
   }
 
   void onChanged(String value) {
-    widget.newEntryFor = value;
+    newEntryFor = value;
     setState(() {});
   }
 
   void onPressSkipHighScores(BuildContext context) {
-    widget.navigateToHallOfFame = ! widget.navigateToHallOfFame;
+    navigateToHallOfFame = ! navigateToHallOfFame;
     setState(() {});
   }
 

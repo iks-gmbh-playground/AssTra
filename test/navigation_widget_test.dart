@@ -17,6 +17,7 @@ import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/common/widgets/app_main_page.dart';
 import 'package:asstra/do.main.dart';
 import 'package:asstra/text.main.dart';
+import 'package:asstra/4.view.hall.of.fame/text.halloffame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -113,9 +114,11 @@ void main() {
 
   testWidgets('"OK" on a new hall of fame entry which is not shown leaves the main page as the only route', (tester) async {
     var navigator = await pumpApp(tester);
-    var newEntryView = AssTraHallOfFameNewEntryView(execResult: resultOf(questsOk: 5))..navigateToHallOfFame = false;
+    var newEntryView = AssTraHallOfFameNewEntryView(execResult: resultOf(questsOk: 5));
     await pushOnMainPage(tester, navigator, newEntryView);
 
+    await tester.tap(find.text(textToHallOfFameToggleButtonText)); // "Skip High-Score list": OK leads to the main page
+    await tester.pump();
     await tester.tap(okButton);
     await tester.pump();
     await waitFor(tester, () => find.text('main page').evaluate().isNotEmpty);

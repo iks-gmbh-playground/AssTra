@@ -77,7 +77,7 @@ class _AssTraAppState extends State<AssTraApp> {
     toReturn.add(const AssTraEndlessQuizView());
     toReturn.add(AssTraHallOfFameView(highScoreListKey: '', newEntryFor: '', execResult: ExecResult.empty()));
     toReturn.add(AssTraConfigView(appData.appConfigData));
-    toReturn.add(AssTraAboutView(faqNumber: 0));
+    toReturn.add(const AssTraAboutView());
 
     if (toReturn.length != createPageNames().length) {
       throw Exception("Illegal Argument: Lists must not mismatch in length!");
