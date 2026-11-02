@@ -337,7 +337,7 @@ void main() {
       initRuntimeData([field]);
       appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction(KnowledgeBaseManagementAction.delete.displayValue);
       // the page widget is made once when the app starts and shown again and again
-      var page = AssTraManageKnowledgeView(libraryData: appRuntimeData.knowledgeFields);
+      var page = const AssTraManageKnowledgeView();
       final okButton = find.widgetWithText(ElevatedButton, textMainOkButtonText);
 
       await pumpView(tester, page);

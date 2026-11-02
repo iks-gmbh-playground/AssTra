@@ -33,10 +33,9 @@ enum KnowledgeBaseManagementAction { import('Import'), export('Export'), delete(
 
 /// main entry point into management of knowledge base
 class AssTraManageKnowledgeView extends StatefulWidget {
-  final List<KnowledgeField> libraryData;
   final TextStyle textStyle =  const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black);
 
-  const AssTraManageKnowledgeView( {required this.libraryData, super.key});
+  const AssTraManageKnowledgeView({super.key});
 
   @override
   State<AssTraManageKnowledgeView> createState() => _AssTraManageKnowledgeViewState();

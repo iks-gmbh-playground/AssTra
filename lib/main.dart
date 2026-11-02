@@ -73,7 +73,7 @@ class _AssTraAppState extends State<AssTraApp> {
     appRuntimeData = appData;
     List<Widget> toReturn = List<Widget>.empty(growable: true);
     toReturn.add(AssTraLibrary(choices: LibraryChoices.fromSettings(appData.lastValueSetting)));
-    toReturn.add(AssTraManageKnowledgeView(libraryData: appData.knowledgeFields));
+    toReturn.add(const AssTraManageKnowledgeView());
     toReturn.add(const AssTraEndlessQuizView());
     toReturn.add(AssTraHallOfFameView(highScoreListKey: '', newEntryFor: '', execResult: ExecResult.empty()));
     toReturn.add(AssTraConfigView(appData.appConfigData));

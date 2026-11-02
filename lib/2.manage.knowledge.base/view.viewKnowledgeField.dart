@@ -13,6 +13,15 @@ import 'do.manage.knowledge.base.dart';
 
 class AssTraViewKnowledgeFieldView extends StatefulWidget {
   final KnowledgeField knowledgeField;
+
+  const AssTraViewKnowledgeFieldView(this.knowledgeField, {super.key});
+
+  @override
+  State<AssTraViewKnowledgeFieldView> createState() => _AssTraViewKnowledgeFieldViewState();
+}
+
+class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldView>{
+  // what the user does with the associations of this page: the page keeps it, the knowledge field keeps the associations
   final List<String> keysToDisplayTextFilter = List.empty(growable: true);
   final List<String> keysToDisplay = List.empty(growable: true);
   bool isDeleteModeActive = false;
@@ -25,7 +34,11 @@ class AssTraViewKnowledgeFieldView extends StatefulWidget {
   bool forwardsButtonPressed = false;
   bool backwardsButtonPressed = false;
 
-  AssTraViewKnowledgeFieldView(this.knowledgeField, {super.key}) {
+  _AssTraViewKnowledgeFieldViewState();
+
+  @override
+  void initState() {
+    super.initState();
     initKeysToDisplay();
   }
 
@@ -33,30 +46,23 @@ class AssTraViewKnowledgeFieldView extends StatefulWidget {
   void initKeysToDisplay() {
     keysToDisplay.clear();
     keysToDisplayTextFilter.clear();
-    keysToDisplay.addAll(knowledgeField.keyValuePairs.keys);
-    keysToDisplayTextFilter.addAll(knowledgeField.keyValuePairs.keys);
+    keysToDisplay.addAll(widget.knowledgeField.keyValuePairs.keys);
+    keysToDisplayTextFilter.addAll(widget.knowledgeField.keyValuePairs.keys);
   }
 
   @override
-  State<AssTraViewKnowledgeFieldView> createState() => _AssTraViewKnowledgeFieldViewState();
-}
-
-class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldView>{
-  _AssTraViewKnowledgeFieldViewState();
-
-  @override
   Widget build(BuildContext context) {
-    if (widget.isAddModeActive || widget.isEditModeActive) {
+    if (isAddModeActive || isEditModeActive) {
 
-      final inputFieldKey = AsstraStringInput(name: 'Key', initValue: widget.enteredKey, multiline: true, onChanged: (value) => checkOkAllowed(key: value));
-      final inputFieldValue = AsstraStringInput(name: 'Value', initValue: widget.enteredValue, multiline: true, onChanged: (value) => checkOkAllowed(value: value));
+      final inputFieldKey = AsstraStringInput(name: 'Key', initValue: enteredKey, multiline: true, onChanged: (value) => checkOkAllowed(key: value));
+      final inputFieldValue = AsstraStringInput(name: 'Value', initValue: enteredValue, multiline: true, onChanged: (value) => checkOkAllowed(value: value));
       return Scaffold(
           appBar: const AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
           body: Scaffold(
               appBar: const AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textViewModifySubtitle, withFlowControlIcon: true),
               body: SingleChildScrollView(child: Column(children: [
                   const SizedBox(height: 20),
-                  Center(child: AssTraStringUtil.markdownStringToSizedText22(widget.isEditModeActive ? textEditAssociation : textNewAssociation)),
+                  Center(child: AssTraStringUtil.markdownStringToSizedText22(isEditModeActive ? textEditAssociation : textNewAssociation)),
                   Center(child: AssTraStringUtil.markdownStringToSizedText22('*${widget.knowledgeField.getName()}*')),
                   const SizedBox(height: 20),
                   inputFieldKey,
@@ -68,7 +74,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                   Row(children: [
                     const Spacer(),
                     ElevatedButton(
-                        onPressed: widget.isOkAllowed ? () => onPressOk(context) : null,
+                        onPressed: isOkAllowed ? () => onPressOk(context) : null,
                         style: okButtonStyle,
                         child: const Text(textMainOkButtonText)
                     ),
@@ -84,8 +90,8 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
           ));
     }
 
-    bool hideResetButton = ! anythingLearned() || widget.forwardsButtonPressed || widget.backwardsButtonPressed || isTextFilterActive();
-    bool showLearnNumber = widget.forwardsButtonPressed || widget.backwardsButtonPressed || isTextFilterActive();
+    bool hideResetButton = ! anythingLearned() || forwardsButtonPressed || backwardsButtonPressed || isTextFilterActive();
+    bool showLearnNumber = forwardsButtonPressed || backwardsButtonPressed || isTextFilterActive();
 
     return Scaffold(
         appBar: const AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: false),
@@ -107,8 +113,8 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                 const SizedBox(width: 10), const Icon(searchIcon, size: 44), const SizedBox(width: 10),
                 Expanded(child: AsstraStringInput(name: textKeyOrValue, initValue: '', onChanged: (value) => {applyTextFilter(value, context)})),
                 const SizedBox(width: 10),
-                Visibility(visible: ! widget.isDeleteModeActive, child: IconButton(icon: const Icon(addIcon, size: 44), onPressed: () => { onAddNewPressed(context) })),
-                Visibility(visible: widget.isDeleteModeActive, child: IconButton(icon: const Icon(deleteIcon, size: 44), onPressed: () => { onDeletePressed(context) })),
+                Visibility(visible: ! isDeleteModeActive, child: IconButton(icon: const Icon(addIcon, size: 44), onPressed: () => { onAddNewPressed(context) })),
+                Visibility(visible: isDeleteModeActive, child: IconButton(icon: const Icon(deleteIcon, size: 44), onPressed: () => { onDeletePressed(context) })),
               ],),
               const SizedBox(height: 20),
               Align(alignment: Alignment.centerLeft, child: SingleChildScrollView(
@@ -116,11 +122,11 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                   child: Row(children: [
                     const SizedBox(width: 10), const Icon(collegeHatIcon, size: 44), const SizedBox(width: 15),
                     ElevatedButton(onPressed: () { applyLearnedFilter(textStartdialogForwards); },
-                        style: widget.forwardsButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                        style: forwardsButtonPressed ? pressedButtonStyle : neutralButtonStyle,
                         child: const Text(textStartdialogForwards)),
                     const SizedBox(width: 15),
                     ElevatedButton(onPressed: () { applyLearnedFilter(textStartdialogBackwards); },
-                        style: widget.backwardsButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                        style: backwardsButtonPressed ? pressedButtonStyle : neutralButtonStyle,
                         child: const Text(textStartdialogBackwards)),
                     const SizedBox(width: 15),
                     Visibility(visible:showLearnNumber, child: AssTraStringUtil.markdownStringToSizedText18(getNumberLearnedAssociationsString())),
@@ -129,9 +135,9 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                   ],))),
               const SizedBox(height: 20),
               Expanded(child: ListView.builder(
-                  itemCount: widget.keysToDisplay.length,
+                  itemCount: keysToDisplay.length,
                   itemBuilder: (BuildContext context, int index) {
-                    String key = widget.keysToDisplay.elementAt(index);
+                    String key = keysToDisplay.elementAt(index);
                     return InkWell(
                         onTap: () => onEditPressed(key),
                         child: Container(
@@ -165,39 +171,39 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
 
   void applyLearnedFilter(String type) {
     if (type == textStartdialogForwards) {
-      widget.forwardsButtonPressed = ! widget.forwardsButtonPressed;
+      forwardsButtonPressed = ! forwardsButtonPressed;
     } else {
-      widget.backwardsButtonPressed = ! widget.backwardsButtonPressed;
+      backwardsButtonPressed = ! backwardsButtonPressed;
     }
     filterForwardsBackwards();
   }
 
   void filterForwardsBackwards() {
     List<String> toRemove = List.empty(growable: true);
-    widget.keysToDisplay.clear();
-    for (var element in widget.keysToDisplayTextFilter) {widget.keysToDisplay.add(element);}
+    keysToDisplay.clear();
+    for (var element in keysToDisplayTextFilter) {keysToDisplay.add(element);}
     List<String>? forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.id];
     List<String>? backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.id];
 
-    if (widget.forwardsButtonPressed && !widget.backwardsButtonPressed) {
-        filterElementsToDisplay(widget.keysToDisplay, forwardsLearned, toRemove);
+    if (forwardsButtonPressed && !backwardsButtonPressed) {
+        filterElementsToDisplay(keysToDisplay, forwardsLearned, toRemove);
     }
 
-    if ( ! widget.forwardsButtonPressed && widget.backwardsButtonPressed) {
-      filterElementsToDisplay(widget.keysToDisplay, backwardsLearned, toRemove);
+    if ( ! forwardsButtonPressed && backwardsButtonPressed) {
+      filterElementsToDisplay(keysToDisplay, backwardsLearned, toRemove);
     }
 
-    if (widget.forwardsButtonPressed && widget.backwardsButtonPressed) {
+    if (forwardsButtonPressed && backwardsButtonPressed) {
       List<String> learned = List.empty(growable: true);
       if (forwardsLearned != null) learned.addAll(forwardsLearned);
       if (backwardsLearned != null) {
         backwardsLearned.where((element) => ! learned.contains(element))
                         .forEach((element) {learned.add(element);});
       }
-      filterElementsToDisplay(widget.keysToDisplay, learned, toRemove);
+      filterElementsToDisplay(keysToDisplay, learned, toRemove);
     }
 
-    for (var element in toRemove) {widget.keysToDisplay.remove(element);}
+    for (var element in toRemove) {keysToDisplay.remove(element);}
     setState(() {});
   }
 
@@ -220,20 +226,20 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
 
   void applyTextFilter(String text, BuildContext context) {
     if (text.isEmpty) {
-      widget.initKeysToDisplay();
-      widget.isDeleteModeActive = false;
+      initKeysToDisplay();
+      isDeleteModeActive = false;
     } else {
-      widget.keysToDisplay.clear();
-      widget.keysToDisplayTextFilter.clear();
+      keysToDisplay.clear();
+      keysToDisplayTextFilter.clear();
       var splitResult = text.split(" - ");
       var keyMatches = widget.knowledgeField.getKeyMatches(splitResult.elementAt(0));
       var valueMatches = widget.knowledgeField.getValueMatches(splitResult.elementAt(0));
-      widget.keysToDisplay.addAll(keyMatches);
-      valueMatches.where((element) => ! widget.keysToDisplay.contains(element))
-                  .forEach((element) { widget.keysToDisplay.add(element); });
-      widget.isDeleteModeActive = widget.keysToDisplay.length == 1;
+      keysToDisplay.addAll(keyMatches);
+      valueMatches.where((element) => ! keysToDisplay.contains(element))
+                  .forEach(keysToDisplay.add);
+      isDeleteModeActive = keysToDisplay.length == 1;
 
-      for (var element in widget.keysToDisplay) { widget.keysToDisplayTextFilter.add(element);}
+      for (var element in keysToDisplay) { keysToDisplayTextFilter.add(element);}
     }
 
     filterForwardsBackwards();
@@ -241,15 +247,15 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   void onAddNewPressed(BuildContext context) {
-    widget.isAddModeActive = true;
-    widget.enteredKey = '';
-    widget.enteredValue = '';
+    isAddModeActive = true;
+    enteredKey = '';
+    enteredValue = '';
     setState(() {});
   }
 
   Future<void> onDeletePressed(BuildContext context) async {
-    if (widget.keysToDisplay.isEmpty) return;
-    String keyOfToDelete = widget.keysToDisplay.first;
+    if (keysToDisplay.isEmpty) return;
+    String keyOfToDelete = keysToDisplay.first;
     if (! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterChange(keyOfToDelete, null))) {
       AssTraDialogUtil.showProblemBox(context, textDeleteProblemDialogTitle, textDeleteProblemDialogMessage);
       return;
@@ -259,26 +265,26 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     if (! ok || ! context.mounted) return;
     var before = Map.of(widget.knowledgeField.keyValuePairs);
     widget.knowledgeField.deleteKeyValuePair(keyOfToDelete);
-    widget.keysToDisplay.remove(keyOfToDelete);
-    widget.keysToDisplayTextFilter.remove(keyOfToDelete);
-    widget.isDeleteModeActive = false; // nothing or no single association is displayed anymore
+    keysToDisplay.remove(keyOfToDelete);
+    keysToDisplayTextFilter.remove(keyOfToDelete);
+    isDeleteModeActive = false; // nothing or no single association is displayed anymore
     setState(() {});
     // the learned state and the recent errors in the memory change at once
     await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveKnowledgeFieldAfterChange(widget.knowledgeField, before));
   }
 
   void onEditPressed(String key) {
-    widget.editedOldKey = key;
-    widget.enteredKey = key;
-    widget.enteredValue = widget.knowledgeField.keyValuePairs[key] ?? '';
-    widget.isOkAllowed = ! isInputInvalid();
-    widget.isEditModeActive = true;
+    editedOldKey = key;
+    enteredKey = key;
+    enteredValue = widget.knowledgeField.keyValuePairs[key] ?? '';
+    isOkAllowed = ! isInputInvalid();
+    isEditModeActive = true;
     setState(() {});
   }
 
   Future<void> onPressSaveEdit(BuildContext context) async {
-    String newKey = widget.enteredKey.trim();
-    if (newKey != widget.editedOldKey && widget.knowledgeField.doesKeyExist(newKey)) {
+    String newKey = enteredKey.trim();
+    if (newKey != editedOldKey && widget.knowledgeField.doesKeyExist(newKey)) {
       String? existingValue = widget.knowledgeField.keyValuePairs[newKey];
       bool ok = await AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$newKey - $existingValue'));
       if (! ok || ! context.mounted) return;
@@ -287,48 +293,48 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   Future<void> onPressSaveEdit2(BuildContext context) async {
-    String oldKey = widget.editedOldKey;
-    String newKey = widget.enteredKey.trim();
-    String newValue = widget.enteredValue.trim();
+    String oldKey = editedOldKey;
+    String newKey = enteredKey.trim();
+    String newValue = enteredValue.trim();
     if (! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterReplace(oldKey, newKey, newValue))) {
       AssTraDialogUtil.showProblemBox(context, textOverwriteProblemDialogTitle, textOverwriteProblemDialogMessage);
       return;
     }
     var before = Map.of(widget.knowledgeField.keyValuePairs);
     widget.knowledgeField.replaceKeyValuePair(oldKey, newKey, newValue);
-    widget.initKeysToDisplay();
-    widget.isEditModeActive = false;
-    widget.isDeleteModeActive = false; // the text filter is empty again
+    initKeysToDisplay();
+    isEditModeActive = false;
+    isDeleteModeActive = false; // the text filter is empty again
     setState(() {});
     await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveKnowledgeFieldAfterChange(widget.knowledgeField, before));
   }
 
   Future<void> onPressOk(BuildContext context) async {
-    if (widget.isEditModeActive) {
+    if (isEditModeActive) {
       await onPressSaveEdit(context);
       return;
     }
-    String enteredKey = widget.enteredKey.trim();
-    if (widget.knowledgeField.doesKeyExist(enteredKey)) {
-      String? oldValue = widget.knowledgeField.keyValuePairs[enteredKey];
-      bool ok = await AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$enteredKey - $oldValue'));
+    String typedKey = enteredKey.trim();
+    if (widget.knowledgeField.doesKeyExist(typedKey)) {
+      String? oldValue = widget.knowledgeField.keyValuePairs[typedKey];
+      bool ok = await AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$typedKey - $oldValue'));
       if (! ok || ! context.mounted) return;
     }
     await onPressAdd2(context);
   }
 
   Future<void> onPressAdd2(BuildContext context) async {
-    String enteredKey = widget.enteredKey.trim();
-    String enteredValue = widget.enteredValue.trim();
-    if (widget.knowledgeField.doesKeyExist(enteredKey)
-        && ! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterChange(enteredKey, enteredValue))) {
+    String typedKey = enteredKey.trim();
+    String typedValue = enteredValue.trim();
+    if (widget.knowledgeField.doesKeyExist(typedKey)
+        && ! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterChange(typedKey, typedValue))) {
       AssTraDialogUtil.showProblemBox(context, textOverwriteProblemDialogTitle, textOverwriteProblemDialogMessage);
       return;
     }
     var before = Map.of(widget.knowledgeField.keyValuePairs);
-    widget.knowledgeField.addKeyValuePairAsFirst(enteredKey, enteredValue);
-    widget.initKeysToDisplay();
-    widget.isAddModeActive = false;
+    widget.knowledgeField.addKeyValuePairAsFirst(typedKey, typedValue);
+    initKeysToDisplay();
+    isAddModeActive = false;
     setState(() {});
     await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveKnowledgeFieldAfterChange(widget.knowledgeField, before));
   }
@@ -341,35 +347,35 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   void onPressCancel(BuildContext context) {
-    widget.isAddModeActive = false;
-    widget.isEditModeActive = false;
+    isAddModeActive = false;
+    isEditModeActive = false;
     setState(() {});
   }
 
   /// the inputs report every change: the values entered are kept by the widget for the OK button
   void checkOkAllowed({String? key, String? value}) {
-    widget.enteredKey = key ?? widget.enteredKey;
-    widget.enteredValue = value ?? widget.enteredValue;
-    widget.isOkAllowed = widget.enteredKey.isNotEmpty && widget.enteredValue.isNotEmpty && ! isInputInvalid();
+    enteredKey = key ?? enteredKey;
+    enteredValue = value ?? enteredValue;
+    isOkAllowed = enteredKey.isNotEmpty && enteredValue.isNotEmpty && ! isInputInvalid();
     setState(() {});
   }
 
   /// something was entered which would not survive the export file; an empty input is just not finished yet
   bool isInputInvalid() {
     bool invalid(String text) => text.isNotEmpty && ! KnowledgeField.isValidKeyOrValue(text);
-    return invalid(widget.enteredKey) || invalid(widget.enteredValue);
+    return invalid(enteredKey) || invalid(enteredValue);
   }
 
   void resetLearnedResults() {
-    bool b1 = widget.forwardsButtonPressed;
-    bool b2 = widget.backwardsButtonPressed;
-    widget.forwardsButtonPressed = true;
+    bool b1 = forwardsButtonPressed;
+    bool b2 = backwardsButtonPressed;
+    forwardsButtonPressed = true;
     int num = getNumberOfLearningSuccesses();
-    widget.forwardsButtonPressed = false;
-    widget.backwardsButtonPressed = true;
+    forwardsButtonPressed = false;
+    backwardsButtonPressed = true;
     num = num + getNumberOfLearningSuccesses();
-    widget.forwardsButtonPressed = b1;
-    widget.backwardsButtonPressed = b2;
+    forwardsButtonPressed = b1;
+    backwardsButtonPressed = b2;
 
     AssTraDialogUtil.showDecisionBox(context, textResetQuestionDialogTitle,
         textResetQuestionDialogText.replaceFirst("<X>", num.toString()))
@@ -390,17 +396,17 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
 
   int getNumberOfLearningSuccesses() {
     List<String> learned = List.empty(growable: true);
-    if (widget.forwardsButtonPressed) {
+    if (forwardsButtonPressed) {
       var forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.id];
       if (forwardsLearned != null) learned.addAll(forwardsLearned);
-      if (widget.backwardsButtonPressed) {
+      if (backwardsButtonPressed) {
         var backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.id];
         if (backwardsLearned != null) {
           backwardsLearned.where((element) => ! learned.contains(element)).forEach((element) {learned.add(element);});
         }
       }
     } else {
-      if (widget.backwardsButtonPressed) {
+      if (backwardsButtonPressed) {
         var backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.id];
         if (backwardsLearned != null) learned.addAll(backwardsLearned);
       }
@@ -409,7 +415,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   bool isTextFilterActive() {
-    return widget.keysToDisplayTextFilter.length != widget.knowledgeField.keyValuePairs.length;
+    return keysToDisplayTextFilter.length != widget.knowledgeField.keyValuePairs.length;
   }
 
   Row createListRowCenter(String key) {
