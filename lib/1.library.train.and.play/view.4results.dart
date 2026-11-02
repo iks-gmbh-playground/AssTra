@@ -221,12 +221,9 @@ class AssTraExecResultView extends StatelessWidget {
   }
 
   String buildModeString(ExecResult execResult) {
-     if (execResult.execConfig.startMode == StartMode.playing) {
-       PlayingConfig playingConfig = execResult.execConfig as PlayingConfig;
-       return playingConfig.playingMode.displayValue;
-       } else {
-        return execResult.execConfig.startMode.displayValue;
-     }
+    var config = execResult.execConfig;
+    if (config is PlayingConfig) return config.playingMode.displayValue;
+    return config.startMode.displayValue;
   }
 
   void onPressOK(BuildContext context) {

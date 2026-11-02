@@ -87,7 +87,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
   Scaffold getInternalScaffold() {
     var firstField = widget.knowledgeFields.elementAt(0);
     String areaName = widget.recentErrorsMode ? textLibraryRecentErrorsArea : firstField.knowledgeArea;
-    bool isTwoWay = firstField.type == KnowledgeFieldType.twoWay.name;
+    bool isTwoWay = firstField.isTwoWay;
 
     if (widget.isAreaMode()) {
       isTwoWay = ! doesAreaContainOneWayField();
@@ -333,9 +333,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
     ExecConfig execConfig;
 
     if (startMode == StartMode.playing) {
-      PlayingMode mode = playingMode ?? PlayingMode.race;
-      int duration = mode == PlayingMode.match ? questsInMatch : secondsInRace;
-      execConfig = PlayingConfig(direction, mode, duration);
+      execConfig = playingMode == PlayingMode.match ? MatchConfig(direction, questsInMatch) : RaceConfig(direction, secondsInRace);
     } else {
       TrainingMode training = trainingMode ?? TrainingMode.littleToNoKnowledge;
       execConfig = startMode == StartMode.learning ? LearningConfig(direction, training)
@@ -366,7 +364,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
   }
 
   bool doesAreaContainOneWayField() {
-    return widget.knowledgeFields.map((kf) => kf.type).contains(KnowledgeFieldType.oneWay.name);
+    return widget.knowledgeFields.any((kf) => kf.isOneWay);
   }
 
   /// Only the groups which were offered are stored, the others keep their last choice.

@@ -20,6 +20,13 @@ import 'package:hive/hive.dart';
 late Directory hiveDir;
 
 void main() {
+  // a game of any kind: the kind of the configuration follows the mode
+  PlayingConfig gameConfig(DirectionMode direction, PlayingMode mode, int duration) => switch (mode) {
+    PlayingMode.match => MatchConfig(direction, duration),
+    PlayingMode.race => RaceConfig(direction, duration),
+    PlayingMode.endlessQuiz => EndlessQuizConfig(direction),
+  };
+
   setUpAll(() {
     // removing recent errors is persisted
     hiveDir = Directory.systemTemp.createTempSync('asstra_result_test');
@@ -57,7 +64,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    var result = ExecResult(TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge), [field],
+    var result = ExecResult(const TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge), [field],
                             1000, questsDone, questsDone - wrong.length, 6, 0,
                             wrongAssociations: wrong, recentErrorsMode: recentErrorsMode, removableRecentErrors: removable);
     await tester.pumpWidget(MaterialApp(home: AssTraExecResultView(execResult: result)));
@@ -317,7 +324,7 @@ void main() {
 
     bool qualifies({required List<HallOfFameEntry> list, int millisNeeded = 2000, int questsOk = 5, int questsDone = 5, PlayingMode mode = PlayingMode.match}) {
       appRuntimeData.appHallOfFameData[fieldId] = list;
-      var result = ExecResult(PlayingConfig(DirectionMode.forwards, mode, 5), [field], millisNeeded, questsDone, questsOk, 6, 0);
+      var result = ExecResult(gameConfig(DirectionMode.forwards, mode, 5), [field], millisNeeded, questsDone, questsOk, 6, 0);
       return AssTraExecResultView(execResult: result).isNewHighscore();
     }
 
@@ -356,7 +363,7 @@ void main() {
 
     test('training does not qualify', () {
       appRuntimeData.appHallOfFameData[fieldId] = [];
-      var result = ExecResult(TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge), [field], 1000, 5, 5, 6, 0);
+      var result = ExecResult(const TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge), [field], 1000, 5, 5, 6, 0);
       expect(AssTraExecResultView(execResult: result).isNewHighscore(), isFalse);
     });
   });

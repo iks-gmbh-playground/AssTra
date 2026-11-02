@@ -206,8 +206,12 @@ class KnowledgeField {
     return knowledgeArea == other.knowledgeArea && keyName == other.keyName && valueName == other.valueName;
   }
 
+  /// the type is saved by its name; a field is two way if it has a backward question
+  bool get isTwoWay => type == KnowledgeFieldType.twoWay.name;
+  bool get isOneWay => ! isTwoWay;
+
   IconData getIcon() {
-    if (type == KnowledgeFieldType.twoWay.name) {
+    if (isTwoWay) {
       return twoWayArrow;
     }
     return oneWayArrow;
@@ -216,7 +220,7 @@ class KnowledgeField {
   /// the directions asked for the chosen [mode]: both for mixed, a one way field has forwards only
   /// (false: forwards, true: backwards, as in the recent errors)
   List<bool> directionsFor(DirectionMode mode) {
-    if (type == KnowledgeFieldType.oneWay.name) return const [false];
+    if (isOneWay) return const [false];
     return switch (mode) {
       DirectionMode.forwards => const [false],
       DirectionMode.backwards => const [true],

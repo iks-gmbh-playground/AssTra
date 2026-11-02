@@ -30,7 +30,7 @@ class _EndlessQuizState extends State<AssTraEndlessQuizView> {
       AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveEndlessQuizData(appRuntimeData.endlessQuizData));
     }
     session = ExecutionSession(appRuntimeData, knowledgeFields: appRuntimeData.knowledgeFields,
-                               execConfig: PlayingConfig(DirectionMode.mixed, PlayingMode.endlessQuiz, -1));
+                               execConfig: const EndlessQuizConfig(DirectionMode.mixed));
   }
 
   @override

@@ -76,7 +76,7 @@ void main() {
   }
 
   ExecResult resultOf({int questsOk = 1, int questsDone = 5}) =>
-      ExecResult(PlayingConfig(DirectionMode.forwards, PlayingMode.match, 5), [field], 1000, questsDone, questsOk, 6, 0);
+      ExecResult(const MatchConfig(DirectionMode.forwards, 5), [field], 1000, questsDone, questsOk, 6, 0);
 
   Future<void> pushOnMainPage(WidgetTester tester, NavigatorState navigator, Widget page) async {
     navigator.push(MaterialPageRoute<void>(builder: (context) => page));
@@ -151,7 +151,7 @@ void main() {
     /// the training of the field of the test, pushed on the main page
     Future<(NavigatorState, ExecutionSession)> pumpTraining(WidgetTester tester) async {
       var navigator = await pumpApp(tester);
-      var session = ExecutionSession(appRuntimeData, knowledgeFields: [field], execConfig: TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge));
+      var session = ExecutionSession(appRuntimeData, knowledgeFields: [field], execConfig: const TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge));
       await pushOnMainPage(tester, navigator, AssTraExecutionView(session: session));
       return (navigator, session);
     }

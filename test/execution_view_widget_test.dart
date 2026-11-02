@@ -23,6 +23,13 @@ late Directory hiveDir;
 const keyValueId = 'fKeyValue';
 
 void main() {
+  // a game of any kind: the kind of the configuration follows the mode
+  PlayingConfig gameConfig(DirectionMode direction, PlayingMode mode, int duration) => switch (mode) {
+    PlayingMode.match => MatchConfig(direction, duration),
+    PlayingMode.race => RaceConfig(direction, duration),
+    PlayingMode.endlessQuiz => EndlessQuizConfig(direction),
+  };
+
   setUpAll(() {
     // wrong answers are persisted as recent errors
     hiveDir = Directory.systemTemp.createTempSync('asstra_execution_test');
@@ -496,7 +503,7 @@ void main() {
       // forwards was learned before: a new execution asks backwards only
       appRuntimeData.associationsLearned.forwardsLearned[keyValueId] = List.of(allKeys);
       var field = appRuntimeData.knowledgeFields.single;
-      var view = newSession(knowledgeFields: [field], execConfig: TrainingConfig(DirectionMode.mixed, TrainingMode.muchKnowledge));
+      var view = newSession(knowledgeFields: [field], execConfig: const TrainingConfig(DirectionMode.mixed, TrainingMode.muchKnowledge));
       await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
 
@@ -529,7 +536,7 @@ void main() {
     }
     appRuntimeData.knowledgeFields.add(second);
     var view = newSession(knowledgeFields: appRuntimeData.knowledgeFields,
-                                   execConfig: PlayingConfig(DirectionMode.forwards, PlayingMode.match, 100));
+                                   execConfig: const MatchConfig(DirectionMode.forwards, 100));
     await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
     await tester.pump();
 
@@ -659,7 +666,7 @@ void main() {
       var original = appRuntimeData.knowledgeFields.single;
       appRuntimeData.recentErrors = {original.id: errorsOf(['key 3', 'key 7'])};
       var view = newSession(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.id)],
-                                     execConfig: TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
+                                     execConfig: const TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
       await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
@@ -673,7 +680,7 @@ void main() {
       var original = appRuntimeData.knowledgeFields.single;
       appRuntimeData.recentErrors = {original.id: errorsOf(['key 3', 'key 7'])};
       var view = newSession(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.id)],
-                                     execConfig: LearningConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
+                                     execConfig: const LearningConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
       await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
@@ -690,7 +697,7 @@ void main() {
       var original = appRuntimeData.knowledgeFields.single;
       appRuntimeData.recentErrors = {original.id: errorsOf(['key 3', 'key 7'])};
       var view = newSession(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.id)],
-                                     execConfig: LearningConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
+                                     execConfig: const LearningConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
       await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
@@ -720,7 +727,7 @@ void main() {
       // key 3 was answered wrong when asked backwards, key 7 when asked forwards
       appRuntimeData.recentErrors = {original.id: [...errorsOf(['key 3'], reversed: true), ...errorsOf(['key 7'])]};
       var view = newSession(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.id)],
-                                     execConfig: LearningConfig(DirectionMode.mixed, TrainingMode.muchKnowledge),
+                                     execConfig: const LearningConfig(DirectionMode.mixed, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
       await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
@@ -740,7 +747,7 @@ void main() {
       var original = appRuntimeData.knowledgeFields.single;
       appRuntimeData.recentErrors = {original.id: [...errorsOf(['key 3'], reversed: true), ...errorsOf(['key 7'])]};
       var view = newSession(knowledgeFields: [appRuntimeData.createRecentErrorsField(original.id)],
-                                     execConfig: TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
+                                     execConfig: const TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge),
                                      recentErrorsMode: true);
       await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: view)));
       await tester.pump();
@@ -857,7 +864,7 @@ void main() {
       var field = appRuntimeData.knowledgeFields.single;
       appRuntimeData.appHallOfFameData[field.id] = [];
       appRuntimeData.appHallOfFameData[field.knowledgeArea] = [];
-      var session = newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.forwards, PlayingMode.race, seconds));
+      var session = newSession(knowledgeFields: [field], execConfig: RaceConfig(DirectionMode.forwards, seconds));
       await tester.pumpWidget(MaterialApp(home: AssTraExecutionView(session: session)));
       await tester.pump();
       return session;
@@ -973,7 +980,7 @@ void main() {
       var field = fieldWithAnswers(List.generate(4, (i) => 'answer $i'), 'What is <X>?');
       appRuntimeData = AssTraRuntimeData(false, AssTraConfig.fromString(""), AppLastValueSetting.fromString(""), [field], {},
           EndlessQuizProperties.fromString(""), AssociationsLearned());
-      return newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.forwards, PlayingMode.race, seconds));
+      return newSession(knowledgeFields: [field], execConfig: RaceConfig(DirectionMode.forwards, seconds));
     }
 
     test('the time away from the app is no duration of the execution', () async {
@@ -1112,7 +1119,7 @@ void main() {
           var field = twoWayField(keyValueId);
           var learned = learnedEverything(field);
           useRuntime([field], learned);
-          var session = newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.mixed, playingMode, 1000));
+          var session = newSession(knowledgeFields: [field], execConfig: gameConfig(DirectionMode.mixed, playingMode, 1000));
           session.beginQuestIfNeeded();
           for (var i = 0; i < 40; i++) {
             session.storeAnswer(session.questData.correctAnswer);
@@ -1129,7 +1136,7 @@ void main() {
         var field = twoWayField(keyValueId);
         var learned = AssociationsLearned();
         useRuntime([field], learned);
-        var session = newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.mixed, PlayingMode.match, 1000));
+        var session = newSession(knowledgeFields: [field], execConfig: const MatchConfig(DirectionMode.mixed, 1000));
         session.beginQuestIfNeeded();
         for (var i = 0; i < 4; i++) {
           session.storeAnswer(session.questData.correctAnswer);
@@ -1148,7 +1155,7 @@ void main() {
         var twoWay = twoWayField('fTwoWay');
         for (var fields in [[oneWay, twoWay], [twoWay, oneWay]]) {
           useRuntime(fields, AssociationsLearned());
-          var session = newSession(knowledgeFields: fields, execConfig: PlayingConfig(DirectionMode.mixed, PlayingMode.endlessQuiz, -1));
+          var session = newSession(knowledgeFields: fields, execConfig: const EndlessQuizConfig(DirectionMode.mixed));
           var backwardsInTwoWay = 0;
           for (var i = 0; i < 400; i++) {
             var quest = session.getNextQuestData();
@@ -1162,7 +1169,7 @@ void main() {
       test('the direction in a game does not depend on the learned state', () {
         var field = twoWayField(keyValueId);
         useRuntime([field], learnedEverything(field));
-        var session = newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.mixed, PlayingMode.endlessQuiz, -1));
+        var session = newSession(knowledgeFields: [field], execConfig: const EndlessQuizConfig(DirectionMode.mixed));
         var backwards = 0;
         for (var i = 0; i < 400; i++) {
           if (session.getNextQuestData().directionReversed) backwards++;

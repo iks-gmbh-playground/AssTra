@@ -193,18 +193,18 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
 
   String createInfoText() {
     if (session.isPlaying) {
-      var playingConfig = session.execConfig as PlayingConfig;
+      var config = session.execConfig;
       String knowledgeString = "Knowledge Field *${session.knowledgeFields.elementAt(0).getName()}*";
       if (session.knowledgeFields.length > 1) {
         knowledgeString = "Knowledge Area *${session.knowledgeFields.elementAt(0).knowledgeArea}*";
       }
-      if (playingConfig.playingMode == PlayingMode.race) {
+      if (config is RaceConfig) {
         return textInfoRace.replaceFirst("<X>", knowledgeString)
-                           .replaceFirst("<Y>", AssTraStringUtil.secondsToShortString(playingConfig.duration));
-      } else if (playingConfig.playingMode == PlayingMode.match) {
+                           .replaceFirst("<Y>", AssTraStringUtil.secondsToShortString(config.seconds));
+      } else if (config is MatchConfig) {
         return textInfoMatch.replaceFirst("<X>", knowledgeString)
                             .replaceFirst("<Y>", (session.questCounter-1).toString())
-                            .replaceFirst("<Z>", playingConfig.duration.toString());
+                            .replaceFirst("<Z>", config.quests.toString());
       } else {
         var numAssociations = session.knowledgeFields.map((e) => e.keyValuePairs.length).reduce((a, b) => a + b);
         return textInfoEndlessQuiz.replaceFirst("<X>", numAssociations.toString())
@@ -222,11 +222,11 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
 
   String createProgressInfoString() {
     if (session.isPlaying) {
-      var playingConfig = session.execConfig as PlayingConfig;
-      if (playingConfig.playingMode == PlayingMode.race) {
+      var config = session.execConfig;
+      if (config is RaceConfig) {
         return AssTraStringUtil.durationToString(session.timerDuration);
-      } else if (playingConfig.playingMode == PlayingMode.match) {
-        return '${session.questCounter} / ${playingConfig.duration}';
+      } else if (config is MatchConfig) {
+        return '${session.questCounter} / ${config.quests}';
       } else {
         return session.runtime.endlessQuizData.getLastTotalScore().toString();
       }

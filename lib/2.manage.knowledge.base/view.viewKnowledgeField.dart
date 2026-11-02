@@ -340,7 +340,7 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   Future<void> onToggleType() async {
-    widget.knowledgeField.type = widget.knowledgeField.type == KnowledgeFieldType.twoWay.name
+    widget.knowledgeField.type = widget.knowledgeField.isTwoWay
         ? KnowledgeFieldType.oneWay.name : KnowledgeFieldType.twoWay.name;
     setState(() {});
     await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.updateKnowledgeField(widget.knowledgeField));

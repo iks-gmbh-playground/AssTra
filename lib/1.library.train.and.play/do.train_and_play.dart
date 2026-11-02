@@ -71,7 +71,7 @@ class ExecResult {
       {this.wrongAssociations = const [], this.recentErrorsMode = false, this.removableRecentErrors = const []});
 
   ExecResult.empty() :
-        execConfig = ExecConfig.standard(),
+        execConfig = const MatchConfig(DirectionMode.forwards, 0),
         knowledgeFields = List.empty(),
         durationInMillis = 0,
         questsDone = 0,
@@ -89,29 +89,65 @@ class ExecResult {
   }
 }
 
-class ExecConfig {
-  final StartMode startMode;
+/// What is executed. Each kind of execution has its own class: what only one kind has is typed, no casts are needed.
+sealed class ExecConfig {
   final DirectionMode directionMode;
-  ExecConfig(this.startMode, this.directionMode);
-  ExecConfig.standard() :
-        startMode = StartMode.playing,
-        directionMode = DirectionMode.forwards;
+  const ExecConfig(this.directionMode);
+
+  StartMode get startMode;
 }
 
-class TrainingConfig extends ExecConfig {
+/// Training: each association is asked until it is learned.
+final class TrainingConfig extends ExecConfig {
   final TrainingMode trainingMode;
-  TrainingConfig(DirectionMode directionMode, this.trainingMode, [StartMode startMode = StartMode.training]) : super(startMode, directionMode);
+  const TrainingConfig(super.directionMode, this.trainingMode);
+
+  @override
+  StartMode get startMode => StartMode.training;
 }
 
 /// Behaves like training, but the answer is revealed and rated by the user instead of picked from buttons.
-class LearningConfig extends TrainingConfig {
-  LearningConfig(DirectionMode directionMode, TrainingMode trainingMode) : super(directionMode, trainingMode, StartMode.learning);
+final class LearningConfig extends ExecConfig {
+  final TrainingMode trainingMode;
+  const LearningConfig(super.directionMode, this.trainingMode);
+
+  @override
+  StartMode get startMode => StartMode.learning;
 }
 
-class PlayingConfig extends ExecConfig {
-  final PlayingMode playingMode;
-  /// race: seconds to play, match: number of quests
-  final int duration;
-  PlayingConfig(DirectionMode directionMode, this.playingMode, this.duration) : super(StartMode.playing, directionMode);
+/// A game: the quests are played, the learned state is neither used nor changed.
+sealed class PlayingConfig extends ExecConfig {
+  const PlayingConfig(super.directionMode);
+
+  @override
+  StartMode get startMode => StartMode.playing;
+
+  PlayingMode get playingMode;
+}
+
+/// Match: a fixed number of quests.
+final class MatchConfig extends PlayingConfig {
+  final int quests;
+  const MatchConfig(super.directionMode, this.quests);
+
+  @override
+  PlayingMode get playingMode => PlayingMode.match;
+}
+
+/// Race: as many quests as possible in the given time.
+final class RaceConfig extends PlayingConfig {
+  final int seconds;
+  const RaceConfig(super.directionMode, this.seconds);
+
+  @override
+  PlayingMode get playingMode => PlayingMode.race;
+}
+
+/// Endless quiz: all knowledge fields, no end; only its score is kept.
+final class EndlessQuizConfig extends PlayingConfig {
+  const EndlessQuizConfig(super.directionMode);
+
+  @override
+  PlayingMode get playingMode => PlayingMode.endlessQuiz;
 }
 

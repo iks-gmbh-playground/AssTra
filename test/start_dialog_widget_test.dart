@@ -277,7 +277,7 @@ void main() {
       var config = startedConfig(tester) as PlayingConfig;
       expect(config.playingMode, PlayingMode.match);
       expect(config.directionMode, DirectionMode.mixed);
-      expect(config.duration, 109);
+      expect((config as MatchConfig).quests, 109);
       var last = appRuntimeData.lastValueSetting;
       expect(last.getLastNumberOfQuestsToPlayInMatch(), 109);
       expect([last.getLastStartMode(), last.getLastPlayingMode(), last.getLastDirectionMode()],
@@ -296,7 +296,7 @@ void main() {
 
       var config = startedConfig(tester) as PlayingConfig;
       expect(config.playingMode, PlayingMode.race);
-      expect(config.duration, 60 + 60 + secondsStepToPlay);
+      expect((config as RaceConfig).seconds, 60 + 60 + secondsStepToPlay);
       expect(appRuntimeData.lastValueSetting.getLastNumberOfSecondsToPlayInRace(), 60 + 60 + secondsStepToPlay);
       // the countdown of the race stops with the page
       await tester.pumpWidget(const SizedBox());

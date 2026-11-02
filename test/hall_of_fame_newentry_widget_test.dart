@@ -45,7 +45,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    var execResult = ExecResult(TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge), [field], 12000, 5, 5, 5, 0);
+    var execResult = ExecResult(const TrainingConfig(DirectionMode.forwards, TrainingMode.muchKnowledge), [field], 12000, 5, 5, 5, 0);
     await tester.pumpWidget(MaterialApp(home: AssTraHallOfFameNewEntryView(execResult: execResult)));
     await tester.pump();
   }

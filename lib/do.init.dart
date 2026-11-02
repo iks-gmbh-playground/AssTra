@@ -306,7 +306,7 @@ class AssTraDbInit {
     for (var id in box.keys) {
       var knowledgeField = appKnowledgeFieldData.firstWhere((field) => field.id == id);
       toReturn[id as String] = AssTraRuntimeData.decodeRecentErrors(box.get(id),
-                                                          twoWay: knowledgeField.type == KnowledgeFieldType.twoWay.name);
+                                                          twoWay: knowledgeField.isTwoWay);
     }
     return toReturn;
   }

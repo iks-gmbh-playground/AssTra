@@ -53,24 +53,26 @@ class ExecutionSession {
       : random = random ?? Random(),
         isPlaying = execConfig.startMode == StartMode.playing,
         isLearning = execConfig.startMode == StartMode.learning,
-        isEndlessQuiz = execConfig is PlayingConfig && execConfig.playingMode == PlayingMode.endlessQuiz {
+        isEndlessQuiz = execConfig is EndlessQuizConfig {
     keyValuePassiveSubgroup.addAll(findNotYetLearnedAssociations());
     startTimestamp = DateTime.now().millisecondsSinceEpoch;
-    var config = execConfig;
-    if (config is TrainingConfig) {
-      activeSubgroupSize = getActiveSubgroupSize(config);
-    } else if (config is PlayingConfig && config.playingMode == PlayingMode.race) {
-      timerDuration = Duration(seconds: config.duration);
+    switch (execConfig) {
+      case TrainingConfig(:var trainingMode) || LearningConfig(:var trainingMode):
+        activeSubgroupSize = getActiveSubgroupSize(trainingMode);
+      case RaceConfig(:var seconds):
+        timerDuration = Duration(seconds: seconds);
+      default:
+        break;
     }
     fillUpActiveSubgroupIfNeeded();
   }
 
-  bool get isRace => isPlaying && (execConfig as PlayingConfig).playingMode == PlayingMode.race;
+  bool get isRace => execConfig is RaceConfig;
 
-  int getActiveSubgroupSize(TrainingConfig trainingConfig) {
-    if (trainingConfig.trainingMode == TrainingMode.muchKnowledge) {
+  int getActiveSubgroupSize(TrainingMode trainingMode) {
+    if (trainingMode == TrainingMode.muchKnowledge) {
       return runtime.appConfigData.getNumberOfSubgroupsForMuchKnowledge();
-    } else if (trainingConfig.trainingMode == TrainingMode.someKnowledge) {
+    } else if (trainingMode == TrainingMode.someKnowledge) {
       return runtime.appConfigData.getNumberOfSubgroupsForSomeKnowledge();
     } else {
       return runtime.appConfigData.getNumberOfSubgroupsForLittleKnowledge();
@@ -258,14 +260,11 @@ class ExecutionSession {
   }
 
   bool checkPlayingDone() {
-    PlayingConfig playingConfig = execConfig as PlayingConfig;
-    if (isEndlessQuiz) {
-      return false;
-    } else if (playingConfig.playingMode == PlayingMode.race) {
-      return timeIsUp;
-    } else {
-      return questCounter >= playingConfig.duration;
-    }
+    return switch (execConfig) {
+      MatchConfig(:var quests) => questCounter >= quests,
+      RaceConfig() => timeIsUp,
+      EndlessQuizConfig() || TrainingConfig() || LearningConfig() => false,
+    };
   }
 
   QuestData getNextQuestData() {
@@ -342,7 +341,7 @@ class ExecutionSession {
   }
 
   bool isDirectionReversed(KnowledgeField knowledgeField, String key) {
-    if (knowledgeField.type == KnowledgeFieldType.oneWay.name) return false;
+    if (knowledgeField.isOneWay) return false;
     // games ignore the learned state: a random one of the directions of this field
     if (isPlaying) {
       var directions = getDirectionsOf(knowledgeField);
