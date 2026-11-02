@@ -15,54 +15,20 @@ import '../common/widgets/asstra_app_bar.dart';
 import 'do.execution.dart';
 import 'do.train_and_play.dart';
 
+/// the value with the name, null if there is none (e.g. [AppLastValueSetting.noChoice])
+T? _valueNamed<T extends Enum>(List<T> values, String name) {
+  for (var value in values) {
+    if (value.name == name) return value;
+  }
+  return null;
+}
+
 class AssTraStartDialog extends StatefulWidget {
   final List<KnowledgeField> knowledgeFields;
   /// the knowledge fields are reduced to the recent errors
   final bool recentErrorsMode;
-  var trainingButtonPressed = false;
-  var playingButtonPressed = false;
-  var learningButtonPressed = false;
-  var forwardButtonPressed = false;
-  var backwardButtonPressed = false;
-  var mixedButtonPressed = false;
-  var muchButtonPressed = false;
-  var someButtonPressed = false;
-  var littleButtonPressed = false;
-  var matchButtonPressed = false;
-  var raceButtonPressed = false;
-  var choicesComplete = false;
 
-  AssTraStartDialog( {required this.knowledgeFields, this.recentErrorsMode = false, super.key}) {
-    presetLastChoices();
-  }
-
-  /// The last choices are preselected, a group without a last choice (new installation) stays empty.
-  /// An area is always played, so its start mode is not a choice.
-  void presetLastChoices() {
-    var last = appRuntimeData.lastValueSetting;
-    if (isAreaMode()) {
-      playingButtonPressed = true;
-    } else {
-      var startMode = last.getLastStartMode();
-      trainingButtonPressed = startMode == StartMode.training.name;
-      playingButtonPressed = startMode == StartMode.playing.name;
-      learningButtonPressed = startMode == StartMode.learning.name;
-    }
-
-    var directionMode = last.getLastDirectionMode();
-    forwardButtonPressed = directionMode == DirectionMode.forwards.name;
-    backwardButtonPressed = directionMode == DirectionMode.backwards.name;
-    mixedButtonPressed = directionMode == DirectionMode.mixed.name;
-
-    var trainingMode = last.getLastTrainingMode();
-    muchButtonPressed = trainingMode == TrainingMode.muchKnowledge.name;
-    someButtonPressed = trainingMode == TrainingMode.someKnowledge.name;
-    littleButtonPressed = trainingMode == TrainingMode.littleToNoKnowledge.name;
-
-    var playingMode = last.getLastPlayingMode();
-    matchButtonPressed = playingMode == PlayingMode.match.name;
-    raceButtonPressed = playingMode == PlayingMode.race.name;
-  }
+  const AssTraStartDialog( {required this.knowledgeFields, this.recentErrorsMode = false, super.key});
 
   @override
   State<AssTraStartDialog> createState() => _AssTraStartDialogState();
@@ -73,7 +39,12 @@ class AssTraStartDialog extends StatefulWidget {
 }
 
 class _AssTraStartDialogState extends State<AssTraStartDialog>{
-  _AssTraStartDialogState();
+  // The choices of the user, one per group: null while nothing is chosen in the group.
+  // Choosing the chosen one again takes it back.
+  StartMode? startMode;
+  DirectionMode? directionMode;
+  TrainingMode? trainingMode;
+  PlayingMode? playingMode;
 
   // the inputs are built again with every click in the dialog, so the values chosen are kept here
   late int secondsInRace;
@@ -84,8 +55,20 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
     super.initState();
     secondsInRace = appRuntimeData.lastValueSetting.getLastNumberOfSecondsToPlayInRace();
     questsInMatch = appRuntimeData.lastValueSetting.getLastNumberOfQuestsToPlayInMatch();
-    widget.choicesComplete = areChoicesComplete();
+    presetLastChoices();
   }
+
+  /// The last choices are preselected, a group without a last choice (new installation) stays empty.
+  /// An area is always played, so its start mode is not a choice.
+  void presetLastChoices() {
+    var last = appRuntimeData.lastValueSetting;
+    startMode = isAreaMode() ? StartMode.playing : _valueNamed(StartMode.values, last.getLastStartMode());
+    directionMode = _valueNamed(DirectionMode.values, last.getLastDirectionMode());
+    trainingMode = _valueNamed(TrainingMode.values, last.getLastTrainingMode());
+    playingMode = _valueNamed(PlayingMode.values, last.getLastPlayingMode());
+  }
+
+  bool isAreaMode() => widget.isAreaMode();
 
   @override
   Widget build(BuildContext context) {
@@ -154,18 +137,18 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
                       child: Row (
                       children: <Widget>[
                         ElevatedButton(
-                            onPressed: () { onPressStartMode(StartMode.learning.name); },
-                            style: widget.learningButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                            onPressed: () { onPressStartMode(StartMode.learning); },
+                            style: startMode == StartMode.learning ? pressedButtonStyle : neutralButtonStyle,
                             child: Text(StartMode.learning.displayValue)),
                         const SizedBox(width: 25),
                         ElevatedButton(
-                            onPressed: () { onPressStartMode(StartMode.training.name); },
-                            style: widget.trainingButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                            onPressed: () { onPressStartMode(StartMode.training); },
+                            style: startMode == StartMode.training ? pressedButtonStyle : neutralButtonStyle,
                             child: Text(StartMode.training.displayValue)),
                         const SizedBox(width: 25),
                         ElevatedButton(
-                            onPressed: () { onPressStartMode(StartMode.playing.name); },
-                            style: widget.playingButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                            onPressed: () { onPressStartMode(StartMode.playing); },
+                            style: startMode == StartMode.playing ? pressedButtonStyle : neutralButtonStyle,
                             child: Text(StartMode.playing.displayValue)),
                       ]
                   ))),
@@ -185,23 +168,23 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
                       scrollDirection: Axis.horizontal,
                       child: Row (
                       children: <Widget>[
-                        ElevatedButton(onPressed: () { onPressDirectionMode(DirectionMode.forwards.name); },
-                            style: widget.forwardButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                        ElevatedButton(onPressed: () { onPressDirectionMode(DirectionMode.forwards); },
+                            style: directionMode == DirectionMode.forwards ? pressedButtonStyle : neutralButtonStyle,
                             child: Text(DirectionMode.forwards.displayValue)),
                         const SizedBox(width: 25),
-                        ElevatedButton(onPressed: () { onPressDirectionMode(DirectionMode.backwards.name); },
-                            style: widget.backwardButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                        ElevatedButton(onPressed: () { onPressDirectionMode(DirectionMode.backwards); },
+                            style: directionMode == DirectionMode.backwards ? pressedButtonStyle : neutralButtonStyle,
                             child: Text(DirectionMode.backwards.displayValue)),
                         const SizedBox(width: 25),
-                        ElevatedButton(onPressed: () { onPressDirectionMode(DirectionMode.mixed.name); },
-                            style: widget.mixedButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                        ElevatedButton(onPressed: () { onPressDirectionMode(DirectionMode.mixed); },
+                            style: directionMode == DirectionMode.mixed ? pressedButtonStyle : neutralButtonStyle,
                             child: Text(DirectionMode.mixed.displayValue)),
                       ]
                   ))),
 
                   // third choice a
-                  Visibility(visible: showKnowledgeChoice(), child: const SizedBox(height: 30)),
-                  Visibility(visible: showKnowledgeChoice(), child: Row( children: <Widget>[
+                  Visibility(visible: showKnowledgeChoice, child: const SizedBox(height: 30)),
+                  Visibility(visible: showKnowledgeChoice, child: Row( children: <Widget>[
                     const Align(
                         alignment: Alignment.topLeft,
                         child: Text(textStartdialogKnowledgeQuestion, overflow: TextOverflow.ellipsis, style: standardTextStyle)
@@ -209,21 +192,21 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
                     IconButton(onPressed: () => AssTraDialogUtil.showInfoBox(context, textStartdialogKnowledgeText, currentKnowledgeText),
                         icon: const Icon(infoIcon, color: infoIconColor))
                   ])),
-                  Visibility(visible: showKnowledgeChoice(), child: const SizedBox(height: 10)),
-                  Visibility(visible: showKnowledgeChoice(), child: SingleChildScrollView(
+                  Visibility(visible: showKnowledgeChoice, child: const SizedBox(height: 10)),
+                  Visibility(visible: showKnowledgeChoice, child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row (
                         children: <Widget>[
-                          ElevatedButton(onPressed: () { onPressTrainingMode(TrainingMode.muchKnowledge.name); },
-                              style: widget.muchButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                          ElevatedButton(onPressed: () { onPressTrainingMode(TrainingMode.muchKnowledge); },
+                              style: trainingMode == TrainingMode.muchKnowledge ? pressedButtonStyle : neutralButtonStyle,
                               child: Text(TrainingMode.muchKnowledge.displayValue)),
                           const SizedBox(width: 25),
-                          ElevatedButton(onPressed: () { onPressTrainingMode(TrainingMode.someKnowledge.name); },
-                              style: widget.someButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                          ElevatedButton(onPressed: () { onPressTrainingMode(TrainingMode.someKnowledge); },
+                              style: trainingMode == TrainingMode.someKnowledge ? pressedButtonStyle : neutralButtonStyle,
                               child: Text(TrainingMode.someKnowledge.displayValue)),
                           const SizedBox(width: 25),
-                          ElevatedButton(onPressed: () { onPressTrainingMode(TrainingMode.littleToNoKnowledge.name); },
-                              style: widget.littleButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                          ElevatedButton(onPressed: () { onPressTrainingMode(TrainingMode.littleToNoKnowledge); },
+                              style: trainingMode == TrainingMode.littleToNoKnowledge ? pressedButtonStyle : neutralButtonStyle,
                               child: Text(TrainingMode.littleToNoKnowledge.displayValue)),
                         ]
                   ))),
@@ -240,55 +223,55 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
                   Visibility(visible: showGameChoice(), child: const SizedBox(height: 10)),
                   Visibility(visible: showGameChoice(), child: Row (
                       children: <Widget>[
-                        ElevatedButton(onPressed: () { onPressPlayingMode(PlayingMode.match.name); },
-                            style: widget.matchButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                        ElevatedButton(onPressed: () { onPressPlayingMode(PlayingMode.match); },
+                            style: playingMode == PlayingMode.match ? pressedButtonStyle : neutralButtonStyle,
                             child: Text(PlayingMode.match.displayValue)),
                         const SizedBox(width: 25),
-                        ElevatedButton(onPressed: () { onPressPlayingMode(PlayingMode.race.name); },
-                            style: widget.raceButtonPressed ? pressedButtonStyle : neutralButtonStyle,
+                        ElevatedButton(onPressed: () { onPressPlayingMode(PlayingMode.race); },
+                            style: playingMode == PlayingMode.race ? pressedButtonStyle : neutralButtonStyle,
                             child: Text(PlayingMode.race.displayValue)),
                       ]
                   )),
 
                   // fourth choice a
-                  Visibility(visible: widget.matchButtonPressed && widget.playingButtonPressed ? true : false, child: const SizedBox(height: 30)),
-                  Visibility(visible: widget.matchButtonPressed && widget.playingButtonPressed ? true : false,
+                  Visibility(visible: matchChosen, child: const SizedBox(height: 30)),
+                  Visibility(visible: matchChosen,
                              child: const Align(
                                 alignment: Alignment.topLeft,
                                 child: Text(textStartdialogQuestNumberQuestions, style: standardTextStyle)
                              )
                   ),
-                  Visibility(visible: widget.matchButtonPressed && widget.playingButtonPressed ? true : false,
+                  Visibility(visible: matchChosen,
                              child: const SizedBox(height: 10)
                   ),
-                  Visibility(visible: widget.matchButtonPressed && widget.playingButtonPressed ? true : false,
+                  Visibility(visible: matchChosen,
                              child: IntegerInput(initValue: questsInMatch, magnitude: 3, buttonColor: Theme.of(context).colorScheme.secondary,
                                                  minValue: 1, maxValue: maxQuestToPlayAllowed,
-                                                 onChanged: (value) => questsInMatch = value)
+                                                 onChanged: (value) { questsInMatch = value; })
                   ),
 
                   // fourth choice b
-                  Visibility(visible: widget.raceButtonPressed && widget.playingButtonPressed ? true : false, child: const SizedBox(height: 30)),
-                  Visibility(visible: widget.raceButtonPressed && widget.playingButtonPressed ? true : false,
+                  Visibility(visible: raceChosen, child: const SizedBox(height: 30)),
+                  Visibility(visible: raceChosen,
                       child: const Align(
                           alignment: Alignment.topLeft,
                           child: Text(textStartdialogMinutesNumberQuestions, style: standardTextStyle)
                       )
                   ),
-                  Visibility(visible: widget.raceButtonPressed && widget.playingButtonPressed ? true : false,
+                  Visibility(visible: raceChosen,
                       child: const SizedBox(height: 10)
                   ),
-                  Visibility(visible: widget.raceButtonPressed && widget.playingButtonPressed ? true : false,
+                  Visibility(visible: raceChosen,
                       child: DurationInput(initSeconds: secondsInRace, buttonColor: Theme.of(context).colorScheme.secondary,
                                            minSeconds: minSecondsToPlayAllowed, maxSeconds: maxSecondsToPlayAllowed,
-                                           onChanged: (seconds) => secondsInRace = seconds)
+                                           onChanged: (seconds) { secondsInRace = seconds; })
                   ),
 
                   // Bottom Line
                   const SizedBox(height: 30),
                   Align(
                     alignment: Alignment.bottomCenter,
-                    child: ElevatedButton(onPressed: widget.choicesComplete ? onPressStart : null,
+                    child: ElevatedButton(onPressed: choicesComplete ? onPressStart : null,
                         style: okButtonStyle,
                         child: const Text(textStartdialogStartButton)
                     ),
@@ -300,144 +283,63 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
     );
   }
 
-  bool showGameChoice() => widget.playingButtonPressed || widget.isAreaMode() ? true : false;
+  bool get matchChosen => startMode == StartMode.playing && playingMode == PlayingMode.match;
+
+  bool get raceChosen => startMode == StartMode.playing && playingMode == PlayingMode.race;
+
+  bool showGameChoice() => startMode == StartMode.playing || widget.isAreaMode();
 
   // learning asks for the current knowledge just like training does
-  bool showKnowledgeChoice() => widget.trainingButtonPressed || widget.learningButtonPressed;
+  bool get showKnowledgeChoice => startMode == StartMode.training || startMode == StartMode.learning;
 
-  void onPressStartMode(String buttonName) {
-    if (buttonName == StartMode.training.name) {
-      widget.trainingButtonPressed = ! widget.trainingButtonPressed;
-      widget.playingButtonPressed = false;
-      widget.learningButtonPressed = false;
-    }
-    if (buttonName == StartMode.playing.name) {
-      widget.playingButtonPressed = ! widget.playingButtonPressed;
-      widget.trainingButtonPressed = false;
-      widget.learningButtonPressed = false;
-    }
-    if (buttonName == StartMode.learning.name) {
-      widget.learningButtonPressed = ! widget.learningButtonPressed;
-      widget.trainingButtonPressed = false;
-      widget.playingButtonPressed = false;
-    }
-    setState(() {});
-    widget.choicesComplete = areChoicesComplete();
+  void onPressStartMode(StartMode mode) {
+    setState(() => startMode = startMode == mode ? null : mode);
   }
 
-  void onPressDirectionMode(String buttonName) {
-    if (buttonName == DirectionMode.forwards.name) {
-      widget.forwardButtonPressed = ! widget.forwardButtonPressed;
-      if (widget.forwardButtonPressed) {
-        widget.backwardButtonPressed = false;
-        widget.mixedButtonPressed = false;
-      }
-    }
-    if (buttonName == DirectionMode.backwards.name) {
-      widget.backwardButtonPressed = ! widget.backwardButtonPressed;
-      if (widget.backwardButtonPressed) {
-        widget.forwardButtonPressed = false;
-        widget.mixedButtonPressed = false;
-      }
-    }
-    if (buttonName == DirectionMode.mixed.name) {
-      widget.mixedButtonPressed = ! widget.mixedButtonPressed;
-      if (widget.mixedButtonPressed) {
-        widget.forwardButtonPressed = false;
-        widget.backwardButtonPressed = false;
-      }
-    }
-    setState(() {});
-    widget.choicesComplete = areChoicesComplete();
+  void onPressDirectionMode(DirectionMode mode) {
+    setState(() => directionMode = directionMode == mode ? null : mode);
   }
 
-  void onPressTrainingMode(String buttonName) {
-    if (buttonName == TrainingMode.muchKnowledge.name) {
-      widget.muchButtonPressed = ! widget.muchButtonPressed;
-      if (widget.muchButtonPressed) {
-        widget.someButtonPressed = false;
-        widget.littleButtonPressed = false;
-      }
-    }
-    if (buttonName == TrainingMode.someKnowledge.name) {
-      widget.someButtonPressed = ! widget.someButtonPressed;
-      if (widget.someButtonPressed) {
-        widget.muchButtonPressed = false;
-        widget.littleButtonPressed = false;
-      }
-    }
-    if (buttonName == TrainingMode.littleToNoKnowledge.name) {
-      widget.littleButtonPressed = ! widget.littleButtonPressed;
-      if (widget.littleButtonPressed) {
-        widget.muchButtonPressed = false;
-        widget.someButtonPressed = false;
-      }
-    }
-    setState(() {});
-    widget.choicesComplete = areChoicesComplete();
+  void onPressTrainingMode(TrainingMode mode) {
+    setState(() => trainingMode = trainingMode == mode ? null : mode);
   }
 
-  void onPressPlayingMode(String buttonName) {
-    if (buttonName == PlayingMode.race.name) {
-      widget.raceButtonPressed = ! widget.raceButtonPressed;
-      if (widget.raceButtonPressed) widget.matchButtonPressed = false;
-    }
-    if (buttonName == PlayingMode.match.name) {
-      widget.matchButtonPressed = ! widget.matchButtonPressed;
-      if (widget.matchButtonPressed) widget.raceButtonPressed = false;
-    }
-    setState(() {});
-    widget.choicesComplete = areChoicesComplete();
+  void onPressPlayingMode(PlayingMode mode) {
+    setState(() => playingMode = playingMode == mode ? null : mode);
   }
 
-  bool areChoicesComplete() {
-    if (! widget.playingButtonPressed && ! showKnowledgeChoice()) return false;
-    if (widget.playingButtonPressed) {
-      if (! widget.raceButtonPressed && ! widget.matchButtonPressed) return false;
+  /// Start needs a choice in each group which is offered: the start mode, the game type or the knowledge,
+  /// and the direction if the area has no one way field.
+  bool get choicesComplete {
+    if (startMode == null) return false;
+    if (startMode == StartMode.playing) {
+      if (playingMode != PlayingMode.match && playingMode != PlayingMode.race) return false;
     } else {
-      if (! widget.muchButtonPressed && ! widget.someButtonPressed && ! widget.littleButtonPressed) return false;
+      if (trainingMode == null) return false;
     }
 
-    if (! doesAreaContainOneWayField()) {
-      if (! widget.forwardButtonPressed && ! widget.backwardButtonPressed && ! widget.mixedButtonPressed) return false;
-    }
+    if (! doesAreaContainOneWayField() && directionMode == null) return false;
     return true;
   }
 
+  /// one way fields are asked forwards only; if the direction is not offered, mixed
+  DirectionMode effectiveDirection() {
+    if (doesAreaContainOneWayField()) return DirectionMode.forwards;
+    return directionMode ?? DirectionMode.mixed;
+  }
+
   void onPressStart() {
+    DirectionMode direction = effectiveDirection();
     ExecConfig execConfig;
-    DirectionMode directionMode;
 
-    if (widget.forwardButtonPressed || doesAreaContainOneWayField()) {
-      directionMode = DirectionMode.forwards;
-    } else if (widget.backwardButtonPressed) {
-      directionMode = DirectionMode.backwards;
+    if (startMode == StartMode.playing) {
+      PlayingMode mode = playingMode ?? PlayingMode.race;
+      int duration = mode == PlayingMode.match ? questsInMatch : secondsInRace;
+      execConfig = PlayingConfig(direction, mode, duration);
     } else {
-      directionMode = DirectionMode.mixed;
-    }
-
-    if (widget.playingButtonPressed) {
-      PlayingMode playingMode;
-      int duration = -1;
-      if (widget.matchButtonPressed) {
-        playingMode = PlayingMode.match;
-        duration = questsInMatch;
-      } else {
-        playingMode = PlayingMode.race;
-        duration = secondsInRace;
-      }
-      execConfig = PlayingConfig(directionMode, playingMode, duration);
-    } else {
-      TrainingMode trainingMode;
-      if (widget.muchButtonPressed) {
-        trainingMode = TrainingMode.muchKnowledge;
-      } else if (widget.someButtonPressed) {
-        trainingMode = TrainingMode.someKnowledge;
-      } else {
-        trainingMode = TrainingMode.littleToNoKnowledge;
-      }
-      execConfig = widget.learningButtonPressed ? LearningConfig(directionMode, trainingMode)
-                                                : TrainingConfig(directionMode, trainingMode);
+      TrainingMode training = trainingMode ?? TrainingMode.littleToNoKnowledge;
+      execConfig = startMode == StartMode.learning ? LearningConfig(direction, training)
+                                                   : TrainingConfig(direction, training);
     }
 
     updateLastSettings();
@@ -471,18 +373,15 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
   void updateLastChoices() {
     var last = appRuntimeData.lastValueSetting;
     if (! widget.isAreaMode()) {
-      last.setLastStartMode(widget.learningButtonPressed ? StartMode.learning.name
-          : widget.playingButtonPressed ? StartMode.playing.name : StartMode.training.name);
+      last.setLastStartMode((startMode ?? StartMode.training).name);
     }
     if (! doesAreaContainOneWayField()) {
-      last.setLastDirectionMode(widget.forwardButtonPressed ? DirectionMode.forwards.name
-          : widget.backwardButtonPressed ? DirectionMode.backwards.name : DirectionMode.mixed.name);
+      last.setLastDirectionMode(effectiveDirection().name);
     }
-    if (widget.playingButtonPressed) {
-      last.setLastPlayingMode(widget.matchButtonPressed ? PlayingMode.match.name : PlayingMode.race.name);
+    if (startMode == StartMode.playing) {
+      last.setLastPlayingMode((playingMode ?? PlayingMode.race).name);
     } else {
-      last.setLastTrainingMode(widget.muchButtonPressed ? TrainingMode.muchKnowledge.name
-          : widget.someButtonPressed ? TrainingMode.someKnowledge.name : TrainingMode.littleToNoKnowledge.name);
+      last.setLastTrainingMode((trainingMode ?? TrainingMode.littleToNoKnowledge).name);
     }
   }
 

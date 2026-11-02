@@ -11,28 +11,36 @@ import '../2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import '../common/widgets/asstra_app_bar.dart';
 import '../common/widgets/string_input.dart';
 import 'package:asstra/app.runtime.dart';
+import 'package:asstra/do.main.dart';
 
 enum LibraryListMode {area, field, fieldsOfArea}
 /// what happens when a knowledge area is chosen in the area overview
 enum AreaSelectionMode {goToFieldList, chooseAsWhole}
 
-/// introducing view for "train and play"
-class AssTraLibrary extends StatefulWidget {
-  final String title = textMainPageTitle;
-  final List<KnowledgeField> libraryData;
+/// What the user chose on the library page. It belongs to the page list of the app, so the page shows the same choices when
+/// it is built again (the list mode is remembered by the app from the start on).
+class LibraryChoices {
   LibraryListMode libraryListMode = LibraryListMode.area;
   AreaSelectionMode areaSelectionMode = AreaSelectionMode.goToFieldList;
   String selectedKnowledgeArea = '';
   SortMode knowledgeAreaSortMode = SortMode.standard;
   /// what was typed into the search field of the area overview
   String knowledgeAreaSearchText = '';
-  final List<String> knowledgeAreaToDisplay = List.empty(growable: true);
 
-  AssTraLibrary( {required this.libraryData, super.key}) {
-    // only the area and the field list are remembered: the fields of an area need a selected area
-    if (appRuntimeData.lastValueSetting.getLastLibraryFilterMode() == LibraryListMode.field.name) libraryListMode = LibraryListMode.field;
-    knowledgeAreaToDisplay.addAll(getAreasToDisplay());
+  /// only the area and the field list are remembered: the fields of an area need a selected area
+  LibraryChoices.fromSettings(AppLastValueSetting lastValueSetting) {
+    if (lastValueSetting.getLastLibraryFilterMode() == LibraryListMode.field.name) libraryListMode = LibraryListMode.field;
   }
+
+  LibraryChoices();
+}
+
+/// introducing view for "train and play"
+class AssTraLibrary extends StatefulWidget {
+  // owned by the page list of the app, so the choices survive the page being built again
+  final LibraryChoices choices;
+
+  const AssTraLibrary({required this.choices, super.key});
 
   /// the knowledge areas, headed by the virtual area "Recent Errors" if there are enough of them
   static List<String> getAreasToDisplay() {
@@ -49,16 +57,17 @@ class AssTraLibrary extends StatefulWidget {
 }
 
 class _AssTraLibraryState extends State<AssTraLibrary> {
+  LibraryChoices get choices => widget.choices;
+
   _AssTraLibraryState();
 
   @override
   Widget build(BuildContext context) {
-    checkKnowledgeAreaToDisplay();
     checkSelectedKnowledgeArea();
     Widget body;
-    if (widget.libraryListMode == LibraryListMode.area) {
-      body = createKnowledgeAreaSelection();
-    } else if (widget.libraryListMode == LibraryListMode.fieldsOfArea) {
+    if (choices.libraryListMode == LibraryListMode.area) {
+      body = createKnowledgeAreaSelection(getAreasMatchingSearchAndSort());
+    } else if (choices.libraryListMode == LibraryListMode.fieldsOfArea) {
       body = createFieldsOfAreaSelection();
     } else {
       body = KnowledgeFieldSelection(onSelect: onTabKnowledgeField,
@@ -68,17 +77,17 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
 
     // an area can only be played as a whole, training needs a single knowledge field
     String subTitle = textMainPageTitleSub;
-    if (widget.libraryListMode == LibraryListMode.area && widget.areaSelectionMode == AreaSelectionMode.chooseAsWhole) subTitle = textMainPageTitleSub2;
+    if (choices.libraryListMode == LibraryListMode.area && choices.areaSelectionMode == AreaSelectionMode.chooseAsWhole) subTitle = textMainPageTitleSub2;
     return Scaffold(
-        appBar: AssTraAppBar(mainTitle: '', subTitle: widget.title, subTitleSubLine: subTitle, withFlowControlIcon: false),
+        appBar: AssTraAppBar(mainTitle: '', subTitle: textMainPageTitle, subTitleSubLine: subTitle, withFlowControlIcon: false),
         body: body
     );
   }
 
   Row getListModeRow() {
     String text = '*$textLibraryListKnowledgeArea*';
-    if (widget.libraryListMode == LibraryListMode.field) text = '*$textLibraryListKnowledgeField*';
-    if (widget.libraryListMode == LibraryListMode.fieldsOfArea) text = textLibraryListKnowledgeFieldOfArea;
+    if (choices.libraryListMode == LibraryListMode.field) text = '*$textLibraryListKnowledgeField*';
+    if (choices.libraryListMode == LibraryListMode.fieldsOfArea) text = textLibraryListKnowledgeFieldOfArea;
     return Row(children: [
       const SizedBox(width: 5),
       Expanded(child: AssTraStringUtil.markdownStringToSizedText20(text)),
@@ -100,14 +109,13 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   Widget createAreaSelectionModeButton(AreaSelectionMode mode, String text) {
     return ElevatedButton(
         onPressed: () { onAreaSelectionModeChange(mode); },
-        style: widget.areaSelectionMode == mode ? pressedButtonStyle : neutralButtonStyle,
+        style: choices.areaSelectionMode == mode ? pressedButtonStyle : neutralButtonStyle,
         child: Text(text, textAlign: TextAlign.center)
     );
   }
 
-  void onAreaSelectionModeChange(AreaSelectionMode areaSelectionMode) {
-    widget.areaSelectionMode = areaSelectionMode;
-    setState(() {});
+  void onAreaSelectionModeChange(AreaSelectionMode mode) {
+    setState(() => choices.areaSelectionMode = mode);
   }
 
 
@@ -121,10 +129,11 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   }
 
   void onTabKnowledgeArea(String knowledgeArea) {
-    if (widget.areaSelectionMode == AreaSelectionMode.goToFieldList) {
-      widget.selectedKnowledgeArea = knowledgeArea;
-      widget.libraryListMode = LibraryListMode.fieldsOfArea;
-      setState(() {});
+    if (choices.areaSelectionMode == AreaSelectionMode.goToFieldList) {
+      setState(() {
+        choices.selectedKnowledgeArea = knowledgeArea;
+        choices.libraryListMode = LibraryListMode.fieldsOfArea;
+      });
       return;
     }
 
@@ -145,7 +154,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
 
   Widget createFieldsOfAreaSelection() {
     Widget fieldSelection;
-    bool recentErrorsArea = AssTraLibrary.isRecentErrorsArea(widget.selectedKnowledgeArea);
+    bool recentErrorsArea = AssTraLibrary.isRecentErrorsArea(choices.selectedKnowledgeArea);
     if (recentErrorsArea) {
       // only the knowledge fields with enough recent errors, the number shown is the number of recent errors
       fieldSelection = KnowledgeFieldSelection(onSelect: (KnowledgeField knowledgeField) { onTabKnowledgeField(knowledgeField, recentErrorsMode: true); },
@@ -155,7 +164,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     } else {
       fieldSelection = KnowledgeFieldSelection(onSelect: onTabKnowledgeField,
                                                headline: const Text(''),
-                                               knowledgeArea: widget.selectedKnowledgeArea);
+                                               knowledgeArea: choices.selectedKnowledgeArea);
     }
 
     return Column(children: <Widget>[
@@ -165,7 +174,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
         const SizedBox(width: 5),
         Expanded(child: Text.rich(TextSpan(style: const TextStyle(fontSize: 20), children: [
           const TextSpan(text: '"'),
-          TextSpan(text: widget.selectedKnowledgeArea, style: const TextStyle(fontWeight: FontWeight.bold)),
+          TextSpan(text: choices.selectedKnowledgeArea, style: const TextStyle(fontWeight: FontWeight.bold)),
           const TextSpan(text: '":')
         ])))
       ]),
@@ -191,7 +200,8 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     if (mounted) setState(() {});
   }
 
-  Widget createKnowledgeAreaSelection() {
+  /// [areas]: the knowledge areas shown, see [getAreasMatchingSearchAndSort]
+  Widget createKnowledgeAreaSelection(List<String> areas) {
     bool showSearchField = isSearchFieldShown();
 
     return Column(children: <Widget>[
@@ -205,7 +215,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
         const SizedBox(width: 5),
         const Icon(searchIcon, size: 44),
         const SizedBox(width: 5),
-        Expanded(child: AsstraStringInput(name: textKeyOrValue, initValue: widget.knowledgeAreaSearchText, onChanged: (value) => {applySearchFilter(value)})),
+        Expanded(child: AsstraStringInput(name: textKeyOrValue, initValue: choices.knowledgeAreaSearchText, onChanged: (value) => {applySearchFilter(value)})),
         Center(child: IconButton(onPressed: onSort, icon: getSortModeIcon()))
       ])),
       Visibility(visible: showSearchField, child: const SizedBox(height: 10)),
@@ -213,7 +223,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
       Expanded(child: Align(
           alignment: Alignment.topCenter,
           child: ListView.builder(
-              itemCount: widget.knowledgeAreaToDisplay.length,
+              itemCount: areas.length,
               itemBuilder: (BuildContext context, int index) {
                 return Container(
                     height: 80,
@@ -226,7 +236,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
                     ),
                     child: InkWell(
                         onTap: () {
-                         onTabKnowledgeArea(widget.knowledgeAreaToDisplay.elementAt(index));
+                         onTabKnowledgeArea(areas.elementAt(index));
                         },
                         splashColor: const Color.fromRGBO(0, 255, 0, 1),
                         radius: 25,
@@ -235,12 +245,12 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: <Widget>[
                             Center(
-                                child: Text(getListDisplayTextForArea(widget.knowledgeAreaToDisplay[index]),
+                                child: Text(getListDisplayTextForArea(areas[index]),
                                             overflow: TextOverflow.ellipsis,
                                             style: standardTextStyle)),
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
-                              child: Text(getFieldsInAreaAsString(widget.knowledgeAreaToDisplay[index]),
+                              child: Text(getFieldsInAreaAsString(areas[index]),
                                             overflow: TextOverflow.ellipsis,
                                             style: smallTextStyle))
                             ],
@@ -258,15 +268,14 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
 
   /// the list is built again with every build, so the search text is kept and applied there
   void applySearchFilter(String value) {
-    widget.knowledgeAreaSearchText = value;
-    setState(() {});
+    setState(() => choices.knowledgeAreaSearchText = value);
   }
 
   /// the areas found by the search text (upper and lower case letters are equal), in the chosen order:
   /// the virtual area "Recent Errors" stays on top
   List<String> getAreasMatchingSearchAndSort() {
     var areas = AssTraLibrary.getAreasToDisplay();
-    var searchText = widget.knowledgeAreaSearchText.trim().toLowerCase();
+    var searchText = choices.knowledgeAreaSearchText.trim().toLowerCase();
     // a search text which cannot be seen or changed anymore (too few areas left) does not filter
     if (searchText.isNotEmpty && isSearchFieldShown()) {
       areas = areas.where((area) => area.toLowerCase().contains(searchText)).toList();
@@ -274,9 +283,9 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
 
     var recentErrorsAreas = areas.where(AssTraLibrary.isRecentErrorsArea).toList();
     var otherAreas = areas.where((area) => ! AssTraLibrary.isRecentErrorsArea(area)).toList();
-    if (widget.knowledgeAreaSortMode == SortMode.abc) {
+    if (choices.knowledgeAreaSortMode == SortMode.abc) {
       otherAreas.sort(compareAreaNames);
-    } else if (widget.knowledgeAreaSortMode == SortMode.zxy) {
+    } else if (choices.knowledgeAreaSortMode == SortMode.zxy) {
       otherAreas.sort((a, b) => compareAreaNames(b, a));
     }
     return [...recentErrorsAreas, ...otherAreas];
@@ -289,40 +298,40 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   }
 
   Icon getSortModeIcon() {
-    if (widget.knowledgeAreaSortMode == SortMode.abc) return const Icon(abcSortIcon, size: 44);
-    if (widget.knowledgeAreaSortMode == SortMode.zxy) return const Icon(zxySortIcon, size: 44);
+    if (choices.knowledgeAreaSortMode == SortMode.abc) return const Icon(abcSortIcon, size: 44);
+    if (choices.knowledgeAreaSortMode == SortMode.zxy) return const Icon(zxySortIcon, size: 44);
     return const Icon(standardSortIcon, size: 44);
   }
 
   void onSort() {
-    if (widget.knowledgeAreaSortMode == SortMode.abc) {
-      widget.knowledgeAreaSortMode = SortMode.zxy;
-    } else if (widget.knowledgeAreaSortMode == SortMode.zxy) {
-      widget.knowledgeAreaSortMode = SortMode.standard;
-    } else {
-      widget.knowledgeAreaSortMode = SortMode.abc;
-    }
-
-    setState(() {});
+    setState(() {
+      if (choices.knowledgeAreaSortMode == SortMode.abc) {
+        choices.knowledgeAreaSortMode = SortMode.zxy;
+      } else if (choices.knowledgeAreaSortMode == SortMode.zxy) {
+        choices.knowledgeAreaSortMode = SortMode.standard;
+      } else {
+        choices.knowledgeAreaSortMode = SortMode.abc;
+      }
+    });
   }
 
   Icon getViewModeIcon() {
-    if (widget.libraryListMode == LibraryListMode.area) return const Icon(libraryFilterAreaIcon, size: 44);
-    if (widget.libraryListMode == LibraryListMode.fieldsOfArea) return const Icon(libraryFilterFieldsOfAreaIcon, size: 44);
+    if (choices.libraryListMode == LibraryListMode.area) return const Icon(libraryFilterAreaIcon, size: 44);
+    if (choices.libraryListMode == LibraryListMode.fieldsOfArea) return const Icon(libraryFilterFieldsOfAreaIcon, size: 44);
     return const Icon(libraryFilterFieldIcon, size: 44);
   }
 
   void onListModeChange() {
-    if (widget.libraryListMode == LibraryListMode.area) {
-      widget.libraryListMode = LibraryListMode.field;
-    } else {
-      // from the field list as well as from the fields of an area back to the area overview
-      widget.libraryListMode = LibraryListMode.area;
-    }
-    appRuntimeData.lastValueSetting.setLastLibraryFilterMode(widget.libraryListMode.name);
-
+    setState(() {
+      if (choices.libraryListMode == LibraryListMode.area) {
+        choices.libraryListMode = LibraryListMode.field;
+      } else {
+        // from the field list as well as from the fields of an area back to the area overview
+        choices.libraryListMode = LibraryListMode.area;
+      }
+    });
+    appRuntimeData.lastValueSetting.setLastLibraryFilterMode(choices.libraryListMode.name);
     AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveLastValueSetting(appRuntimeData.lastValueSetting));
-    setState(() {});
   }
 
   String getFieldsInAreaAsString(String knowledgeArea) {
@@ -344,22 +353,17 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     return appRuntimeData.getKnowledgeFieldIds(knowledgeArea);
   }
 
-  void checkKnowledgeAreaToDisplay() {
-    widget.knowledgeAreaToDisplay.clear();
-    widget.knowledgeAreaToDisplay.addAll(getAreasMatchingSearchAndSort());
-  }
-
   /// the area of the "fields of area" view is gone when its last knowledge field has been deleted meanwhile
   /// (or, for "Recent Errors", when no knowledge field has enough recent errors anymore)
   void checkSelectedKnowledgeArea() {
-    if (widget.libraryListMode != LibraryListMode.fieldsOfArea) return;
+    if (choices.libraryListMode != LibraryListMode.fieldsOfArea) return;
     bool areaGone;
-    if (AssTraLibrary.isRecentErrorsArea(widget.selectedKnowledgeArea)) {
+    if (AssTraLibrary.isRecentErrorsArea(choices.selectedKnowledgeArea)) {
       areaGone = appRuntimeData.getFieldIdsWithRecentErrors(recentErrorsThreshold).isEmpty;
     } else {
-      areaGone = ! appRuntimeData.getKnowledgeAreas().contains(widget.selectedKnowledgeArea);
+      areaGone = ! appRuntimeData.getKnowledgeAreas().contains(choices.selectedKnowledgeArea);
     }
-    if (areaGone) widget.libraryListMode = LibraryListMode.area;
+    if (areaGone) choices.libraryListMode = LibraryListMode.area;
   }
 
 }

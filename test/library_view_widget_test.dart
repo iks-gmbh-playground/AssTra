@@ -34,14 +34,15 @@ void main() {
   /// the headline of the field list of an area: the area name in quotes (bold, so a rich text)
   Finder areaHeadline(String area) => find.text('"$area":', findRichText: true);
 
-  Future<AssTraLibrary> pumpLibrary(WidgetTester tester) async {
+  LibraryChoices choices = LibraryChoices();
+
+  Future<void> pumpLibrary(WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    var library = AssTraLibrary(libraryData: appRuntimeData.knowledgeFields);
-    await tester.pumpWidget(MaterialApp(home: library));
-    return library;
+    choices = LibraryChoices.fromSettings(appRuntimeData.lastValueSetting);
+    await tester.pumpWidget(MaterialApp(home: AssTraLibrary(choices: choices)));
   }
 
   Future<void> tapModeButton(WidgetTester tester, String text) async {
@@ -262,14 +263,14 @@ void main() {
     });
 
     testWidgets('a search text which cannot be seen anymore does not filter', (tester) async {
-      var library = await pumpLibrary(tester);
+      await pumpLibrary(tester);
       await search(tester, 'ph');
       expect(shownAreas(tester), hasLength(2));
 
       // too few areas remain for the search row
       appRuntimeData.knowledgeFields.removeWhere((field) => ['Zoology', 'Astronomy', 'Biology', 'art'].contains(field.knowledgeArea));
       await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(MaterialApp(home: library));
+      await tester.pumpWidget(MaterialApp(home: AssTraLibrary(choices: choices)));
 
       expect(find.byIcon(searchIcon), findsNothing);
       expect(shownAreas(tester), [physics, chemistry, geography]);
@@ -364,28 +365,28 @@ void main() {
     });
 
     testWidgets('view is kept when the library page is built again', (WidgetTester tester) async {
-      var library = await pumpLibrary(tester);
+      await pumpLibrary(tester);
 
       await tester.tap(find.text('Physics (3)'));
       await tester.pump();
 
-      // the main menu builds the very same library widget again with a new state
+      // the main menu builds the library is built again, its choices are kept
       await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(MaterialApp(home: library));
+      await tester.pumpWidget(MaterialApp(home: AssTraLibrary(choices: choices)));
 
       expect(find.text(textLibraryListKnowledgeFieldOfArea), findsOneWidget);
       expect(areaHeadline('Physics'), findsOneWidget);
     });
 
     testWidgets('falls back to the area overview when the area does not exist anymore', (WidgetTester tester) async {
-      var library = await pumpLibrary(tester);
+      await pumpLibrary(tester);
 
       await tester.tap(find.text('Physics (3)'));
       await tester.pump();
       appRuntimeData.knowledgeFields.removeWhere((field) => field.knowledgeArea == 'Physics');
 
       await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(MaterialApp(home: library));
+      await tester.pumpWidget(MaterialApp(home: AssTraLibrary(choices: choices)));
 
       expect(find.text(textLibraryListKnowledgeArea), findsOneWidget);
       expect(find.text('Physics (3)'), findsNothing);
@@ -568,18 +569,17 @@ void main() {
       await tester.tap(find.byIcon(libraryFilterAreaIcon));
       await tester.pump();
 
-      var library = await pumpLibrary(tester);
+      await pumpLibrary(tester);
 
-      expect(library.libraryListMode, LibraryListMode.field);
       expect(find.byIcon(libraryFilterFieldIcon), findsOneWidget);
     });
 
     testWidgets('the last action of "Manage Knowledge" does not change the list mode', (tester) async {
       appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction('Export');
 
-      var library = await pumpLibrary(tester);
+      await pumpLibrary(tester);
 
-      expect(library.libraryListMode, LibraryListMode.area);
+      expect(find.byIcon(libraryFilterAreaIcon), findsOneWidget);
     });
   });
 

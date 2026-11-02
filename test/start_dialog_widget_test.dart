@@ -52,29 +52,32 @@ void main() {
   KnowledgeField oneWayField(String name) => field(name, KnowledgeFieldType.oneWay);
   KnowledgeField twoWayField(String name) => field(name, KnowledgeFieldType.twoWay);
 
-  Future<AssTraStartDialog> pumpStartDialog(WidgetTester tester, List<KnowledgeField> fields) async {
+  Future<void> pumpStartDialog(WidgetTester tester, List<KnowledgeField> fields) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    var dialog = AssTraStartDialog(knowledgeFields: fields);
-    await tester.pumpWidget(MaterialApp(home: dialog));
-    return dialog;
+    await tester.pumpWidget(MaterialApp(home: AssTraStartDialog(knowledgeFields: fields)));
   }
 
   Finder modeButton(StartMode mode) => find.widgetWithText(ElevatedButton, mode.displayValue);
+  Finder trainingButton(TrainingMode mode) => find.widgetWithText(ElevatedButton, mode.displayValue);
+  Finder gameButton(PlayingMode mode) => find.widgetWithText(ElevatedButton, mode.displayValue);
+  // a choice is shown by the highlight of its button (the pressed style)
+  bool chosen(WidgetTester tester, Finder button) => tester.widgetList<ElevatedButton>(button)
+      .any((candidate) => candidate.style?.backgroundColor?.resolve({}) == Colors.purple); // a button which is not shown is not chosen
   Finder startButton() => find.widgetWithText(ElevatedButton, textStartdialogStartButton);
   bool startEnabled(WidgetTester tester) => tester.widget<ElevatedButton>(startButton()).onPressed != null;
 
   testWidgets('Nothing is preselected without last choices', (tester) async {
-    var dialog = await pumpStartDialog(tester, [oneWayField('field')]);
-    expect([dialog.trainingButtonPressed, dialog.playingButtonPressed, dialog.learningButtonPressed], [false, false, false]);
-    expect([dialog.muchButtonPressed, dialog.someButtonPressed, dialog.littleButtonPressed], [false, false, false]);
-    expect([dialog.matchButtonPressed, dialog.raceButtonPressed], [false, false]);
+    await pumpStartDialog(tester, [oneWayField('field')]);
+    expect([chosen(tester, modeButton(StartMode.training)), chosen(tester, modeButton(StartMode.playing)), chosen(tester, modeButton(StartMode.learning))], [false, false, false]);
+    expect([chosen(tester, trainingButton(TrainingMode.muchKnowledge)), chosen(tester, trainingButton(TrainingMode.someKnowledge)), chosen(tester, trainingButton(TrainingMode.littleToNoKnowledge))], [false, false, false]);
+    expect([chosen(tester, gameButton(PlayingMode.match)), chosen(tester, gameButton(PlayingMode.race))], [false, false]);
     expect(startEnabled(tester), isFalse);
 
     await tester.tap(modeButton(StartMode.playing));
     await tester.pump();
-    expect(dialog.matchButtonPressed, isFalse);
+    expect(chosen(tester, gameButton(PlayingMode.match)), isFalse);
     expect(startEnabled(tester), isFalse);
   });
 
@@ -83,23 +86,27 @@ void main() {
     appRuntimeData.lastValueSetting.setLastDirectionMode(DirectionMode.mixed.name);
     appRuntimeData.lastValueSetting.setLastTrainingMode(TrainingMode.littleToNoKnowledge.name);
     appRuntimeData.lastValueSetting.setLastPlayingMode(PlayingMode.race.name);
-    var dialog = await pumpStartDialog(tester, [oneWayField('field')]);
-    expect([dialog.trainingButtonPressed, dialog.playingButtonPressed, dialog.learningButtonPressed], [false, false, true]);
-    expect([dialog.muchButtonPressed, dialog.someButtonPressed, dialog.littleButtonPressed], [false, false, true]);
-    expect(dialog.raceButtonPressed, isTrue);
+    await pumpStartDialog(tester, [oneWayField('field')]);
+    expect([chosen(tester, modeButton(StartMode.training)), chosen(tester, modeButton(StartMode.playing)), chosen(tester, modeButton(StartMode.learning))], [false, false, true]);
+    expect([chosen(tester, trainingButton(TrainingMode.muchKnowledge)), chosen(tester, trainingButton(TrainingMode.someKnowledge)), chosen(tester, trainingButton(TrainingMode.littleToNoKnowledge))], [false, false, true]);
+    // the game type is shown with the game only
+    await tester.tap(modeButton(StartMode.playing));
+    await tester.pump();
+    expect(chosen(tester, gameButton(PlayingMode.race)), isTrue);
     expect(startEnabled(tester), isTrue);
   });
 
   testWidgets('A knowledge area is played, Start needs a game type', (tester) async {
-    var dialog = await pumpStartDialog(tester, [oneWayField('field 1'), oneWayField('field 2')]);
-    expect(dialog.playingButtonPressed, isTrue);
+    await pumpStartDialog(tester, [oneWayField('field 1'), oneWayField('field 2')]);
+    expect(modeButton(StartMode.playing), findsNothing); // no start mode is offered for an area
+    expect(chosen(tester, gameButton(PlayingMode.race)), isFalse);
     expect(startEnabled(tester), isFalse);
   });
 
   testWidgets('A knowledge area preselects the last game type', (tester) async {
     appRuntimeData.lastValueSetting.setLastPlayingMode(PlayingMode.match.name);
-    var dialog = await pumpStartDialog(tester, [oneWayField('field 1'), oneWayField('field 2')]);
-    expect(dialog.matchButtonPressed, isTrue);
+    await pumpStartDialog(tester, [oneWayField('field 1'), oneWayField('field 2')]);
+    expect(chosen(tester, gameButton(PlayingMode.match)), isTrue);
     expect(startEnabled(tester), isTrue);
   });
 
@@ -116,12 +123,12 @@ void main() {
   });
 
   testWidgets('Learning button asks for the current knowledge and enables Start', (tester) async {
-    var dialog = await pumpStartDialog(tester, [oneWayField('field')]);
+    await pumpStartDialog(tester, [oneWayField('field')]);
     expect(modeButton(StartMode.learning), findsOneWidget);
 
     await tester.tap(modeButton(StartMode.learning));
     await tester.pump();
-    expect(dialog.learningButtonPressed, isTrue);
+    expect(chosen(tester, modeButton(StartMode.learning)), isTrue);
     expect(find.text(textStartdialogKnowledgeQuestion), findsOneWidget);
     expect(startEnabled(tester), isFalse);
 
@@ -131,27 +138,27 @@ void main() {
   });
 
   testWidgets('Training, Game and Learning exclude each other', (tester) async {
-    var dialog = await pumpStartDialog(tester, [oneWayField('field')]);
+    await pumpStartDialog(tester, [oneWayField('field')]);
     await tester.tap(modeButton(StartMode.learning));
     await tester.pump();
     await tester.tap(modeButton(StartMode.training));
     await tester.pump();
-    expect([dialog.trainingButtonPressed, dialog.playingButtonPressed, dialog.learningButtonPressed], [true, false, false]);
+    expect([chosen(tester, modeButton(StartMode.training)), chosen(tester, modeButton(StartMode.playing)), chosen(tester, modeButton(StartMode.learning))], [true, false, false]);
     expect(find.text(textStartdialogKnowledgeQuestion), findsOneWidget);
 
     await tester.tap(modeButton(StartMode.playing));
     await tester.pump();
-    expect([dialog.trainingButtonPressed, dialog.playingButtonPressed, dialog.learningButtonPressed], [false, true, false]);
+    expect([chosen(tester, modeButton(StartMode.training)), chosen(tester, modeButton(StartMode.playing)), chosen(tester, modeButton(StartMode.learning))], [false, true, false]);
     expect(find.text(textStartdialogKnowledgeQuestion), findsNothing);
 
     await tester.tap(modeButton(StartMode.learning));
     await tester.pump();
-    expect([dialog.trainingButtonPressed, dialog.playingButtonPressed, dialog.learningButtonPressed], [false, false, true]);
+    expect([chosen(tester, modeButton(StartMode.training)), chosen(tester, modeButton(StartMode.playing)), chosen(tester, modeButton(StartMode.learning))], [false, false, true]);
     expect(find.text(textStartdialogKnowledgeQuestion), findsOneWidget);
 
     await tester.tap(modeButton(StartMode.learning));
     await tester.pump();
-    expect(dialog.learningButtonPressed, isFalse);
+    expect(chosen(tester, modeButton(StartMode.learning)), isFalse);
     expect(startEnabled(tester), isFalse);
   });
 
@@ -162,7 +169,6 @@ void main() {
   });
 
   group('duration of a race and number of quests of a match', () {
-    Finder gameButton(PlayingMode mode) => find.widgetWithText(ElevatedButton, mode.displayValue);
     Finder directionButton(DirectionMode mode) => find.widgetWithText(ElevatedButton, mode.displayValue);
     // the inputs keep their value themselves: the value is read as it is shown
     String shownText(WidgetTester tester, Finder input) => tester.widgetList<RichText>(find.descendant(of: input, matching: find.byType(RichText)))
