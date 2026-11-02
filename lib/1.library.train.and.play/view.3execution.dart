@@ -5,6 +5,7 @@ import 'package:asstra/1.library.train.and.play/texts/text.execution.dart';
 import 'package:asstra/1.library.train.and.play/texts/text.startdialog.dart';
 import 'package:asstra/1.library.train.and.play/view.4results.dart';
 import 'package:asstra/common/asstra.constants.dart';
+import 'package:asstra/common/utils/asstra.util.errors.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
@@ -588,7 +589,7 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
     bool confirmed = await AssTraDialogUtil.showDecisionBox(context, textExecutionResetLearnedTitle, text);
     if (! confirmed) return;
     // the learned state is changed at once, only saving it runs on in the background
-    unawaited(session.runtime.deleteAssociationsLearnedInDirection(session.knowledgeFields.elementAt(0).id,
+    AssTraErrorReporter.inBackground(session.runtime.deleteAssociationsLearnedInDirection(session.knowledgeFields.elementAt(0).id,
         forwards: directions.forwards, backwards: directions.backwards));
     if (! mounted) return;
     var restartedSession = ExecutionSession(session.runtime, knowledgeFields: session.knowledgeFields, execConfig: session.execConfig);

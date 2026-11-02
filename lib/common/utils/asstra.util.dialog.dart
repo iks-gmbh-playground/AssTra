@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:flutter/material.dart';
 
@@ -89,7 +91,12 @@ class AssTraDialogUtil {
   }
 
   static void showProblemBox(BuildContext context, String title, String text) {
-    showDialog<void>(context: context, builder: (context) => AlertDialog(
+    unawaited(showProblemBoxAndWait(context, title, text));
+  }
+
+  /// like [showProblemBox], the future completes when the box is closed
+  static Future<void> showProblemBoxAndWait(BuildContext context, String title, String text) {
+    return showDialog<void>(context: context, builder: (context) => AlertDialog(
       title: Row(children: <Widget>[const Icon(infoIcon, color: problemIconColor), Expanded(child: Text('  $title', overflow: TextOverflow.ellipsis))]),
       content: AssTraStringUtil.markdownStringToSizedText16(text),
       actions: [TextButton(

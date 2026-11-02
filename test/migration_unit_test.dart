@@ -14,7 +14,7 @@ class LegacyKnowledgeFieldAdapter extends TypeAdapter<KnowledgeField> {
   final int typeId = 0;
 
   @override
-  KnowledgeField read(BinaryReader reader) => throw UnimplementedError();
+  KnowledgeField read(BinaryReader reader) => KnowledgeFieldAdapter().read(reader); // no field 7: no id
 
   @override
   void write(BinaryWriter writer, KnowledgeField obj) {
@@ -169,6 +169,53 @@ void main() {
       expect(second.appHallOfFameData[capital.id], hasLength(1));
       expect(second.lastValueSetting.getLastKnowledgeUsageOrderAsList(),
              [named(second, continentName).id, capital.id]);
+    });
+  });
+
+  group('a migration interrupted while the knowledge fields are moved to their ids', () {
+    test('a field saved under its id and still under its name is one knowledge field, not two', () async {
+      await writeDataWithoutIds();
+      // stopped after the first field was saved under its id and before its entry under the name was deleted
+      var knowledgeBox = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
+      var migratedField = KnowledgeField.formString('Geografie\nLand # Hauptstadt\nWas ist <>?\nWelches ist <>?\n'
+          'Norwegen # Oslo\nSchweden # Stockholm\nFinnland # Helsinki');
+      await knowledgeBox.put(migratedField.id, migratedField);
+      await Hive.close();
+
+      var data = await AssTraDbInit.loadData();
+
+      expect(data.knowledgeFields.map((field) => field.getName()), unorderedEquals([capitalName, continentName]));
+      var capital = named(data, capitalName);
+      expect(capital.id, migratedField.id);
+      // everything which referred to the name now refers to the id which was chosen
+      expect(data.associationsLearned.forwardsLearned, {capital.id: ['Norwegen', 'Schweden']});
+      expect(data.appHallOfFameData[capital.id], hasLength(1));
+      expect(data.recentErrors[capital.id], [(key: 'Finnland', reversed: true)]);
+      await Hive.close();
+
+      var box = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
+      expect(box.keys.toSet(), data.knowledgeFields.map((field) => field.id).toSet());
+    });
+
+    test('the same holds at every later start', () async {
+      await writeDataWithoutIds();
+      var first = await AssTraDbInit.loadData();
+      var capital = named(first, capitalName);
+      await Hive.close();
+      // a leftover entry under the name appears once more, and the note of the migration is missing
+      Hive.registerAdapter(LegacyKnowledgeFieldAdapter(), override: true);
+      var box = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
+      await box.put(capitalName, capital);
+      await Hive.close();
+      Hive.registerAdapter(KnowledgeFieldAdapter(), override: true);
+      var properties = await Hive.openBox<dynamic>(dbBoxNameProperties);
+      await properties.delete(dbEntryDataVersion);
+      await Hive.close();
+
+      var second = await AssTraDbInit.loadData();
+
+      expect(second.knowledgeFields, hasLength(2));
+      expect(named(second, capitalName).id, capital.id);
     });
   });
 

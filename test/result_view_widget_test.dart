@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:asstra/1.library.train.and.play/do.execution.dart';
 import 'package:asstra/1.library.train.and.play/do.train_and_play.dart';
 import 'package:asstra/1.library.train.and.play/texts/text.errors.dart';
 import 'package:asstra/1.library.train.and.play/texts/text.resultview.dart';
@@ -229,6 +230,83 @@ void main() {
       await tester.tap(okButton);
       await tester.pump();
       expect(appRuntimeData.recentErrors.keys, ['fOtherField']);
+    });
+  });
+
+  group('done with training', () {
+    KnowledgeField twoWayField() {
+      var twoWay = KnowledgeField('Area', 'Key', 'Value', KnowledgeFieldType.twoWay.name, 'What is <>?', 'Which is <>?', id: fieldId);
+      for (var i = 0; i < 6; i++) {
+        twoWay.addKeyValuePair('key $i', 'value $i');
+      }
+      return twoWay;
+    }
+
+    Future<void> pumpTrainingResult(WidgetTester tester, KnowledgeField trained, DirectionMode direction) async {
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      appRuntimeData.knowledgeFields..clear()..add(trained);
+      var result = ExecResult(TrainingConfig(direction, TrainingMode.muchKnowledge), [trained], 1000, 1, 1, 1, 0);
+      await tester.pumpWidget(MaterialApp(home: AssTraExecResultView(execResult: result)));
+    }
+
+    final doneTitle = find.textContaining(textResultviewSubtitleLine2, findRichText: true);
+
+    /// what the training itself finds to ask: the result page must agree with it
+    bool trainingHasNothingToAsk(KnowledgeField trained, DirectionMode direction) =>
+        ExecutionSession(appRuntimeData, knowledgeFields: [trained], execConfig: TrainingConfig(direction, TrainingMode.muchKnowledge))
+            .hasNothingToAsk();
+
+    testWidgets('mixed: all learned forwards only is not done, the training has backwards left to ask', (tester) async {
+      var trained = twoWayField();
+      appRuntimeData.associationsLearned.forwardsLearned[fieldId] = trained.keyValuePairs.keys.toList();
+
+      await pumpTrainingResult(tester, trained, DirectionMode.mixed);
+
+      expect(doneTitle, findsNothing);
+      expect(trainingHasNothingToAsk(trained, DirectionMode.mixed), isFalse); // the training would go on
+    });
+
+    testWidgets('mixed: an association learned in one direction each is not done either', (tester) async {
+      var trained = twoWayField();
+      var keys = trained.keyValuePairs.keys.toList();
+      appRuntimeData.associationsLearned.forwardsLearned[fieldId] = keys.sublist(0, 3);
+      appRuntimeData.associationsLearned.backwardsLearned[fieldId] = keys.sublist(3);
+
+      await pumpTrainingResult(tester, trained, DirectionMode.mixed);
+
+      expect(doneTitle, findsNothing);
+    });
+
+    testWidgets('mixed: done when both directions are learned', (tester) async {
+      var trained = twoWayField();
+      appRuntimeData.associationsLearned.forwardsLearned[fieldId] = trained.keyValuePairs.keys.toList();
+      appRuntimeData.associationsLearned.backwardsLearned[fieldId] = trained.keyValuePairs.keys.toList();
+
+      await pumpTrainingResult(tester, trained, DirectionMode.mixed);
+
+      expect(doneTitle, findsOneWidget);
+      expect(trainingHasNothingToAsk(trained, DirectionMode.mixed), isTrue);
+    });
+
+    testWidgets('forwards and backwards look at their own direction only', (tester) async {
+      var trained = twoWayField();
+      appRuntimeData.associationsLearned.forwardsLearned[fieldId] = trained.keyValuePairs.keys.toList();
+
+      await pumpTrainingResult(tester, trained, DirectionMode.forwards);
+      expect(doneTitle, findsOneWidget);
+
+      await pumpTrainingResult(tester, trained, DirectionMode.backwards);
+      expect(doneTitle, findsNothing);
+    });
+
+    testWidgets('a one way field is done when it is learned forwards, whatever direction was chosen', (tester) async {
+      appRuntimeData.associationsLearned.forwardsLearned[fieldId] = field.keyValuePairs.keys.toList();
+
+      await pumpTrainingResult(tester, field, DirectionMode.mixed);
+
+      expect(doneTitle, findsOneWidget);
     });
   });
 

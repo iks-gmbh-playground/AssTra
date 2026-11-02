@@ -1,6 +1,7 @@
 import 'package:asstra/6.about/view.about.dart';
 import 'package:asstra/app.runtime.dart';
 import 'package:asstra/common/asstra.constants.dart';
+import 'package:asstra/common/utils/asstra.util.errors.dart';
 import 'package:asstra/do.init.dart';
 import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
@@ -15,7 +16,10 @@ import '6.about/text.about.dart';
 import 'common/widgets/app_main_page.dart';
 import 'do.main.dart';
 
-void main() => runApp(const AssTraApp());
+void main() {
+  AssTraErrorReporter.install();
+  runApp(const AssTraApp());
+}
 
 class AssTraApp extends StatefulWidget {
   const AssTraApp({super.key});
@@ -51,6 +55,7 @@ class _AssTraAppState extends State<AssTraApp> {
     var asstraColorScheme = ColorScheme.fromSeed(seedColor: Colors.blue.shade800, secondary: Colors.blue.shade300, tertiary: Colors.blue.shade100);
 
     return MaterialApp(
+      navigatorKey: AssTraErrorReporter.navigatorKey,
       title: textMainAppName,
       theme: ThemeData(
         colorScheme: asstraColorScheme,

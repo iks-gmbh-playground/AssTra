@@ -181,7 +181,7 @@ class AssTraDbInit {
   static Future<({List<KnowledgeField> fields, bool firstAppStart})> initKnowledgeFields() async {
     var box = await Hive.openBox<dynamic>(dbBoxNameKnowledge);
     if (resetDB) await box.clear();
-    List<KnowledgeField> fields = box.values.map((e) => e as KnowledgeField).toList();
+    List<KnowledgeField> fields = await loadKnowledgeFieldsWithoutDuplicates(box);
     var propertiesBox = await Hive.openBox<dynamic>(dbBoxNameProperties);
     if (resetDB) await propertiesBox.clear();
     bool startedBefore = fields.isNotEmpty || propertiesBox.get(dbEntryStartedBefore) != null;
@@ -196,6 +196,32 @@ class AssTraDbInit {
     }
     await propertiesBox.put(dbEntryStartedBefore, 'true');
     return (fields: fields, firstAppStart: firstAppStart);
+  }
+
+  /// A knowledge field saved before the ids were introduced is stored under its name and gets a new id every time it is
+  /// read. If the migration was interrupted after a field was saved under its id and before the entry under its name
+  /// was deleted, both are in the box. The one saved under its id wins: it is the one the migration has chosen, and
+  /// what refers to the field by its name is migrated to it. The leftover entry is deleted.
+  static Future<List<KnowledgeField>> loadKnowledgeFieldsWithoutDuplicates(Box<dynamic> box) async {
+    var migrated = <KnowledgeField>[];
+    var legacy = <dynamic, KnowledgeField>{};
+    for (var key in box.keys.toList()) {
+      var field = box.get(key) as KnowledgeField;
+      if (key == field.id) {
+        migrated.add(field);
+      } else {
+        legacy[key] = field;
+      }
+    }
+    var fields = [...migrated];
+    for (var entry in legacy.entries) {
+      if (migrated.any((field) => field.hasSameNameAs(entry.value))) {
+        await box.delete(entry.key);
+      } else {
+        fields.add(entry.value);
+      }
+    }
+    return fields;
   }
 
   static Future<AppLastValueSetting> initLastValueSettings(List<KnowledgeField> appKnowledgeFieldData) async {

@@ -4,6 +4,7 @@ import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/do.init.dart';
+import 'package:asstra/do.main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 
@@ -38,6 +39,90 @@ void main() {
 
     expect(second.associationsLearned.forwardsLearned[id], tricky);
     expect(second.associationsLearned.backwardsLearned[id], ['x#y']);
+  });
+
+  group('a change of the associations of a knowledge field', () {
+    /// two associations learned and answered wrong in both directions, loaded freshly by the next start
+    Future<(AssTraRuntimeData, KnowledgeField, List<String>)> prepare() async {
+      var data = await AssTraDbInit.loadData();
+      var field = data.knowledgeFields.first;
+      var keys = field.keyValuePairs.keys.take(3).toList();
+      for (var key in keys) {
+        await data.saveAssociationsLearned(field.id, false, key);
+        await data.saveAssociationsLearned(field.id, true, key);
+        await data.addRecentError(field.id, key, false);
+        await data.addRecentError(field.id, key, true);
+      }
+      return (data, field, keys);
+    }
+
+    Future<AssTraRuntimeData> restart(AssTraRuntimeData data) async {
+      await Hive.close();
+      return AssTraDbInit.loadData();
+    }
+
+    test('a new value forgets the learned state and the recent errors of this association only, in memory and saved', () async {
+      var (data, field, keys) = await prepare();
+      var before = Map.of(field.keyValuePairs);
+      field.keyValuePairs[keys[0]] = 'another value';
+
+      var saving = data.saveKnowledgeFieldAfterChange(field, before);
+      // the memory is changed before anything is written
+      expect(data.associationsLearned.forwardsLearned[field.id], [keys[1], keys[2]]);
+      expect(data.associationsLearned.backwardsLearned[field.id], [keys[1], keys[2]]);
+      expect(data.recentErrors[field.id]!.map((error) => error.key).toSet(), {keys[1], keys[2]});
+      await saving;
+
+      var second = await restart(data);
+      var reloaded = second.getKnowledgeField(field.id);
+      expect(reloaded.keyValuePairs[keys[0]], 'another value');
+      expect(second.associationsLearned.forwardsLearned[field.id], [keys[1], keys[2]]);
+      expect(second.associationsLearned.backwardsLearned[field.id], [keys[1], keys[2]]);
+      expect(second.recentErrors[field.id]!.map((error) => error.key).toSet(), {keys[1], keys[2]});
+    });
+
+    test('a deleted or renamed key is forgotten like a changed value, the same value again keeps everything', () async {
+      var (data, field, keys) = await prepare();
+      var before = Map.of(field.keyValuePairs);
+      var renamedValue = field.keyValuePairs[keys[1]]!;
+      field.keyValuePairs.remove(keys[0]);
+      field.keyValuePairs.remove(keys[1]);
+      field.keyValuePairs['renamed key'] = renamedValue;
+      field.keyValuePairs[keys[2]] = before[keys[2]]!; // written again, but unchanged
+
+      await data.saveKnowledgeFieldAfterChange(field, before);
+
+      expect(data.associationsLearned.forwardsLearned[field.id], [keys[2]]);
+      expect(data.associationsLearned.backwardsLearned[field.id], [keys[2]]);
+      expect(data.getRecentErrors(field.id), [(key: keys[2], reversed: false), (key: keys[2], reversed: true)]);
+      var second = await restart(data);
+      expect(second.associationsLearned.forwardsLearned[field.id], [keys[2]]);
+      expect(second.recentErrors[field.id], [(key: keys[2], reversed: false), (key: keys[2], reversed: true)]);
+    });
+
+    test('nothing changed: nothing is forgotten', () async {
+      var (data, field, keys) = await prepare();
+
+      await data.saveKnowledgeFieldAfterChange(field, Map.of(field.keyValuePairs));
+
+      expect(data.associationsLearned.forwardsLearned[field.id], keys);
+      expect(data.recentErrors[field.id], hasLength(keys.length * 2));
+    });
+
+    test('the last recent error gone: the knowledge field has no entry of recent errors anymore', () async {
+      var data = await AssTraDbInit.loadData();
+      var field = data.knowledgeFields.first;
+      var key = field.keyValuePairs.keys.first;
+      await data.addRecentError(field.id, key, false);
+      var before = Map.of(field.keyValuePairs);
+      field.keyValuePairs.remove(key);
+
+      await data.saveKnowledgeFieldAfterChange(field, before);
+
+      expect(data.recentErrors.containsKey(field.id), isFalse);
+      var box = await Hive.openBox<dynamic>(dbBoxNameRecentErrors);
+      expect(box.containsKey(field.id), isFalse);
+    });
   });
 
   test('deleting the learned state is saved as well, nothing learned leaves no entry', () async {

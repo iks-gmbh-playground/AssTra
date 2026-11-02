@@ -260,16 +260,14 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     bool ok = await AssTraDialogUtil.showDecisionBox(context, textDeleteQuestionDialogTitle,
                                                      'Association: *${widget.knowledgeField.associationAsString(keyOfToDelete)}*');
     if (! ok || ! context.mounted) return;
+    var before = Map.of(widget.knowledgeField.keyValuePairs);
     widget.knowledgeField.deleteKeyValuePair(keyOfToDelete);
     widget.keysToDisplay.remove(keyOfToDelete);
     widget.keysToDisplayTextFilter.remove(keyOfToDelete);
     widget.isDeleteModeActive = false; // nothing or no single association is displayed anymore
     setState(() {});
-    // both boxes are written at the same time, the learned state in the memory changes at once
-    await AssTraDialogUtil.saveOrShowProblem(context, () => Future.wait([
-      appRuntimeData.updateKnowledgeField(widget.knowledgeField),
-      appRuntimeData.deleteAssociationLearned(widget.knowledgeField.id, keyOfToDelete),
-    ]));
+    // the learned state and the recent errors in the memory change at once
+    await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveKnowledgeFieldAfterChange(widget.knowledgeField, before));
   }
 
   void onEditPressed(String key) {
@@ -299,15 +297,13 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
       AssTraDialogUtil.showProblemBox(context, textOverwriteProblemDialogTitle, textOverwriteProblemDialogMessage);
       return;
     }
+    var before = Map.of(widget.knowledgeField.keyValuePairs);
     widget.knowledgeField.replaceKeyValuePair(oldKey, newKey, newValue);
     widget.initKeysToDisplay();
     widget.isEditModeActive = false;
     widget.isDeleteModeActive = false; // the text filter is empty again
     setState(() {});
-    await AssTraDialogUtil.saveOrShowProblem(context, () => Future.wait([
-      appRuntimeData.updateKnowledgeField(widget.knowledgeField),
-      if (newKey != oldKey) appRuntimeData.deleteAssociationLearned(widget.knowledgeField.id, oldKey),
-    ]));
+    await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveKnowledgeFieldAfterChange(widget.knowledgeField, before));
   }
 
   Future<void> onPressOk(BuildContext context) async {
@@ -332,11 +328,12 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
       AssTraDialogUtil.showProblemBox(context, textOverwriteProblemDialogTitle, textOverwriteProblemDialogMessage);
       return;
     }
+    var before = Map.of(widget.knowledgeField.keyValuePairs);
     widget.knowledgeField.addKeyValuePairAsFirst(enteredKey, enteredValue);
     widget.initKeysToDisplay();
     widget.isAddModeActive = false;
     setState(() {});
-    await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.updateKnowledgeField(widget.knowledgeField));
+    await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveKnowledgeFieldAfterChange(widget.knowledgeField, before));
   }
 
   Future<void> onToggleType() async {

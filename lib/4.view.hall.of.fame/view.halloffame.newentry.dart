@@ -97,8 +97,8 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
               Align(
                   alignment: Alignment.bottomCenter,
                   child: ElevatedButton(
-                      onPressed:() => onPressOK(context),
-                      style: Theme.of(context).textTheme.bodyLarge != null && widget.newEntryFor.isEmpty ? deactivatedButtonStyle : okButtonStyle,
+                      onPressed: isNameGiven() ? () => onPressOK(context) : null, // no entry without a name
+                      style: isNameGiven() ? okButtonStyle : deactivatedButtonStyle,
                       child: const Text(textMainOkButtonText)
                   )
               )
@@ -108,10 +108,12 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
     );
   }
 
+  bool isNameGiven() => widget.newEntryFor.trim().isNotEmpty;
+
   Future<void> onPressOK(BuildContext context) async {
     String hallOfFameKey = getHallOfFameKey();
     List<HallOfFameEntry>? savedHighscores = appRuntimeData.appHallOfFameData[hallOfFameKey];
-    if (savedHighscores == null || saving) return;
+    if (savedHighscores == null || saving || ! isNameGiven()) return;
 
     if (!entrySaved) {
       entrySaved = true;
@@ -120,7 +122,7 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
         currentHighscores.removeLast();
       }
 
-      HallOfFameEntry newEntry = HallOfFameEntry(widget.execResult.questsOk, widget.newEntryFor, AssTraStringUtil.createTimestampAsString(), widget.execResult.durationInMillis, widget.execResult.execConfig.directionMode.name, widget.execResult.questsDone);
+      HallOfFameEntry newEntry = HallOfFameEntry(widget.execResult.questsOk, widget.newEntryFor.trim(),AssTraStringUtil.createTimestampAsString(), widget.execResult.durationInMillis, widget.execResult.execConfig.directionMode.name, widget.execResult.questsDone);
       currentHighscores.add(newEntry);
       // a failure to write it is shown and the page stays; the entry is in the memory already, another OK leaves the page
       saving = true;

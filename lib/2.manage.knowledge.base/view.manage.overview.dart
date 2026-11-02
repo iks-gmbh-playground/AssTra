@@ -36,12 +36,7 @@ class AssTraManageKnowledgeView extends StatefulWidget {
   final List<KnowledgeField> libraryData;
   final TextStyle textStyle =  const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black);
 
-  DropdownButton<String> dropdown = DropdownButton<String>(items: List<DropdownMenuItem<String>>.empty(), onChanged: (value) {});
-  KnowledgeBaseManagementAction selectedAction = KnowledgeBaseManagementAction.fromDisplayValue(appRuntimeData.lastValueSetting.getLastKnowledgeFieldAction());
-  KnowledgeField? selectedKnowledgeField;
-  bool readyToSelectKnowledgeField = false;
-
-  AssTraManageKnowledgeView( {required this.libraryData, super.key});
+  const AssTraManageKnowledgeView( {required this.libraryData, super.key});
 
   @override
   State<AssTraManageKnowledgeView> createState() => _AssTraManageKnowledgeViewState();
@@ -50,12 +45,24 @@ class AssTraManageKnowledgeView extends StatefulWidget {
 class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
   _AssTraManageKnowledgeViewState();
 
+  // The page widget is created once when the app starts and shown again and again: what was chosen here belongs to
+  // this visit, so every visit starts with the choice of the action, the last one preselected.
+  late KnowledgeBaseManagementAction selectedAction;
+  KnowledgeField? selectedKnowledgeField;
+  bool readyToSelectKnowledgeField = false;
+
+  @override
+  void initState() {
+    super.initState();
+    selectedAction = KnowledgeBaseManagementAction.fromDisplayValue(appRuntimeData.lastValueSetting.getLastKnowledgeFieldAction());
+  }
+
   @override
   Widget build(BuildContext context) {
 
-    if (widget.readyToSelectKnowledgeField) {
+    if (readyToSelectKnowledgeField) {
 
-      if (widget.selectedAction == KnowledgeBaseManagementAction.export) {
+      if (selectedAction == KnowledgeBaseManagementAction.export) {
         return Scaffold(
                 appBar: AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textExportSubtitle,
                                      withFlowControlIcon: true, backFunction: getBackFunction()),
@@ -65,7 +72,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
       }
 
 
-      if (widget.selectedAction == KnowledgeBaseManagementAction.delete) {
+      if (selectedAction == KnowledgeBaseManagementAction.delete) {
         return Scaffold(
                 appBar: AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textDeleteSubtitle,
                                      withFlowControlIcon: true, backFunction: getBackFunction()),
@@ -74,7 +81,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
         );
       }
 
-      if (widget.selectedAction == KnowledgeBaseManagementAction.viewModify) {
+      if (selectedAction == KnowledgeBaseManagementAction.viewModify) {
         return Scaffold(
                 appBar: AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textViewModifySubtitle,
                                      withFlowControlIcon: true, backFunction: getBackFunction()),
@@ -84,17 +91,18 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
       }
     }
 
-    widget.dropdown = DropdownButton<String>(
-      //style: widget.textStyle,
-      value: widget.selectedAction.displayValue,
+    // default / overview / action selection
+    return createActionSelectScaffold();
+  }
+
+  Widget createActionDropdown() {
+    return DropdownButton<String>(
+      value: selectedAction.displayValue,
       isExpanded: true,
       items: getKnowledgeFieldActionsAsDropdownItems(widget.textStyle),
       onChanged: (value) {onActionChangedPressed(context, value!);},
       dropdownColor: Theme.of(context).colorScheme.secondary,
     );
-
-    // default / overview / action selection
-    return createActionSelectScaffold();
   }
 
   List<DropdownMenuItem<String>> getKnowledgeFieldActionsAsDropdownItems(TextStyle textStyle) {
@@ -116,7 +124,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
                     height: 50,
                     decoration: BoxDecoration(color: Theme.of(context).colorScheme.tertiary),
                     alignment: Alignment.topCenter,
-                    child: widget.dropdown
+                    child: createActionDropdown()
                 ),
                 const SizedBox(height: 40),
                 Align(
@@ -134,38 +142,38 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
 
   VoidCallback getBackFunction() {
     return () {
-      widget.selectedKnowledgeField = null;
-      widget.readyToSelectKnowledgeField = false;
+      selectedKnowledgeField = null;
+      readyToSelectKnowledgeField = false;
       setState(() {});
     };
   }
 
   void onActionChangedPressed(BuildContext context, Object value) {
-    widget.selectedAction = KnowledgeBaseManagementAction.fromDisplayValue(value.toString());
+    selectedAction = KnowledgeBaseManagementAction.fromDisplayValue(value.toString());
     setState(() {});
-    appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction(widget.selectedAction.displayValue);
+    appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction(selectedAction.displayValue);
     AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveLastValueSetting(appRuntimeData.lastValueSetting));
   }
 
   void onKnowledgeFieldSelected(BuildContext context, KnowledgeField value) {
-    widget.selectedKnowledgeField = value;
+    selectedKnowledgeField = value;
     onPressOk(context);
   }
 
   void onPressOk(BuildContext context) {
-    if (widget.selectedAction == KnowledgeBaseManagementAction.import) {
+    if (selectedAction == KnowledgeBaseManagementAction.import) {
       doImport(context);
     } else {
-      if (widget.readyToSelectKnowledgeField) {
-        if (widget.selectedAction == KnowledgeBaseManagementAction.export) {
-          if (widget.selectedKnowledgeField != null) doExport(context, widget.selectedKnowledgeField);
-        } else if (widget.selectedAction == KnowledgeBaseManagementAction.delete) {
-          if (widget.selectedKnowledgeField != null) doDelete(context, widget.selectedKnowledgeField);
-        } else if (widget.selectedAction == KnowledgeBaseManagementAction.viewModify) {
-          if (widget.selectedKnowledgeField != null) doView(context, widget.selectedKnowledgeField);
+      if (readyToSelectKnowledgeField) {
+        if (selectedAction == KnowledgeBaseManagementAction.export) {
+          if (selectedKnowledgeField != null) doExport(context, selectedKnowledgeField);
+        } else if (selectedAction == KnowledgeBaseManagementAction.delete) {
+          if (selectedKnowledgeField != null) doDelete(context, selectedKnowledgeField);
+        } else if (selectedAction == KnowledgeBaseManagementAction.viewModify) {
+          if (selectedKnowledgeField != null) doView(context, selectedKnowledgeField);
         }
       } else {
-        widget.readyToSelectKnowledgeField = true;
+        readyToSelectKnowledgeField = true;
       }
     }
     setState(() {});

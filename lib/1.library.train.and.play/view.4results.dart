@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:asstra/app.runtime.dart';
 import 'package:asstra/common/widgets/app_main_page.dart';
 
-import '../2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import '../4.view.hall.of.fame/do.halloffame.dart';
 import '../4.view.hall.of.fame/view.halloffame.dart';
 import '../common/widgets/asstra_app_bar.dart';
@@ -49,26 +48,8 @@ class AssTraExecResultView extends StatelessWidget {
   bool isDoneWithTraining(ExecResult execResult) {
     if (execResult.execConfig.startMode == StartMode.playing) return false;
     if (execResult.recentErrorsMode) return false; // learned state is not persisted for recent errors
-    KnowledgeField trainedKnowledgeField = execResult.knowledgeFields.elementAt(0);
-    List<String>? learnedForwards = appRuntimeData.associationsLearned.forwardsLearned[trainedKnowledgeField.id];
-    learnedForwards ??= List.empty();
-    List<String>? learnedBackwards = appRuntimeData.associationsLearned.backwardsLearned[trainedKnowledgeField.id];
-    learnedBackwards ??= List.empty();
-    if (execResult.execConfig.directionMode == DirectionMode.forwards) {
-      return learnedForwards.length == trainedKnowledgeField.keyValuePairs.length;
-    }
-
-    if (execResult.execConfig.directionMode == DirectionMode.backwards) {
-      return learnedBackwards.length == trainedKnowledgeField.keyValuePairs.length;
-    }
-
-    List<String> learnedMixed = List.empty(growable: true);
-    for (var e in learnedForwards) {
-      learnedMixed.add(e);
-    }
-    learnedBackwards.where((e) => !learnedMixed.contains(e)).forEach((e) => learnedMixed.add(e));
-
-    return learnedMixed.length == trainedKnowledgeField.keyValuePairs.length;
+    // the same rule the training uses to find nothing left to ask
+    return appRuntimeData.isLearnedCompletely(execResult.knowledgeFields.elementAt(0), execResult.execConfig.directionMode);
   }
 
   Widget getInternalTrainingDoneScaffold(BuildContext context, ExecResult execResult) {
@@ -229,11 +210,14 @@ class AssTraExecResultView extends StatelessWidget {
 
   Future<void> removeOldErrors(BuildContext context) async {
     var removable = execResult.removableRecentErrors;
-    for (var fieldId in removable.map((association) => association.knowledgeFieldId).toSet()) {
-      await appRuntimeData.removeRecentErrorIds(fieldId,
-          removable.where((association) => association.knowledgeFieldId == fieldId).map((association) => association.id).toList());
-    }
-    if (context.mounted) onPressOK(context);
+    // a failure is shown and the page stays: the errors would come back at the next start
+    bool removed = await AssTraDialogUtil.saveOrShowProblem(context, () async {
+      for (var fieldId in removable.map((association) => association.knowledgeFieldId).toSet()) {
+        await appRuntimeData.removeRecentErrorIds(fieldId,
+            removable.where((association) => association.knowledgeFieldId == fieldId).map((association) => association.id).toList());
+      }
+    });
+    if (removed && context.mounted) onPressOK(context);
   }
 
   String buildModeString(ExecResult execResult) {

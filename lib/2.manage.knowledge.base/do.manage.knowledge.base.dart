@@ -213,6 +213,17 @@ class KnowledgeField {
     return oneWayArrow;
   }
 
+  /// the directions asked for the chosen [mode]: both for mixed, a one way field has forwards only
+  /// (false: forwards, true: backwards, as in the recent errors)
+  List<bool> directionsFor(DirectionMode mode) {
+    if (type == KnowledgeFieldType.oneWay.name) return const [false];
+    return switch (mode) {
+      DirectionMode.forwards => const [false],
+      DirectionMode.backwards => const [true],
+      DirectionMode.mixed => const [false, true],
+    };
+  }
+
   ValidationResult validate()
   {
     if (importError != null || invalidLineNumbers.isNotEmpty) {

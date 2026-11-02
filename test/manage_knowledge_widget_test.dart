@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import 'package:asstra/2.manage.knowledge.base/text.manage.knowledge.base.dart';
 import 'package:asstra/2.manage.knowledge.base/view.importKnowledgeField.dart';
+import 'package:asstra/2.manage.knowledge.base/view.manage.overview.dart';
 import 'package:asstra/2.manage.knowledge.base/view.viewKnowledgeField.dart';
 import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
 import 'package:asstra/4.view.hall.of.fame/do.halloffame.dart';
@@ -334,6 +335,30 @@ void main() {
       expect(appRuntimeData.associationsLearned.forwardsLearned[known.id], ['Peru']);
     });
   });
+  group('overview of the knowledge management', () {
+    testWidgets('every visit starts with the choice of the action, the last action preselected', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction(KnowledgeBaseManagementAction.delete.displayValue);
+      // the page widget is made once when the app starts and shown again and again
+      var page = AssTraManageKnowledgeView(libraryData: appRuntimeData.knowledgeFields);
+      final okButton = find.widgetWithText(ElevatedButton, textMainOkButtonText);
+
+      await pumpView(tester, page);
+      expect(find.text(textDeleteSelection), findsNothing);
+      await tester.tap(okButton);
+      await tester.pump();
+      expect(find.text(textDeleteSelection), findsOneWidget); // the list of knowledge fields to delete
+
+      await pumpView(tester, const SizedBox()); // left through the main menu
+      await pumpView(tester, page);
+
+      expect(find.text(textDeleteSelection), findsNothing);
+      expect(okButton, findsOneWidget);
+      expect(find.text(KnowledgeBaseManagementAction.delete.displayValue), findsOneWidget); // still preselected
+    });
+  });
+
   group('knowledge field view', () {
     testWidgets('the type button switches the type of the knowledge field', (tester) async {
       var field = fieldWithAmbiguousValues('');
@@ -507,6 +532,90 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(field.keyValuePairs.keys.toList(), ['Brasilien', 'Chile', 'Island', 'China', 'Japan']);
       expect(appRuntimeData.associationsLearned.forwardsLearned[field.id] ?? [], isNot(contains('Peru')));
+    });
+
+    testWidgets('changing the value of an association forgets its learned state and recent errors, the others keep theirs', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      appRuntimeData.associationsLearned.forwardsLearned[field.id] = ['Peru', 'Island'];
+      appRuntimeData.associationsLearned.backwardsLearned[field.id] = ['Peru', 'China'];
+      appRuntimeData.recentErrors[field.id] = [(key: 'Peru', reversed: false), (key: 'Island', reversed: true)];
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.tap(find.text('Peru'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextFormField).at(1), 'Afrika');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textMainOkButtonText));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(field.keyValuePairs['Peru'], 'Afrika');
+      expect(appRuntimeData.associationsLearned.forwardsLearned[field.id], ['Island']);
+      expect(appRuntimeData.associationsLearned.backwardsLearned[field.id], ['China']);
+      expect(appRuntimeData.recentErrors[field.id], [(key: 'Island', reversed: true)]);
+    });
+
+    testWidgets('changing only the key keeps nothing of the old key, saving the same value again keeps everything', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      appRuntimeData.associationsLearned.forwardsLearned[field.id] = ['Peru', 'Island'];
+      appRuntimeData.recentErrors[field.id] = [(key: 'Peru', reversed: false), (key: 'Island', reversed: false)];
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.tap(find.text('Island'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textMainOkButtonText)); // nothing changed
+      await tester.pump();
+      expect(appRuntimeData.associationsLearned.forwardsLearned[field.id], ['Peru', 'Island']);
+
+      await tester.tap(find.text('Peru'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextFormField).at(0), 'Chile');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textMainOkButtonText));
+      await tester.pump();
+
+      expect(appRuntimeData.associationsLearned.forwardsLearned[field.id], ['Island']);
+      expect(appRuntimeData.recentErrors[field.id], [(key: 'Island', reversed: false)]);
+    });
+
+    testWidgets('overwriting an association with another value forgets what was learned of it', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      appRuntimeData.associationsLearned.forwardsLearned[field.id] = ['Peru', 'Island'];
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.tap(find.byIcon(addIcon));
+      await tester.pump();
+      await tester.enterText(find.byType(TextFormField).at(0), 'Peru');
+      await tester.enterText(find.byType(TextFormField).at(1), 'Afrika');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textMainOkButtonText));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Yes, do it!'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(field.keyValuePairs['Peru'], 'Afrika');
+      expect(appRuntimeData.associationsLearned.forwardsLearned[field.id], ['Island']);
+    });
+
+    testWidgets('deleting an association forgets its recent errors as well', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      appRuntimeData.recentErrors[field.id] = [(key: 'Japan', reversed: false), (key: 'China', reversed: true)];
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.enterText(find.byType(TextFormField).first, 'Japan');
+      await tester.pump();
+      await tester.tap(find.byIcon(deleteIcon));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Yes, do it!'));
+      await tester.pumpAndSettle();
+
+      expect(field.keyValuePairs.containsKey('Japan'), isFalse);
+      expect(appRuntimeData.recentErrors[field.id], [(key: 'China', reversed: true)]);
     });
 
     testWidgets('cancel leaves the edit page without a change', (tester) async {

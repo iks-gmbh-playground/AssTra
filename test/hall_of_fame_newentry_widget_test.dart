@@ -82,6 +82,43 @@ void main() {
     expect(appRuntimeData.appHallOfFameData[field.id], hasLength(1));
   });
 
+  group('the name of the entry', () {
+    ElevatedButton okButtonWidget(WidgetTester tester) => tester.widget<ElevatedButton>(okButton);
+
+    testWidgets('without a name "OK" is disabled and saves nothing', (tester) async {
+      var field = prepareRuntime();
+      await pumpNewEntry(tester, field);
+      expect(okButtonWidget(tester).onPressed, isNotNull); // preset name
+
+      for (var empty in ['', '   ']) {
+        await tester.enterText(find.byType(TextFormField), empty);
+        await tester.pump();
+        expect(okButtonWidget(tester).onPressed, isNull, reason: 'name "$empty"');
+        await tester.tap(okButton, warnIfMissed: false);
+        await tester.pump();
+        expect(appRuntimeData.appHallOfFameData[field.id], isEmpty);
+        expect(find.byType(AssTraHallOfFameHighScoreView), findsNothing);
+      }
+
+      await tester.enterText(find.byType(TextFormField), 'Anna');
+      await tester.pump();
+      expect(okButtonWidget(tester).onPressed, isNotNull);
+    });
+
+    testWidgets('the spaces around the name are not saved', (tester) async {
+      var field = prepareRuntime();
+      await pumpNewEntry(tester, field);
+      await tester.enterText(find.byType(TextFormField), '  Anna ');
+      await tester.pump();
+
+      await tester.tap(okButton);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(appRuntimeData.appHallOfFameData[field.id]!.map((entry) => entry.name), ['Anna']);
+    });
+  });
+
   group('a full hall of fame', () {
     /// ten entries, all without error: the one with more quests is better, so P10 is the best and P1 the worst;
     /// the new entry ('Me', 5 of 5) is in the middle

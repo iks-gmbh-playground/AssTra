@@ -1,7 +1,7 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:asstra/common/asstra.constants.dart';
+import 'package:asstra/common/utils/asstra.util.errors.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 
 import '../2.manage.knowledge.base/do.manage.knowledge.base.dart';
@@ -107,23 +107,14 @@ class ExecutionSession {
   List<bool> getDirectionsToLearn() => getDirectionsOf(knowledgeFields.elementAt(0));
 
   /// the directions asked in the field: both for mixed (a one way field has forwards only)
-  List<bool> getDirectionsOf(KnowledgeField knowledgeField) {
-    if (knowledgeField.type == KnowledgeFieldType.oneWay.name) return const [false];
-    return switch (execConfig.directionMode) {
-      DirectionMode.forwards => const [false],
-      DirectionMode.backwards => const [true],
-      DirectionMode.mixed => const [false, true],
-    };
-  }
+  List<bool> getDirectionsOf(KnowledgeField knowledgeField) => knowledgeField.directionsFor(execConfig.directionMode);
 
   /// learned in this execution or saved before; recent errors ignore the saved state,
   /// there a direction without a recent error for the key has nothing to learn
   bool isLearnedInDirection(String knowledgeFieldId, String key, bool reversed) {
     if ((reversed ? learnedBackwardsThisSession : learnedForwardsThisSession).contains(key)) return true;
     if (recentErrorsMode) return ! runtime.hasRecentError(knowledgeFieldId, key, reversed);
-    var saved = reversed ? runtime.associationsLearned.backwardsLearned[knowledgeFieldId]
-                         : runtime.associationsLearned.forwardsLearned[knowledgeFieldId];
-    return saved?.contains(key) ?? false;
+    return runtime.isSavedAsLearned(knowledgeFieldId, key, reversed);
   }
 
   bool isLearnedInAllDirections(String knowledgeFieldId, String key) =>
@@ -397,7 +388,7 @@ class ExecutionSession {
       if (wrongAssociationsThisSession.any((e) => e.knowledgeFieldId == fieldId && e.id == (key: key, reversed: reversed))) continue;
       String value = runtime.getKnowledgeField(fieldId).keyValuePairs[key]!;
       wrongAssociationsThisSession.add(WrongAssociation(fieldId, key, value, reversed: reversed));
-      if (! recentErrorsMode) unawaited(runtime.addRecentError(fieldId, key, reversed));
+      if (! recentErrorsMode) AssTraErrorReporter.inBackground(runtime.addRecentError(fieldId, key, reversed));
     }
   }
 
@@ -406,7 +397,7 @@ class ExecutionSession {
   void removeResolvedRecentErrors() {
     if (recentErrorsMode) return;
     bool reversed = questData.directionReversed;
-    unawaited(runtime.removeRecentErrorIds(questData.knowledgeFieldId,
+    AssTraErrorReporter.inBackground(runtime.removeRecentErrorIds(questData.knowledgeFieldId,
         questData.associationKeys.map((key) => (key: key, reversed: reversed)).toList()));
   }
 
@@ -420,7 +411,7 @@ class ExecutionSession {
 
   void saveEndlessQuizResult(bool answerOk) {
     EndlessQuizProperties quizData = EndlessQuiz.updatedEndlessQuizData(runtime.endlessQuizData, answerOk);
-    unawaited(runtime.saveEndlessQuizData(quizData));
+    AssTraErrorReporter.inBackground(runtime.saveEndlessQuizData(quizData));
   }
 
   void storeTrainingResult(bool answerOk) {
@@ -463,7 +454,7 @@ class ExecutionSession {
     learnedAssociationKeysThisSession.add(key);
     (reversed ? learnedBackwardsThisSession : learnedForwardsThisSession).add(key);
     if (! recentErrorsMode) {
-      unawaited(runtime.saveAssociationsLearned(questData.knowledgeFieldId, reversed, key));
+      AssTraErrorReporter.inBackground(runtime.saveAssociationsLearned(questData.knowledgeFieldId, reversed, key));
     }
     keysNumberCorrectlyAnsweredInSequence.remove(key);
     var knowledgeFieldId = questData.knowledgeFieldId;

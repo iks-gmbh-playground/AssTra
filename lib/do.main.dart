@@ -51,6 +51,20 @@ class AssTraRuntimeData {
     return knowledgeFields.firstWhere((field) => field.id == knowledgeFieldId);
   }
 
+  /// whether the association is saved as learned in the direction (false: forwards, true: backwards)
+  bool isSavedAsLearned(String knowledgeFieldId, String key, bool reversed) {
+    var saved = reversed ? associationsLearned.backwardsLearned[knowledgeFieldId]
+                         : associationsLearned.forwardsLearned[knowledgeFieldId];
+    return saved?.contains(key) ?? false;
+  }
+
+  /// The one rule for "done with training": every association is saved as learned in every direction the
+  /// [mode] asks for (a one way field in forwards direction only), see [KnowledgeField.directionsFor].
+  bool isLearnedCompletely(KnowledgeField knowledgeField, DirectionMode mode) {
+    return knowledgeField.directionsFor(mode).every((reversed) =>
+        knowledgeField.keyValuePairs.keys.every((key) => isSavedAsLearned(knowledgeField.id, key, reversed)));
+  }
+
   /// the knowledge field known by the same area and names, null if there is none
   KnowledgeField? findKnowledgeFieldLike(KnowledgeField other) {
     return knowledgeFields.where((field) => field.hasSameNameAs(other)).firstOrNull;
@@ -88,15 +102,35 @@ class AssTraRuntimeData {
                                      imported.questionTemplateForward, imported.questionTemplateBackwards,
                                      id: knowledgeFieldId, keyValuePairs: imported.keyValuePairs);
     knowledgeFields[index] = replacement;
-    bool unchanged(String key) => replacement.keyValuePairs[key] == old.keyValuePairs[key];
+    await saveKnowledgeFieldAfterChange(replacement, old.keyValuePairs);
+  }
 
-    associationsLearned.forwardsLearned[knowledgeFieldId]?.retainWhere(unchanged);
-    associationsLearned.backwardsLearned[knowledgeFieldId]?.retainWhere(unchanged);
-    var staleErrors = (recentErrors[knowledgeFieldId] ?? const <RecentErrorId>[]).where((error) => ! unchanged(error.key)).toList();
+  /// The keys whose association is gone, is new or has another value now.
+  static Set<String> changedKeys(Map<String, String> before, Map<String, String> after) {
+    return {...before.keys, ...after.keys}.where((key) => before[key] != after[key]).toSet();
+  }
 
-    await updateKnowledgeField(replacement);
-    await saveLearnedOf(knowledgeFieldId);
-    if (staleErrors.isNotEmpty) await removeRecentErrorIds(knowledgeFieldId, staleErrors);
+  /// The one rule for every change of the associations of a knowledge field (import, edit, overwrite, delete):
+  /// what refers to an association which is gone or has another value now is dropped, the learned state of both
+  /// directions and its recent errors; everything else stays. The memory changes at once, the returned future
+  /// completes when everything is written.
+  /// [before]: the associations before the change, [knowledgeField] holds them after it.
+  Future<void> saveKnowledgeFieldAfterChange(KnowledgeField knowledgeField, Map<String, String> before) async {
+    var id = knowledgeField.id;
+    var changed = changedKeys(before, knowledgeField.keyValuePairs);
+    var forwards = associationsLearned.forwardsLearned[id];
+    var backwards = associationsLearned.backwardsLearned[id];
+    bool learnedChanged = (forwards?.any(changed.contains) ?? false) || (backwards?.any(changed.contains) ?? false);
+    forwards?.removeWhere(changed.contains);
+    backwards?.removeWhere(changed.contains);
+    var staleErrors = (recentErrors[id] ?? const <RecentErrorId>[]).where((error) => changed.contains(error.key)).toList();
+
+    // all three are started before any is awaited: each changes its part of the memory at once, the boxes are independent
+    await Future.wait([
+      updateKnowledgeField(knowledgeField),
+      if (learnedChanged) saveLearnedOf(id),
+      if (staleErrors.isNotEmpty) removeRecentErrorIds(id, staleErrors),
+    ]);
   }
 
   Future<void> saveConfig(AssTraConfig appConfigData) async {
