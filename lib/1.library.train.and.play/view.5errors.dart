@@ -13,7 +13,7 @@ class AssTraErrorListView extends StatelessWidget {
   static const style = TextStyle(fontSize: 20);
   static const rowHeight = 50.0;
   static const bkColor1 = Colors.white;
-  static const bkColor2 = Color.fromRGBO(222, 222, 222, 100);
+  static const bkColor2 = Color.fromRGBO(222, 222, 222, 1);
 
   final List<WrongAssociation> wrongAssociations;
   /// null: "Your Errors (<number of errors>)"
@@ -39,7 +39,7 @@ class AssTraErrorListView extends StatelessWidget {
                         var association = wrongAssociations[index];
                         return InkWell(
                             onTap: () => AssTraDialogUtil.showAssociationBrowserBox(context, toEntries(), index),
-                            splashColor: const Color.fromRGBO(0, 255, 0, 100),
+                            splashColor: const Color.fromRGBO(0, 255, 0, 1),
                             child: createRow(association.key, association.value, index.isEven ? bkColor1 : bkColor2, style,
                                 direction: association.reversed ? textErrorsDirectionBackwards : textErrorsDirectionForwards));
                       })),

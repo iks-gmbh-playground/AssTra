@@ -78,6 +78,27 @@ class AssTraRuntimeData {
     await removeRecentErrors([knowledgeFieldId]);
   }
 
+  /// An import of a knowledge field which is known already replaces it in place and keeps its id, so everything which
+  /// refers to the id stays: learned state, recent errors, hall of fame and usage order. Only what refers to an
+  /// association which is gone or has another value now is dropped.
+  Future<void> replaceKnowledgeField(String knowledgeFieldId, KnowledgeField imported) async {
+    var index = knowledgeFields.indexWhere((field) => field.id == knowledgeFieldId);
+    var old = knowledgeFields[index];
+    var replacement = KnowledgeField(imported.knowledgeArea, imported.keyName, imported.valueName, imported.type,
+                                     imported.questionTemplateForward, imported.questionTemplateBackwards,
+                                     id: knowledgeFieldId, keyValuePairs: imported.keyValuePairs);
+    knowledgeFields[index] = replacement;
+    bool unchanged(String key) => replacement.keyValuePairs[key] == old.keyValuePairs[key];
+
+    associationsLearned.forwardsLearned[knowledgeFieldId]?.retainWhere(unchanged);
+    associationsLearned.backwardsLearned[knowledgeFieldId]?.retainWhere(unchanged);
+    var staleErrors = (recentErrors[knowledgeFieldId] ?? const <RecentErrorId>[]).where((error) => ! unchanged(error.key)).toList();
+
+    await updateKnowledgeField(replacement);
+    await saveLearnedOf(knowledgeFieldId);
+    if (staleErrors.isNotEmpty) await removeRecentErrorIds(knowledgeFieldId, staleErrors);
+  }
+
   Future<void> saveConfig(AssTraConfig appConfigData) async {
     var box = await Hive.openBox<dynamic>(dbBoxNameProperties);
     await box.put(dbEntryConfig, appConfigData.toString());

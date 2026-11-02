@@ -50,6 +50,14 @@ void main() {
     await tester.pump();
   }
 
+
+  /// The box is written in real time, which the clock of a test does not wait for.
+  Future<void> waitFor(WidgetTester tester, bool Function() done) async {
+    for (var step = 0; step < 300 && ! done(); step++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+  }
   final okButton = find.widgetWithText(ElevatedButton, textMainOkButtonText);
 
   testWidgets('"Back" and another "OK" do not save the result a second time', (tester) async {
@@ -58,6 +66,7 @@ void main() {
 
     await tester.tap(okButton);
     await tester.pump();
+    await waitFor(tester, () => find.byType(AssTraHallOfFameHighScoreView).evaluate().isNotEmpty);
     await tester.pump(const Duration(seconds: 1)); // no settling: the animated text of the list repeats forever
     expect(find.byType(AssTraHallOfFameHighScoreView), findsOneWidget);
     expect(appRuntimeData.appHallOfFameData[field.id], hasLength(1));

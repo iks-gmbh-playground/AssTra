@@ -31,6 +31,10 @@ class KnowledgeField {
   /// import only, not persisted: all lines of the import file, a key with several values and a value with several keys found in it
   final List<MapEntry<String,String>> importedPairs = [];
   String importFileName = '';
+  /// import only: why nothing can be imported from the file (not readable, too large, wrong format), null if it was read
+  String? importError;
+  /// import only: the numbers of the lines of the file which are neither empty, nor a comment, nor an association
+  final List<int> invalidLineNumbers = [];
   MapEntry<String, Set<String>>? ambiguousKeyExample;
   MapEntry<String, Set<String>>? ambiguousValueExample;
 
@@ -57,15 +61,30 @@ class KnowledgeField {
     type = KnowledgeFieldType.oneWay.name;
   }
 
+  /// the result of an import which failed: shows [message] instead of any data
+  KnowledgeField.importFailed(String message) : id = newId(), keyValuePairs = {} {
+    knowledgeArea = '';
+    keyName = '';
+    valueName = '';
+    questionTemplateForward = '';
+    questionTemplateBackwards = '';
+    type = KnowledgeFieldType.oneWay.name;
+    importError = message;
+  }
+
+  /// nothing was read from the import file and nothing went wrong either
+  bool get isEmptyImport => keyValuePairs.isEmpty && importError == null && invalidLineNumbers.isEmpty;
+
   void addKeyValuePair(String key, String value) {
     keyValuePairs.addEntries({key:value}.entries);
   }
 
+  /// an existing pair with the key is replaced: the new value counts
   void addKeyValuePairAsFirst(String key, String value) {
-    Map<String,String> temp = {};
-    temp.addAll(keyValuePairs);
+    Map<String,String> temp = Map.of(keyValuePairs);
+    temp.remove(key);
     keyValuePairs.clear();
-    keyValuePairs.addEntries({key:value}.entries);
+    keyValuePairs[key] = value;
     keyValuePairs.addAll(temp);
   }
 
@@ -73,12 +92,14 @@ class KnowledgeField {
     return keyValuePairs.containsKey(key);
   }
 
-  String getAssociationAsString(int index) {
-    var key = keyValuePairs.keys.toList().elementAt(index);
-    return "$key - ${keyValuePairs[key]!}";
-  }
+  /// how an association is displayed: only for display, a key is never recovered from it (it may contain hyphens itself)
+  String associationAsString(String key) => "$key - ${keyValuePairs[key] ?? ''}";
+
+  /// a byte order mark at the start of a file is no part of its first line
+  static const String byteOrderMark = '﻿';
 
   KnowledgeField.formString(String s) : id = newId(), keyValuePairs = {} {
+    if (s.startsWith(byteOrderMark)) s = s.substring(byteOrderMark.length);
     List<String> lines = AssTraStringUtil.stringToList(s, "\n");
     knowledgeArea = lines.elementAt(0).trim();
     List<String> splitResult = toKeyValuePair(lines.elementAt(1));
@@ -87,13 +108,16 @@ class KnowledgeField {
     questionTemplateForward = lines.elementAt(2).trim();
     questionTemplateBackwards = lines.elementAt(3).trim();
 
-    lines.removeAt(3);
-    lines.removeAt(2);
-    lines.removeAt(1);
-    lines.removeAt(0);
-    for (var line in lines) {
+    const headerLines = 4;
+    for (int i = headerLines; i < lines.length; i++) {
+      String line = lines[i].trim();
+      if (line.isEmpty || line.startsWith(propertySeparator)) continue; // empty lines and comments
       MapEntry<String,String>? pair = addAsKeyValuePair(line);
-      if (pair != null) importedPairs.add(pair);
+      if (pair == null) {
+        invalidLineNumbers.add(i + 1);
+      } else {
+        importedPairs.add(pair);
+      }
     }
     determineAmbiguities();
     type = determineDirectionType();
@@ -191,7 +215,7 @@ class KnowledgeField {
 
   ValidationResult validate()
   {
-    if (keyName == '' && valueName == '' && keyValuePairs.length == 1 ) {
+    if (importError != null || invalidLineNumbers.isNotEmpty) {
       return ValidationResult.inputError;
     }
 
@@ -249,17 +273,15 @@ class KnowledgeField {
     return buffer.toString();
   }
 
-  /// returns the added pair, null if the line contains none
+  /// returns the added pair, null if the line is no association: it needs exactly one separator, a key and a value
   MapEntry<String,String>? addAsKeyValuePair(String line) {
-    if (line.startsWith("#")) return null; // ignore comment lines
     List<String> splitResult = toKeyValuePair(line);
-    if (splitResult.length == 2) {
-      String key = splitResult.elementAt(0).trim();
-      String value = splitResult.elementAt(1).trim();
-      keyValuePairs.addEntries({key:value}.entries);
-      return MapEntry(key, value);
-    }
-    return null;
+    if (splitResult.length != 2) return null;
+    String key = splitResult.elementAt(0).trim();
+    String value = splitResult.elementAt(1).trim();
+    if (! isValidKeyOrValue(key) || ! isValidKeyOrValue(value)) return null;
+    keyValuePairs.addEntries({key:value}.entries);
+    return MapEntry(key, value);
   }
 
   List<String> toKeyValuePair(String line) => line.split(propertySeparator);
@@ -276,22 +298,14 @@ class KnowledgeField {
     return KnowledgeFieldType.twoWay.name;
   }
 
+  /// the keys which start with [searchString]
   List<String> getKeyMatches(String searchString) {
-    List<String> matches = keyValuePairs.keys.where((element) => element.startsWith(searchString)).toList();
-    return matches.map((e) => "$e - ${keyValuePairs[e]!}").toList();
+    return keyValuePairs.keys.where((key) => key.startsWith(searchString)).toList();
   }
 
+  /// the keys whose value starts with [searchString]
   List<String> getValueMatches(String searchString) {
-    List<String> matches = keyValuePairs.keys.where((element) => keyValuePairs[element] != null && keyValuePairs[element]!.startsWith(searchString)).toList();
-    return matches.map((e) => "$e - ${keyValuePairs[e]!}").toList();
-  }
-
-  /// the key of a displayed association "key - value", independent of hyphens in key or value
-  String? keyOfAssociation(String association) {
-    for (var entry in keyValuePairs.entries) {
-      if ("${entry.key} - ${entry.value}" == association) return entry.key;
-    }
-    return null;
+    return keyValuePairs.entries.where((entry) => entry.value.startsWith(searchString)).map((entry) => entry.key).toList();
   }
 
   /// replaces the pair at its position, another pair with newKey is removed
@@ -307,9 +321,8 @@ class KnowledgeField {
     }
   }
 
-  /// [toDelete]: the displayed association "key - value"
-  void deleteKeyValuePair(String toDelete) {
-    keyValuePairs.remove(keyOfAssociation(toDelete) ?? toDelete.split(" - ").first);
+  void deleteKeyValuePair(String key) {
+    keyValuePairs.remove(key);
   }
 
   /// A key or value has to survive the export file: not empty, no separator of key and value, no line break.

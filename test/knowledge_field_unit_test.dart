@@ -19,13 +19,76 @@ void main() {
     expect(ValidationResult.ok, testData1.validate());
   });
 
-  test('the key of a displayed association is found even if it contains hyphens', () {
+  test('searching and deleting work with the keys, hyphens in keys and values do not matter', () {
     KnowledgeField field = KnowledgeField('Area', 'Name', 'Value', KnowledgeFieldType.oneWay.name, '', '');
+    field.put('Guinea', 'Conakry');
+    field.put('Guinea-Bissau', 'Bissau');
     field.put('Jean-Paul', 'a - b');
-    field.put('Anna', 'c');
-    expect(field.keyOfAssociation('Jean-Paul - a - b'), 'Jean-Paul');
-    expect(field.keyOfAssociation('Anna - c'), 'Anna');
-    expect(field.keyOfAssociation('Unknown - c'), isNull);
+    field.put('Jean', 'Paul - a - b');
+    expect(field.getKeyMatches('Guinea'), ['Guinea', 'Guinea-Bissau']);
+    expect(field.getValueMatches('Bis'), ['Guinea-Bissau']);
+    expect(field.getValueMatches('Paul'), ['Jean']);
+    expect(field.associationAsString('Jean-Paul'), 'Jean-Paul - a - b');
+
+    field.deleteKeyValuePair('Guinea-Bissau');
+    expect(field.keyValuePairs.keys, ['Guinea', 'Jean-Paul', 'Jean']);
+    expect(field.keyValuePairs['Guinea'], 'Conakry');
+  });
+
+  test('adding a pair for an existing key replaces its value and puts it first', () {
+    KnowledgeField field = KnowledgeField('Area', 'Name', 'Value', KnowledgeFieldType.oneWay.name, '', '');
+    field.put('a', '1');
+    field.put('b', '2');
+    field.addKeyValuePairAsFirst('b', '20');
+    expect(field.keyValuePairs.keys, ['b', 'a']);
+    expect(field.keyValuePairs['b'], '20');
+  });
+
+  group('import file', () {
+    const header = 'Area\nKey # Value\nQuestion <>\n\n';
+
+    test('a byte order mark is not part of the area name', () {
+      var field = KnowledgeField.formString('﻿${header}a # 1\nb # 2\nc # 3\n');
+      expect(field.knowledgeArea, 'Area');
+      expect(field.keyValuePairs, hasLength(3));
+    });
+
+    test('empty lines and comments are skipped, nothing else is dropped silently', () {
+      var field = KnowledgeField.formString('${header}a # 1\n\n   \n# a comment\nb # 2\nc # 3\n');
+      expect(field.keyValuePairs.keys, ['a', 'b', 'c']);
+      expect(field.invalidLineNumbers, isEmpty);
+      expect(field.validate(), ValidationResult.ok);
+    });
+
+    test('a line with several separators, an empty key or an empty value is invalid and named by its line number', () {
+      var field = KnowledgeField.formString('${header}a # 1\nb # 2 # 3\nc # 3\n  # 4\nd # \ne # 5\n');
+      expect(field.keyValuePairs.keys, ['a', 'c', 'e']);
+      expect(field.invalidLineNumbers, [6, 9]); // "  # 4" is a comment
+      expect(field.validate(), ValidationResult.inputError);
+    });
+
+    test('a failed import is no association and never ok', () {
+      var field = KnowledgeField.importFailed('Cannot access file!');
+      expect(field.importError, 'Cannot access file!');
+      expect(field.isEmptyImport, isFalse);
+      expect(field.validate(), ValidationResult.inputError);
+      expect(KnowledgeField.empty().isEmptyImport, isTrue);
+    });
+
+    test('empty names with exactly one association do not break the validation', () {
+      var field = KnowledgeField.formString('\n # \n\n\nonly # one\n');
+      expect(field.validate(), ValidationResult.tooFewElements);
+    });
+  });
+
+  test('defaults are returned, but never stored: they do not freeze in the saved configuration', () {
+    var config = AssTraConfig.fromString('');
+    expect(config.getNumberOfSubgroupsForMuchKnowledge(), 50);
+    expect(config.getMillisToWaitForNewQuest(), 1000);
+    expect(config.toString(), isEmpty);
+
+    config.setMillisToWaitForNewQuest(500);
+    expect(AssTraConfig.fromString(config.toString()).properties, {AssTraConfig.millisToWaitForNewQuest: '500'});
   });
 
   test('replacing a pair keeps its position and removes another pair with the new key', () {

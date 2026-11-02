@@ -100,7 +100,7 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
                     return Container(
                         height: 50,
                         decoration: BoxDecoration(
-                            color: const Color.fromRGBO(220, 220, 220, 100),
+                            color: const Color.fromRGBO(220, 220, 220, 1),
                             border: Border.all(
                                 color: Colors.purple,
                                 width: 1
@@ -110,7 +110,7 @@ class _AssTraHallOfFameViewState extends State<AssTraHallOfFameView> {
                             onTap: () {
                               onChangedPressed(context, currentDisplayList.elementAt(index));
                             },
-                            splashColor: const Color.fromRGBO(0, 255, 0, 100),
+                            splashColor: const Color.fromRGBO(0, 255, 0, 1),
                             radius: 25,
                             child: Row(
                               mainAxisSize: MainAxisSize.max,

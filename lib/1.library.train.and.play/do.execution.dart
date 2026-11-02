@@ -38,6 +38,8 @@ class ExecutionSession {
   QuestData questData = QuestData('', '', '', List.empty(), '', false);
   int activeSubgroupSize = -1;
   int startTimestamp = -1;
+  /// when the app went to the background, null while it is in the foreground
+  int? pausedAt;
   int questCounter = 0;
   int questOkCounter = 0;
   bool countNewStateCallAsNewQuest = true;
@@ -210,6 +212,19 @@ class ExecutionSession {
                       wrongAssociations: wrongAssociationsThisSession,
                       recentErrorsMode: recentErrorsMode,
                       removableRecentErrors: getRemovableRecentErrors());
+  }
+
+  /// The app went to the background: the time until [resume] is no playing time.
+  void pause() {
+    pausedAt ??= DateTime.now().millisecondsSinceEpoch;
+  }
+
+  /// The app is back: the duration of the execution does not include the time it was away.
+  void resume() {
+    var since = pausedAt;
+    if (since == null) return;
+    startTimestamp += DateTime.now().millisecondsSinceEpoch - since;
+    pausedAt = null;
   }
 
   /// race: one second less to play, returns whether the time is up now

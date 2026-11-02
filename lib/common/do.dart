@@ -15,22 +15,14 @@ abstract class PersistentProperties {
     properties.addEntries({key:value}.entries);
   }
 
+  /// A default is only returned, never stored: what was not set explicitly is not saved, so a changed default of a
+  /// later version reaches the user.
   int getIntValue(String propName, int defaultValue) {
-    String? toReturn = properties[propName];
-    if (toReturn == null) {
-      properties.addEntries({propName:defaultValue.toString()}.entries);
-      toReturn = properties[propName];
-    }
-    return int.tryParse(toReturn!) ?? defaultValue;
+    return int.tryParse(properties[propName] ?? '') ?? defaultValue;
   }
 
   String getStringValue(String propName, String defaultValue) {
-    String? toReturn = properties[propName];
-    if (toReturn == null) {
-      properties.addEntries({propName:defaultValue}.entries);
-      toReturn = properties[propName];
-    }
-    return toReturn!;
+    return properties[propName] ?? defaultValue;
   }
 
   void addFromStringToMap(String inputString, String separator, Map<String,String> map) {

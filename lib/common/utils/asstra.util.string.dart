@@ -158,19 +158,24 @@ class AssTraStringUtil {
 
   static String createTimestampAsString() {
     var now = DateTime.now();
-    var month = now.month.toString().padLeft(2, '0');
-    var day = now.day.toString().padLeft(2, '0');
-    return'$day-$month-${now.year} ${now.hour}:${now.minute}';
+    String twoDigits(int number) => number.toString().padLeft(2, '0');
+    return '${twoDigits(now.day)}-${twoDigits(now.month)}-${now.year} ${twoDigits(now.hour)}:${twoDigits(now.minute)}';
+  }
+
+  /// 1 -> '1st', 2 -> '2nd', 3 -> '3rd', 4 -> '4th', 11 -> '11th', 21 -> '21st'
+  static String ordinal(int number) {
+    int lastTwoDigits = number % 100;
+    String suffix = 'th';
+    if (lastTwoDigits < 11 || lastTwoDigits > 13) {
+      suffix = switch (number % 10) { 1 => 'st', 2 => 'nd', 3 => 'rd', _ => 'th' };
+    }
+    return '$number$suffix';
   }
 
 
   static String mapOfPropertiesToString(Map<String,String> map, String innerPropSeparator, String outerPropSeparator) {
     if (innerPropSeparator == outerPropSeparator) throw Exception("Illegal Arguments: separators must differ");
-    String toReturn = "";
-    map.forEach((key, value) {
-      toReturn += '$key$innerPropSeparator$value$outerPropSeparator';
-    });
-    return toReturn.substring(0, toReturn.length-outerPropSeparator.length);
+    return map.entries.map((entry) => '${entry.key}$innerPropSeparator${entry.value}').join(outerPropSeparator);
   }
 
   static Map<String,String> stringToMapOfProperties(String mapAsString, String innerPropSeparator, String outerPropSeparator) {

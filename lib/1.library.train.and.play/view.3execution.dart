@@ -38,12 +38,13 @@ class AssTraExecutionView extends StatefulWidget {
   State<AssTraExecutionView> createState() => _ExecutionState();
 }
 
-class _ExecutionState extends State<AssTraExecutionView> {
+class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObserver {
   _ExecutionState();
 
   final Set<String> truncatedAnswers = {}; // filled while building the answer buttons
   bool questionTruncated = false; // set while building the headline
   Timer? countdownTimer; // race only
+  bool countdownPaused = false; // the app is in the background, the countdown continues when it is back
   bool resultsShown = false; // the result page is on top of this one
   bool nextQuestPending = false; // the next quest was due while the result page was shown
   Timer? learningSkipLock; // learning only: active while Skip ignores taps, see scheduleNextQuest
@@ -53,13 +54,33 @@ class _ExecutionState extends State<AssTraExecutionView> {
   @override
   void initState() {
     super.initState();
-    if (session.isRace && ! session.timeIsUp) {
-      countdownTimer = Timer.periodic(const Duration(seconds: 1), onCountdownTick);
+    WidgetsBinding.instance.addObserver(this);
+    if (session.isRace && ! session.timeIsUp) startCountdown();
+  }
+
+  void startCountdown() {
+    countdownTimer = Timer.periodic(const Duration(seconds: 1), onCountdownTick);
+  }
+
+  /// Nothing runs while the app is not in the foreground: the countdown stops and the time away is not played time.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      session.resume();
+      if (countdownPaused) startCountdown();
+      countdownPaused = false;
+    } else {
+      session.pause();
+      if (countdownTimer?.isActive ?? false) {
+        countdownTimer!.cancel();
+        countdownPaused = true;
+      }
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     countdownTimer?.cancel();
     learningSkipLock?.cancel();
     super.dispose();
@@ -256,7 +277,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
 
   /// the correct answer is green, a wrong chosen one red: the whole button is filled, a text background would leave thin gaps between the lines
   Color getColorForAnswer(int index) {
-    const neutral = Color.fromRGBO(220, 220, 220, 100);
+    const neutral = Color.fromRGBO(220, 220, 220, 1);
     if (session.questData.actualAnswer == null) return neutral;
 
     String? answerForIndex = session.questData.possibleAnswers.elementAt(index);
@@ -352,7 +373,7 @@ class _ExecutionState extends State<AssTraExecutionView> {
         child: Container(
             padding: const EdgeInsets.all(5),
             decoration: BoxDecoration(
-                color: const Color.fromRGBO(220, 220, 220, 100),
+                color: const Color.fromRGBO(220, 220, 220, 1),
                 border: Border.all(color: Colors.green.shade600, width: 5)),
             height: answerButtonHeight(),
             width: double.infinity,
@@ -393,7 +414,9 @@ class _ExecutionState extends State<AssTraExecutionView> {
       final painter = TextPainter(text: TextSpan(style: defaultStyle, children: [span]),
           textDirection: textDirection, textScaler: textScaler, maxLines: lines)
         ..layout(maxWidth: maxWidth);
-      return !painter.didExceedMaxLines;
+      final fitsInLines = !painter.didExceedMaxLines;
+      painter.dispose();
+      return fitsInLines;
     }
     // up to two lines: same line spacing as the headline, three lines need the tighter spacing to fit the button
     if (fits(TextSpan(text: answer, style: baseStyle), 2)) {
@@ -435,7 +458,9 @@ class _ExecutionState extends State<AssTraExecutionView> {
       final painter = TextPainter(text: TextSpan(style: defaultStyle, children: spans),
           textDirection: textDirection, textScaler: textScaler, maxLines: kMaxQuestionLines)
         ..layout(maxWidth: maxWidth);
-      return !painter.didExceedMaxLines;
+      final fitsInLines = !painter.didExceedMaxLines;
+      painter.dispose();
+      return fitsInLines;
     }
     final fullSpans = AssTraStringUtil.toMarkdownLineSpans(question, kQuestionFontSize);
     if (fits(fullSpans)) {

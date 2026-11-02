@@ -87,16 +87,17 @@ class _AssTraConfigViewState extends State<AssTraConfigView> {
     );
   }
 
-  void onPressSave(IntegerInput millisToWaitInput,
-                   IntegerInput learnLimitInput,
-                   IntegerInput errorRateLimitInput,
-                   IntegerInput answersInQuestInput) {
+  Future<void> onPressSave(IntegerInput millisToWaitInput,
+                           IntegerInput learnLimitInput,
+                           IntegerInput errorRateLimitInput,
+                           IntegerInput answersInQuestInput) async {
     widget.appConfigData.setErrorRateLimitForHighScores(errorRateLimitInput.getValue());
     widget.appConfigData.setNumberOfAnswersInQuest(answersInQuestInput.getValue());
     widget.appConfigData.setMillisToWaitForNewQuest(millisToWaitInput.getValue());
     widget.appConfigData.setNumberOfCorrectAnswersToJudgeLearned(learnLimitInput.getValue());
-    appRuntimeData.saveConfig(widget.appConfigData);
+    // a failure is shown and the page stays
+    if (! await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveConfig(widget.appConfigData))) return;
 
-    appMainPage.goToDefaultPage(context);
+    if (mounted) appMainPage.goToDefaultPage(context);
   }
 }

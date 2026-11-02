@@ -873,6 +873,26 @@ void main() {
       expect(resultView, findsNothing);
     });
 
+    testWidgets('the countdown stands still while the app is in the background and goes on when it is back', (tester) async {
+      var session = await pumpRace(tester, seconds: 10);
+      await tester.pump(const Duration(seconds: 2));
+      expect(session.timerDuration, const Duration(seconds: 8));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 5));
+      expect(session.timerDuration, const Duration(seconds: 8));
+      expect(session.pausedAt, isNotNull);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(seconds: 3));
+      expect(session.timerDuration, const Duration(seconds: 5));
+      expect(session.pausedAt, isNull);
+    });
+
     testWidgets('the results are shown as soon as the time is up, without another answer', (tester) async {
       await pumpRace(tester, seconds: 3);
       await tester.pump(const Duration(seconds: 2));
@@ -955,6 +975,21 @@ void main() {
           EndlessQuizProperties.fromString(""), AssociationsLearned());
       return newSession(knowledgeFields: [field], execConfig: PlayingConfig(DirectionMode.forwards, PlayingMode.race, seconds));
     }
+
+    test('the time away from the app is no duration of the execution', () async {
+      var session = newRace(5);
+      var start = session.startTimestamp;
+      session.pause();
+      session.pause(); // a second step into the background does not move the start of the pause
+      var pausedAt = session.pausedAt!;
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      session.resume();
+      expect(session.pausedAt, isNull);
+      expect(session.startTimestamp - start, greaterThanOrEqualTo(DateTime.now().millisecondsSinceEpoch - pausedAt - 20));
+      expect(session.startTimestamp - start, greaterThanOrEqualTo(50));
+      session.resume(); // not paused: nothing changes
+      expect(session.startTimestamp - start, lessThan(1000));
+    });
 
     test('a race counts down to 0 and then is over', () {
       var session = newRace(2);

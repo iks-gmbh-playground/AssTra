@@ -185,7 +185,8 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
   Future<void> onPressRemoveAllRecentErrors() async {
     bool confirmed = await AssTraDialogUtil.showDecisionBox(context, textLibraryRemoveAllErrorsTitle, textLibraryRemoveAllErrorsQuestion);
     if (! confirmed) return;
-    await appRuntimeData.removeRecentErrors(appRuntimeData.getFieldIdsWithRecentErrors(0));
+    if (! mounted) return;
+    await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.removeRecentErrors(appRuntimeData.getFieldIdsWithRecentErrors(0)));
     // build() leaves the "Recent Errors" view as soon as the area is gone
     if (mounted) setState(() {});
   }
@@ -217,7 +218,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
                 return Container(
                     height: 80,
                     decoration: BoxDecoration(
-                        color: const Color.fromRGBO(220, 220, 220, 100),
+                        color: const Color.fromRGBO(220, 220, 220, 1),
                         border: Border.all(
                             color: Colors.purple,
                             width: 1
@@ -227,7 +228,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
                         onTap: () {
                          onTabKnowledgeArea(widget.knowledgeAreaToDisplay.elementAt(index));
                         },
-                        splashColor: const Color.fromRGBO(0, 255, 0, 100),
+                        splashColor: const Color.fromRGBO(0, 255, 0, 1),
                         radius: 25,
                         child: Column(
                           mainAxisSize: MainAxisSize.max,
@@ -320,7 +321,7 @@ class _AssTraLibraryState extends State<AssTraLibrary> {
     }
     appRuntimeData.lastValueSetting.setLastLibraryFilterMode(widget.libraryListMode.name);
 
-    appRuntimeData.saveLastValueSetting(appRuntimeData.lastValueSetting);
+    AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveLastValueSetting(appRuntimeData.lastValueSetting));
     setState(() {});
   }
 

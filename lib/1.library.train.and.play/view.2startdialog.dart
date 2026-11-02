@@ -491,7 +491,7 @@ class _AssTraStartDialogState extends State<AssTraStartDialog>{
     updateLastUsageOrder();
     appRuntimeData.lastValueSetting.setLastNumberOfSecondsToPlayInRace(secondsInRace.toString());
     appRuntimeData.lastValueSetting.setLastNumberOfQuestsToPlayInMatch(questsInMatch.toString());
-    appRuntimeData.saveLastValueSetting(appRuntimeData.lastValueSetting);
+    AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveLastValueSetting(appRuntimeData.lastValueSetting));
   }
 
 

@@ -1,6 +1,7 @@
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:flutter/material.dart';
 
+import '../../text.main.dart';
 import '../asstra.constants.dart';
 
 enum AnswerChoice { back, select, skip }
@@ -96,6 +97,18 @@ class AssTraDialogUtil {
         onPressed: () => {Navigator.pop(context)},
       )],
     ));
+  }
+
+  /// Runs [save] and waits for it, so an error is not lost: it is logged and shown. Returns whether everything was saved.
+  static Future<bool> saveOrShowProblem(BuildContext context, Future<void> Function() save) async {
+    try {
+      await save();
+      return true;
+    } catch (exception, stackTrace) {
+      debugPrint('Saving failed: $exception\n$stackTrace');
+      if (context.mounted) showProblemBox(context, textSaveFailedTitle, textSaveFailedMessage);
+      return false;
+    }
   }
 
   static Future<bool> showDecisionBox(BuildContext context, String title, String text) async {

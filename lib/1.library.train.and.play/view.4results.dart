@@ -23,7 +23,7 @@ class AssTraExecResultView extends StatelessWidget {
   static const fieldHeight = 50.0;
   static const style = TextStyle(fontSize: 22);
   static const bkColor1 = Colors.white;
-  static const bkColor2 = Color.fromRGBO(222, 222, 222, 100);
+  static const bkColor2 = Color.fromRGBO(222, 222, 222, 1);
 
   final ExecResult execResult;
 

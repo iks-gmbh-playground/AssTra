@@ -2,6 +2,7 @@ import 'package:animated_text_kit/animated_text_kit.dart';
 import 'package:asstra/4.view.hall.of.fame/text.halloffame.dart';
 import 'package:asstra/4.view.hall.of.fame/view.halloffame.highscores.dart';
 import 'package:asstra/common/asstra.constants.dart';
+import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/text.main.dart';
 import 'package:asstra/common/widgets/string_input.dart';
@@ -33,6 +34,8 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
 
   /// This page stays on the navigation stack after "OK", so "Back" and another "OK" must not save the result again.
   bool entrySaved = false;
+  /// the entry is being written: another "OK" meanwhile must not navigate a second time
+  bool saving = false;
 
   @override
   Widget build(BuildContext context) {
@@ -105,10 +108,10 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
     );
   }
 
-  void onPressOK(BuildContext context) {
+  Future<void> onPressOK(BuildContext context) async {
     String hallOfFameKey = getHallOfFameKey();
     List<HallOfFameEntry>? savedHighscores = appRuntimeData.appHallOfFameData[hallOfFameKey];
-    if (savedHighscores == null) return;
+    if (savedHighscores == null || saving) return;
 
     if (!entrySaved) {
       entrySaved = true;
@@ -119,7 +122,11 @@ class _AssTraHallOfFameNewEntryViewState extends State<AssTraHallOfFameNewEntryV
 
       HallOfFameEntry newEntry = HallOfFameEntry(widget.execResult.questsOk, widget.newEntryFor, AssTraStringUtil.createTimestampAsString(), widget.execResult.durationInMillis, widget.execResult.execConfig.directionMode.name, widget.execResult.questsDone);
       currentHighscores.add(newEntry);
-      appRuntimeData.saveHallOfFameHighscoreList(hallOfFameKey, currentHighscores);
+      // a failure to write it is shown and the page stays; the entry is in the memory already, another OK leaves the page
+      saving = true;
+      bool saved = await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveHallOfFameHighscoreList(hallOfFameKey, currentHighscores));
+      saving = false;
+      if (! saved || ! context.mounted) return;
     }
 
     if (widget.navigateToHallOfFame) {

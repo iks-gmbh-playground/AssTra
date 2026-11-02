@@ -13,8 +13,8 @@ import 'do.manage.knowledge.base.dart';
 
 class AssTraViewKnowledgeFieldView extends StatefulWidget {
   final KnowledgeField knowledgeField;
-  final List<String> associationsToDisplayTextFilter = List.empty(growable: true);
-  final List<String> associationsToDisplay = List.empty(growable: true);
+  final List<String> keysToDisplayTextFilter = List.empty(growable: true);
+  final List<String> keysToDisplay = List.empty(growable: true);
   bool isDeleteModeActive = false;
   bool isAddModeActive = false;
   bool isEditModeActive = false;
@@ -26,14 +26,15 @@ class AssTraViewKnowledgeFieldView extends StatefulWidget {
   bool backwardsButtonPressed = false;
 
   AssTraViewKnowledgeFieldView(this.knowledgeField, {super.key}) {
-    initAssociationsToDisplay();
+    initKeysToDisplay();
   }
 
-  void initAssociationsToDisplay() {
-    for (int i = 0; i < knowledgeField.keyValuePairs.length; i++) {
-      associationsToDisplay.add(knowledgeField.getAssociationAsString(i));
-      associationsToDisplayTextFilter.add(knowledgeField.getAssociationAsString(i));
-    }
+  /// all associations, no text filter: the lists hold keys, which identify an association (the displayed text does not)
+  void initKeysToDisplay() {
+    keysToDisplay.clear();
+    keysToDisplayTextFilter.clear();
+    keysToDisplay.addAll(knowledgeField.keyValuePairs.keys);
+    keysToDisplayTextFilter.addAll(knowledgeField.keyValuePairs.keys);
   }
 
   @override
@@ -131,21 +132,21 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
                   ],))),
               const SizedBox(height: 20),
               Expanded(child: ListView.builder(
-                  itemCount: widget.associationsToDisplay.length,
+                  itemCount: widget.keysToDisplay.length,
                   itemBuilder: (BuildContext context, int index) {
-                    String association = widget.associationsToDisplay.elementAt(index);
+                    String key = widget.keysToDisplay.elementAt(index);
                     return InkWell(
-                        onTap: () => onEditPressed(association),
+                        onTap: () => onEditPressed(key),
                         child: Container(
                             height: 50,
                             decoration: BoxDecoration(
-                                color: const Color.fromRGBO(220, 220, 220, 100),
+                                color: const Color.fromRGBO(220, 220, 220, 1),
                                 border: Border.all(
                                     color: Colors.purple,
                                     width: 1
                                 )
                             ),
-                            child: createListRowCenter(association)
+                            child: createListRowCenter(key)
                         ));
                   }
               )),
@@ -176,17 +177,17 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
 
   void filterForwardsBackwards() {
     List<String> toRemove = List.empty(growable: true);
-    widget.associationsToDisplay.clear();
-    for (var element in widget.associationsToDisplayTextFilter) {widget.associationsToDisplay.add(element);}
+    widget.keysToDisplay.clear();
+    for (var element in widget.keysToDisplayTextFilter) {widget.keysToDisplay.add(element);}
     List<String>? forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.id];
     List<String>? backwardsLearned = appRuntimeData.associationsLearned.backwardsLearned[widget.knowledgeField.id];
 
     if (widget.forwardsButtonPressed && !widget.backwardsButtonPressed) {
-        filterElementsToDisplay(widget.associationsToDisplay, forwardsLearned, toRemove);
+        filterElementsToDisplay(widget.keysToDisplay, forwardsLearned, toRemove);
     }
 
     if ( ! widget.forwardsButtonPressed && widget.backwardsButtonPressed) {
-      filterElementsToDisplay(widget.associationsToDisplay, backwardsLearned, toRemove);
+      filterElementsToDisplay(widget.keysToDisplay, backwardsLearned, toRemove);
     }
 
     if (widget.forwardsButtonPressed && widget.backwardsButtonPressed) {
@@ -196,10 +197,10 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
         backwardsLearned.where((element) => ! learned.contains(element))
                         .forEach((element) {learned.add(element);});
       }
-      filterElementsToDisplay(widget.associationsToDisplay, learned, toRemove);
+      filterElementsToDisplay(widget.keysToDisplay, learned, toRemove);
     }
 
-    for (var element in toRemove) {widget.associationsToDisplay.remove(element);}
+    for (var element in toRemove) {widget.keysToDisplay.remove(element);}
     setState(() {});
   }
 
@@ -212,34 +213,30 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     if (filterCriteria == null) {
       for (var e in displayCandidates) {toRemove.add(e);}
     } else {
-      for (var element in displayCandidates) {
-        String key = keyFromAssociation(element);
-        if (! filterCriteria.contains(key) && ! toRemove.contains(element)) {
-          toRemove.add(element);
+      for (var key in displayCandidates) {
+        if (! filterCriteria.contains(key) && ! toRemove.contains(key)) {
+          toRemove.add(key);
         }
       }
     }
   }
 
-  String keyFromAssociation(String element) => element.split("-")[0].trim();
-
   void applyTextFilter(String text, BuildContext context) {
-    widget.associationsToDisplay.clear();
-    widget.associationsToDisplayTextFilter.clear();
-
     if (text.isEmpty) {
-      widget.initAssociationsToDisplay();
+      widget.initKeysToDisplay();
       widget.isDeleteModeActive = false;
     } else {
+      widget.keysToDisplay.clear();
+      widget.keysToDisplayTextFilter.clear();
       var splitResult = text.split(" - ");
       var keyMatches = widget.knowledgeField.getKeyMatches(splitResult.elementAt(0));
       var valueMatches = widget.knowledgeField.getValueMatches(splitResult.elementAt(0));
-      widget.associationsToDisplay.addAll(keyMatches);
-      valueMatches.where((element) => ! widget.associationsToDisplay.contains(element))
-                  .forEach((element) { widget.associationsToDisplay.add(element); });
-      widget.isDeleteModeActive = widget.associationsToDisplay.length == 1;
+      widget.keysToDisplay.addAll(keyMatches);
+      valueMatches.where((element) => ! widget.keysToDisplay.contains(element))
+                  .forEach((element) { widget.keysToDisplay.add(element); });
+      widget.isDeleteModeActive = widget.keysToDisplay.length == 1;
 
-      for (var element in widget.associationsToDisplay) { widget.associationsToDisplayTextFilter.add(element);}
+      for (var element in widget.keysToDisplay) { widget.keysToDisplayTextFilter.add(element);}
     }
 
     filterForwardsBackwards();
@@ -253,105 +250,100 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
     setState(() {});
   }
 
-  void onDeletePressed(BuildContext context) {
-    String toDelete = widget.associationsToDisplay.elementAt(0);
-    String keyOfToDelete = widget.knowledgeField.keyOfAssociation(toDelete) ?? toDelete.split(" - ").first;
+  Future<void> onDeletePressed(BuildContext context) async {
+    if (widget.keysToDisplay.isEmpty) return;
+    String keyOfToDelete = widget.keysToDisplay.first;
     if (! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterChange(keyOfToDelete, null))) {
       AssTraDialogUtil.showProblemBox(context, textDeleteProblemDialogTitle, textDeleteProblemDialogMessage);
       return;
     }
-    AssTraDialogUtil.showDecisionBox(context, textDeleteQuestionDialogTitle, 'Association: *$toDelete*')
-                    .then((ok) {
-                      if (ok) {
-                        widget.knowledgeField.deleteKeyValuePair(widget.associationsToDisplay.elementAt(0));
-                        appRuntimeData.updateKnowledgeField(widget.knowledgeField);
-                        appRuntimeData.deleteAssociationLearned(widget.knowledgeField.id, keyOfToDelete);
-                        widget.associationsToDisplay.remove(toDelete);
-                        setState(() {});
-                      }
-                    });
+    bool ok = await AssTraDialogUtil.showDecisionBox(context, textDeleteQuestionDialogTitle,
+                                                     'Association: *${widget.knowledgeField.associationAsString(keyOfToDelete)}*');
+    if (! ok || ! context.mounted) return;
+    widget.knowledgeField.deleteKeyValuePair(keyOfToDelete);
+    widget.keysToDisplay.remove(keyOfToDelete);
+    widget.keysToDisplayTextFilter.remove(keyOfToDelete);
+    widget.isDeleteModeActive = false; // nothing or no single association is displayed anymore
+    setState(() {});
+    // both boxes are written at the same time, the learned state in the memory changes at once
+    await AssTraDialogUtil.saveOrShowProblem(context, () => Future.wait([
+      appRuntimeData.updateKnowledgeField(widget.knowledgeField),
+      appRuntimeData.deleteAssociationLearned(widget.knowledgeField.id, keyOfToDelete),
+    ]));
   }
 
-  void onEditPressed(String association) {
-    String? key = widget.knowledgeField.keyOfAssociation(association);
-    if (key == null) return;
+  void onEditPressed(String key) {
     widget.editedOldKey = key;
     widget.enteredKey = key;
-    widget.enteredValue = widget.knowledgeField.keyValuePairs[key]!;
+    widget.enteredValue = widget.knowledgeField.keyValuePairs[key] ?? '';
     widget.isOkAllowed = ! isInputInvalid();
     widget.isEditModeActive = true;
     setState(() {});
   }
 
-  void onPressSaveEdit(BuildContext context) {
-    String newKey = inputFieldKey.getValue();
+  Future<void> onPressSaveEdit(BuildContext context) async {
+    String newKey = inputFieldKey.getValue().trim();
     if (newKey != widget.editedOldKey && widget.knowledgeField.doesKeyExist(newKey)) {
       String? existingValue = widget.knowledgeField.keyValuePairs[newKey];
-      AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$newKey - $existingValue'))
-                      .then((ok) { if (ok && context.mounted) {onPressSaveEdit2(context);} });
-      return;
+      bool ok = await AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$newKey - $existingValue'));
+      if (! ok || ! context.mounted) return;
     }
-    onPressSaveEdit2(context);
+    await onPressSaveEdit2(context);
   }
 
-  void onPressSaveEdit2(BuildContext context) {
+  Future<void> onPressSaveEdit2(BuildContext context) async {
     String oldKey = widget.editedOldKey;
-    String newKey = inputFieldKey.getValue();
-    String newValue = inputFieldValue.getValue();
+    String newKey = inputFieldKey.getValue().trim();
+    String newValue = inputFieldValue.getValue().trim();
     if (! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterReplace(oldKey, newKey, newValue))) {
       AssTraDialogUtil.showProblemBox(context, textOverwriteProblemDialogTitle, textOverwriteProblemDialogMessage);
       return;
     }
     widget.knowledgeField.replaceKeyValuePair(oldKey, newKey, newValue);
-    appRuntimeData.updateKnowledgeField(widget.knowledgeField);
-    if (newKey != oldKey) {
-      appRuntimeData.deleteAssociationLearned(widget.knowledgeField.id, oldKey);
-    }
-    widget.associationsToDisplay.clear();
-    widget.associationsToDisplayTextFilter.clear();
-    widget.initAssociationsToDisplay();
+    widget.initKeysToDisplay();
     widget.isEditModeActive = false;
     widget.isDeleteModeActive = false; // the text filter is empty again
     setState(() {});
+    await AssTraDialogUtil.saveOrShowProblem(context, () => Future.wait([
+      appRuntimeData.updateKnowledgeField(widget.knowledgeField),
+      if (newKey != oldKey) appRuntimeData.deleteAssociationLearned(widget.knowledgeField.id, oldKey),
+    ]));
   }
 
-  void onPressOk(BuildContext context) {
+  Future<void> onPressOk(BuildContext context) async {
     if (widget.isEditModeActive) {
-      onPressSaveEdit(context);
+      await onPressSaveEdit(context);
       return;
     }
-    String enteredKey = inputFieldKey.getValue();
-    var keyExists = widget.knowledgeField.doesKeyExist(enteredKey);
-    if (keyExists) {
+    String enteredKey = inputFieldKey.getValue().trim();
+    if (widget.knowledgeField.doesKeyExist(enteredKey)) {
       String? oldValue = widget.knowledgeField.keyValuePairs[enteredKey];
-      AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$enteredKey - $oldValue'))
-                      .then((ok) { if (ok && context.mounted) {onPressAdd2(context);} });
-      return;
+      bool ok = await AssTraDialogUtil.showDecisionBox(context, textOverwriteQuestionDialogTitle, textOverwriteQuestionDialogMessage.replaceFirst('<XY>', '$enteredKey - $oldValue'));
+      if (! ok || ! context.mounted) return;
     }
-    onPressAdd2(context);
+    await onPressAdd2(context);
   }
 
-  void onPressAdd2(BuildContext context) {
-    String enteredKey = inputFieldKey.getValue();
-    String enteredValue = inputFieldValue.getValue();
+  Future<void> onPressAdd2(BuildContext context) async {
+    String enteredKey = inputFieldKey.getValue().trim();
+    String enteredValue = inputFieldValue.getValue().trim();
     if (widget.knowledgeField.doesKeyExist(enteredKey)
         && ! KnowledgeField.hasEnoughDistinctValues(widget.knowledgeField.getNumberOfDistinctValuesAfterChange(enteredKey, enteredValue))) {
       AssTraDialogUtil.showProblemBox(context, textOverwriteProblemDialogTitle, textOverwriteProblemDialogMessage);
       return;
     }
-    widget.knowledgeField.addKeyValuePairAsFirst(inputFieldKey.value, inputFieldValue.value);
-    appRuntimeData.updateKnowledgeField(widget.knowledgeField);
-    widget.associationsToDisplay.clear();
-    widget.initAssociationsToDisplay();
+    widget.knowledgeField.addKeyValuePairAsFirst(enteredKey, enteredValue);
+    widget.initKeysToDisplay();
     widget.isAddModeActive = false;
     setState(() {});
+    await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.updateKnowledgeField(widget.knowledgeField));
   }
 
-  void onToggleType() {
+  Future<void> onToggleType() async {
     widget.knowledgeField.type = widget.knowledgeField.type == KnowledgeFieldType.twoWay.name
         ? KnowledgeFieldType.oneWay.name : KnowledgeFieldType.twoWay.name;
-    appRuntimeData.updateKnowledgeField(widget.knowledgeField);
     setState(() {});
+    await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.updateKnowledgeField(widget.knowledgeField));
   }
 
   void onPressCancel(BuildContext context) {
@@ -388,15 +380,12 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
 
     AssTraDialogUtil.showDecisionBox(context, textResetQuestionDialogTitle,
         textResetQuestionDialogText.replaceFirst("<X>", num.toString()))
-        .then((ok) {
-      if (ok) {
-        appRuntimeData.deleteAllAssociationsLearned(widget.knowledgeField.id);
-        setState(() {
-        });
-      }
+        .then((ok) async {
+      if (! ok || ! mounted) return;
+      var saving = appRuntimeData.deleteAllAssociationsLearned(widget.knowledgeField.id); // the memory is cleared at once
+      setState(() {});
+      await AssTraDialogUtil.saveOrShowProblem(context, () => saving);
     });
-
-
   }
 
   String getNumberLearnedAssociationsString() {
@@ -427,13 +416,12 @@ class _AssTraViewKnowledgeFieldViewState extends State<AssTraViewKnowledgeFieldV
   }
 
   bool isTextFilterActive() {
-    return widget.associationsToDisplayTextFilter.length != widget.knowledgeField.keyValuePairs.length;
+    return widget.keysToDisplayTextFilter.length != widget.knowledgeField.keyValuePairs.length;
   }
 
-  Row createListRowCenter(String association) {
+  Row createListRowCenter(String key) {
     String learnedForward = " ";
     String learnedBackward = " ";
-    String key = widget.knowledgeField.keyOfAssociation(association) ?? association.split("-").elementAt(0).trim();
     String value = widget.knowledgeField.keyValuePairs[key] ?? '';
     List<String>? forwardsLearned = appRuntimeData.associationsLearned.forwardsLearned[widget.knowledgeField.id];
     if (forwardsLearned != null && forwardsLearned.contains(key)) {

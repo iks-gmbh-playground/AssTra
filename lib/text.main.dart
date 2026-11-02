@@ -17,6 +17,12 @@ const String appStartResetButtonText = 'Delete app data';
 const String appStartResetTitle = 'Delete app data?';
 const String appStartResetQuestion = '''All your knowledge fields, learned associations, hall of fame entries and settings will be deleted and the default knowledge fields are installed again.''';
 
+const String appStartResetFailedTitle = 'Deleting failed!';
+const String appStartResetFailedMessage = 'The app data could not be deleted. Please restart the app or reinstall it.';
+
+const String textSaveFailedTitle = 'Saving failed!';
+const String textSaveFailedMessage = 'Your change could not be saved and may be lost when the app is closed.';
+
 const textKeyOrValue = 'Key or value';
 
 // Texts for main menu

@@ -23,6 +23,8 @@ class AssTraImportView extends StatelessWidget {
   final ValueNotifier<String> type = ValueNotifier(KnowledgeFieldType.oneWay.name);
   /// the import data has been reversed by the user
   final bool isReversed;
+  /// area, key name and value name are filled in properly: only then the knowledge field can be saved
+  final ValueNotifier<bool> namesValid = ValueNotifier(false);
 
   AssTraImportView(this.knowledgeField, {this.isReversed = false, super.key}) {
     setKnowledgeField(knowledgeField);
@@ -31,12 +33,18 @@ class AssTraImportView extends StatelessWidget {
   void setKnowledgeField(KnowledgeField aKnowledgeField) {
     knowledgeField = aKnowledgeField;
     type.value = knowledgeField.type;
-    areaNameInput = AsstraStringInput(name: 'Key Name', initValue: knowledgeField.knowledgeArea);
-    keyNameInput = AsstraStringInput(name: 'Key Name', initValue: knowledgeField.keyName);
-    valueNameInput = AsstraStringInput(name: 'Value Name', initValue: knowledgeField.valueName);
+    areaNameInput = AsstraStringInput(name: 'Area', initValue: knowledgeField.knowledgeArea, required: true, onChanged: (value) => updateNamesValid());
+    keyNameInput = AsstraStringInput(name: 'Key Name', initValue: knowledgeField.keyName, required: true, onChanged: (value) => updateNamesValid());
+    valueNameInput = AsstraStringInput(name: 'Value Name', initValue: knowledgeField.valueName, required: true, onChanged: (value) => updateNamesValid());
+    updateNamesValid();
     forwardQuestionInput = AsstraStringInput(name: 'Forwards Question', initValue: knowledgeField.questionTemplateForward);
     backwardQuestionInput = AsstraStringInput(name: 'Backwards Question', initValue: knowledgeField.questionTemplateBackwards,
                                               onChanged: (value) => type.value = KnowledgeField.directionTypeFor(value));
+  }
+
+  /// the names are written to the export file: not empty, no separator
+  void updateNamesValid() {
+    namesValid.value = [areaNameInput, keyNameInput, valueNameInput].every((input) => KnowledgeField.isValidKeyOrValue(input.value));
   }
 
   void toggleType() {
@@ -46,10 +54,6 @@ class AssTraImportView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String errorText = checkErrorText();
-    if (errorText.isEmpty) {
-      // nothing to import
-      WidgetsBinding.instance.addPostFrameCallback((_) { onPressCancel(context); });
-    }
     ValidationResult result = knowledgeField.validate();
     // a format problem shows nothing of the file, ambiguities only the field name
     bool formatProblem = result == ValidationResult.inputError;
@@ -68,10 +72,15 @@ class AssTraImportView extends StatelessWidget {
                 Text.rich(TextSpan(children: AssTraStringUtil.toMarkdownLineSpans("$title\n*${knowledgeField.importFileName}*", 22)),
                           textAlign: TextAlign.center),
                 const SizedBox(height: 20),
+                areaNameInput,
+                const SizedBox(height: 20),
                 keyNameInput,
                 const SizedBox(height: 20),
                 valueNameInput,
-                const SizedBox(height: 20),
+                ValueListenableBuilder<bool>(valueListenable: namesValid, builder: (context, valid, child) => valid
+                    ? const SizedBox(height: 20)
+                    : const Padding(padding: EdgeInsets.fromLTRB(20, 10, 20, 10),
+                        child: Text(textImportNamesInvalid, style: TextStyle(color: Colors.red, fontSize: 16)))),
               ],
               if (showAllData) ...[
                 forwardQuestionInput,
@@ -94,11 +103,11 @@ class AssTraImportView extends StatelessWidget {
               Row(children: [
                 const Spacer(),
                 if (showAllData && result == ValidationResult.ok) ...[
-                  ElevatedButton(
-                      onPressed: () => onPressOk(context),
+                  ValueListenableBuilder<bool>(valueListenable: namesValid, builder: (context, valid, child) => ElevatedButton(
+                      onPressed: valid ? () => onPressOk(context) : null,
                       style: okButtonStyle,
                       child: const Text(textMainOkButtonText)
-                  ),
+                  )),
                   const Spacer(),
                 ],
                 if (ambiguousKeys) ...[
@@ -155,10 +164,9 @@ class AssTraImportView extends StatelessWidget {
   }
 
   String checkErrorText() {
-    if (knowledgeField.keyValuePairs.isEmpty) return '';
     ValidationResult result = knowledgeField.validate();
     if (result == ValidationResult.inputError) {
-      return knowledgeField.keyValuePairs['Error']!;
+      return inputErrorText();
     }
     if (result == ValidationResult.ambiguousBothDirections) {
       return ambiguityErrorText();
@@ -167,6 +175,16 @@ class AssTraImportView extends StatelessWidget {
       return textImportTooViewAssociations;
     }
     return '-';
+  }
+
+  /// why the file cannot be used: it could not be read, or it has lines which are no associations
+  String inputErrorText() {
+    var error = knowledgeField.importError;
+    if (error != null) return error;
+    var lines = knowledgeField.invalidLineNumbers;
+    String text = textImportInvalidLine.replaceFirst('<N>', lines.first.toString());
+    if (lines.length > 1) text += ' ${textImportInvalidLinesMore.replaceFirst('<N>', (lines.length - 1).toString())}';
+    return text;
   }
 
   String ambiguityErrorText() {
@@ -192,28 +210,27 @@ class AssTraImportView extends StatelessWidget {
     Navigator.popUntil(context, (route) => route.isFirst);
   }
 
-  void onPressOk(BuildContext context) {
-    KnowledgeField newKnowledgeField = KnowledgeField(areaNameInput.value,
-                                                      keyNameInput.value, valueNameInput.value,
+  Future<void> onPressOk(BuildContext context) async {
+    if (! namesValid.value) return;
+    KnowledgeField newKnowledgeField = KnowledgeField(areaNameInput.value.trim(),
+                                                      keyNameInput.value.trim(), valueNameInput.value.trim(),
                                                       type.value,
                                                       forwardQuestionInput.value, backwardQuestionInput.value);
     knowledgeField.keyValuePairs.forEach((key, value) {newKnowledgeField.addKeyValuePair(key, value);});
     var knownField = appRuntimeData.findKnowledgeFieldLike(newKnowledgeField);
-    if (knownField != null) {
-      String message = textDialogNewKnowledgeFieldOverwritten.replaceFirst("<XY>", newKnowledgeField.getName());
-      AssTraDialogUtil.showDecisionBox(context, textDialogOverwriteTitle, message).then((ok) async {
-        if (!context.mounted) return;
-        if (ok) {
-          await appRuntimeData.deleteKnowledgeField(knownField.id);
-          await appRuntimeData.saveKnowledgeField(newKnowledgeField);
-        }
-        if (context.mounted) appMainPage.goToDefaultPage(context);
-      });
-    } else {
-      appRuntimeData.saveKnowledgeField(newKnowledgeField).then((_) {
-        if (context.mounted) appMainPage.goToDefaultPage(context);
-      });
+    if (knownField == null) {
+      if (await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveKnowledgeField(newKnowledgeField)) && context.mounted) {
+        appMainPage.goToDefaultPage(context);
+      }
+      return;
     }
+
+    String message = textDialogNewKnowledgeFieldOverwritten.replaceFirst("<XY>", newKnowledgeField.getName());
+    bool overwrite = await AssTraDialogUtil.showDecisionBox(context, textDialogOverwriteTitle, message);
+    if (!context.mounted) return;
+    // the data replaces the known one in place: its learned state, errors and hall of fame stay
+    if (overwrite && ! await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.replaceKnowledgeField(knownField.id, newKnowledgeField))) return;
+    if (context.mounted) appMainPage.goToDefaultPage(context);
   }
 
 }

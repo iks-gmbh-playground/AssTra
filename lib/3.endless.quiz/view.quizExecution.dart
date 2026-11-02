@@ -2,6 +2,7 @@ import 'package:asstra/1.library.train.and.play/do.execution.dart';
 import 'package:asstra/1.library.train.and.play/do.train_and_play.dart';
 import 'package:asstra/1.library.train.and.play/view.3execution.dart';
 import 'package:asstra/app.runtime.dart';
+import 'package:asstra/common/utils/asstra.util.dialog.dart';
 import 'package:flutter/material.dart';
 
 import '../common/asstra.constants.dart';
@@ -26,7 +27,7 @@ class _EndlessQuizState extends State<AssTraEndlessQuizView> {
     super.initState();
     if (appRuntimeData.knowledgeFields.isEmpty) return;
     if (EndlessQuiz.resetSeriesIfObsolete(appRuntimeData.endlessQuizData)) {
-      appRuntimeData.saveEndlessQuizData(appRuntimeData.endlessQuizData);
+      AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveEndlessQuizData(appRuntimeData.endlessQuizData));
     }
     session = ExecutionSession(appRuntimeData, knowledgeFields: appRuntimeData.knowledgeFields,
                                execConfig: PlayingConfig(DirectionMode.mixed, PlayingMode.endlessQuiz, -1));

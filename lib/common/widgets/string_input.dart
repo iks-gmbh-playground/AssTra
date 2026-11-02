@@ -7,6 +7,8 @@ class AsstraStringInput extends StatefulWidget {
   final String initValue;
   /// a text area that grows with the number of lines of the entered text
   final bool multiline;
+  /// an empty input is marked as error; the input is not inside a Form, so a validator would never run
+  final bool required;
 
   ValueChanged<String>? onChanged;
   String value = '';
@@ -15,6 +17,7 @@ class AsstraStringInput extends StatefulWidget {
                       required this.initValue,
                       this.onChanged,
                       this.multiline = false,
+                      this.required = false,
                       super.key} ) {
     value = initValue;
   }
@@ -36,18 +39,12 @@ class _AsstraStringInputState extends State<AsstraStringInput> {
         decoration: InputDecoration(
             labelText: widget.name,
             fillColor: Colors.white,
+            errorText: widget.required && widget.value.trim().isEmpty ? "Name cannot be empty" : null,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(widget.multiline ? 12.0 : 25.0),
               borderSide: const BorderSide(),
             )
         ),
-        validator: (val) {
-          if (widget.value.isEmpty) {
-            return "Name cannot be empty";
-          } else {
-            return null;
-          }
-        },
         keyboardType: widget.multiline ? TextInputType.multiline : TextInputType.text,
         minLines: widget.multiline ? 1 : null,
         maxLines: widget.multiline ? null : 1,
@@ -56,7 +53,7 @@ class _AsstraStringInputState extends State<AsstraStringInput> {
   }
 
   void onChanged(String value) {
-    widget.value = value;
+    setState(() => widget.value = value);
     if (widget.onChanged != null) {
       widget.onChanged!(value);
     }

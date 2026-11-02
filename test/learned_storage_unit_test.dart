@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
+import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/do.init.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -150,5 +151,49 @@ void main() {
 
     var third = await AssTraDbInit.loadData();
     expect(third.knowledgeFields, isEmpty);
+  });
+
+  test('a replaced knowledge field keeps its id and the saved progress of the associations which did not change', () async {
+    var first = await AssTraDbInit.loadData();
+    var old = first.knowledgeFields.first;
+    var id = old.id;
+    var keys = old.keyValuePairs.keys.take(3).toList();
+    var changedKey = keys[0];
+    var goneKey = keys[1];
+    var keptKey = keys[2];
+    await first.saveAssociationsLearned(id, false, changedKey);
+    await first.saveAssociationsLearned(id, false, goneKey);
+    await first.saveAssociationsLearned(id, false, keptKey);
+    await first.saveAssociationsLearned(id, true, keptKey);
+    await first.addRecentError(id, changedKey, false);
+    await first.addRecentError(id, keptKey, true);
+
+    var imported = KnowledgeField(old.knowledgeArea, old.keyName, old.valueName, old.type,
+                                  old.questionTemplateForward, old.questionTemplateBackwards);
+    imported.keyValuePairs.addAll(old.keyValuePairs);
+    imported.keyValuePairs.remove(goneKey);
+    imported.keyValuePairs[changedKey] = '${old.keyValuePairs[changedKey]} (new)';
+    await first.replaceKnowledgeField(id, imported);
+    await Hive.close();
+
+    var second = await AssTraDbInit.loadData();
+    expect(second.knowledgeFields.map((field) => field.id), unorderedEquals(first.knowledgeFields.map((field) => field.id)));
+    expect(second.getKnowledgeField(id).keyValuePairs, imported.keyValuePairs);
+    expect(second.associationsLearned.forwardsLearned[id], [keptKey]);
+    expect(second.associationsLearned.backwardsLearned[id], [keptKey]);
+    expect(second.recentErrors[id], [(key: keptKey, reversed: true)]);
+    expect(second.appHallOfFameData.containsKey(id), isTrue);
+  });
+
+  test('the defaults are not saved with the configuration: a changed default of a later version reaches the user', () async {
+    var first = await AssTraDbInit.loadData();
+    expect(first.appConfigData.getNumberOfSubgroupsForMuchKnowledge(), 50);
+    first.appConfigData.setMillisToWaitForNewQuest(500);
+    await first.saveConfig(first.appConfigData);
+    await Hive.close();
+
+    var second = await AssTraDbInit.loadData();
+    expect(second.appConfigData.properties.keys, [AssTraConfig.millisToWaitForNewQuest]);
+    expect(second.appConfigData.getMillisToWaitForNewQuest(), 500);
   });
 }

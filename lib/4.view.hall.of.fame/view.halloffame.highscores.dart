@@ -16,16 +16,16 @@ class AssTraHallOfFameHighScoreView extends StatelessWidget {
   /// the id of a knowledge field or the name of a knowledge area
   final String highScoreListKey;
   final bool withBackButton;
-  static const List<Color> colors = [Color.fromRGBO(221, 0, 0, 100),
+  static const List<Color> colors = [Color.fromRGBO(221, 0, 0, 1),
                                      Colors.orange,
-                                     Color.fromRGBO(255, 170, 0, 100),
+                                     Color.fromRGBO(255, 170, 0, 1),
                                      Colors.yellow,
-                                     Color.fromRGBO(238, 255, 65, 100),
-                                     Color.fromRGBO(198, 255, 0, 100),
-                                     Color.fromRGBO(100, 255, 0, 100),
-                                     Color.fromRGBO(120, 255, 190, 100),
-                                     Color.fromRGBO(0, 229, 255, 100),
-                                     Color.fromRGBO(0, 114, 255, 100)];
+                                     Color.fromRGBO(238, 255, 65, 1),
+                                     Color.fromRGBO(198, 255, 0, 1),
+                                     Color.fromRGBO(100, 255, 0, 1),
+                                     Color.fromRGBO(120, 255, 190, 1),
+                                     Color.fromRGBO(0, 229, 255, 1),
+                                     Color.fromRGBO(0, 114, 255, 1)];
 
   const AssTraHallOfFameHighScoreView( {required this.highScoreListKey,
                                         required this.withBackButton,
@@ -197,7 +197,7 @@ class AssTraHallOfFameHighScoreView extends StatelessWidget {
 
   void showDetail(HallOfFameEntry hallOfFameEntry, Color bkColor, int place, BuildContext context) {
     String text = detailsText.replaceFirst('<name>', hallOfFameEntry.name)
-        .replaceFirst('<place>', place.toString())
+        .replaceFirst('<place>', AssTraStringUtil.ordinal(place))
         .replaceFirst('<numberOfOkQuestInSequence>', hallOfFameEntry.scoreText)
         .replaceFirst('<date>', hallOfFameEntry.timestamp)
         .replaceFirst('<duration>', AssTraStringUtil.millisToDurationString(hallOfFameEntry.millisNeeded))

@@ -7,6 +7,7 @@ import 'package:asstra/1.library.train.and.play/view.3execution.dart';
 import 'package:asstra/1.library.train.and.play/view.4results.dart';
 import 'package:asstra/2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import 'package:asstra/3.endless.quiz/do.endlessquiz.dart';
+import 'package:asstra/4.view.hall.of.fame/do.halloffame.dart';
 import 'package:asstra/4.view.hall.of.fame/view.halloffame.newentry.dart';
 import 'package:asstra/5.change.configuration/do.configuration.dart';
 import 'package:asstra/5.change.configuration/text.configuration.dart';
@@ -28,6 +29,7 @@ void main() {
   setUpAll(() {
     hiveDir = Directory.systemTemp.createTempSync('asstra_navigation_test');
     Hive.init(hiveDir.path);
+    if (! Hive.isAdapterRegistered(HallOfFameEntryAdapter().typeId)) Hive.registerAdapter(HallOfFameEntryAdapter());
   });
 
   tearDownAll(() {
@@ -50,6 +52,14 @@ void main() {
         AssociationsLearned());
     appRuntimeData.appHallOfFameData[field.id] = [];
   });
+
+  /// The box is written in real time, which the clock of a test does not wait for.
+  Future<void> waitFor(WidgetTester tester, bool Function() done) async {
+    for (var step = 0; step < 300 && ! done(); step++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+  }
 
   /// the app as it runs: the main page with [pages] in a navigator
   Future<NavigatorState> pumpApp(WidgetTester tester, {List<Widget>? pages}) async {
@@ -106,6 +116,8 @@ void main() {
     await pushOnMainPage(tester, navigator, newEntryView);
 
     await tester.tap(okButton);
+    await tester.pump();
+    await waitFor(tester, () => find.text('main page').evaluate().isNotEmpty);
     await tester.pumpAndSettle();
 
     expect(find.text('main page'), findsOneWidget);

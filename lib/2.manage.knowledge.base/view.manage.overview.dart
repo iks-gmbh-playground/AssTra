@@ -60,7 +60,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
                 appBar: AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textExportSubtitle,
                                      withFlowControlIcon: true, backFunction: getBackFunction()),
                 body: KnowledgeFieldSelection(onSelect: (value) {onKnowledgeFieldSelected(context,value);},
-                                              headline: const Text(textExportSelection, style: TextStyle(fontFamily: 'Bold', fontSize: 20.0)))
+                                              headline: const Text(textExportSelection, style: TextStyle(fontSize: 20.0)))
         );
       }
 
@@ -70,7 +70,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
                 appBar: AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textDeleteSubtitle,
                                      withFlowControlIcon: true, backFunction: getBackFunction()),
                 body: KnowledgeFieldSelection(onSelect: (value) {onKnowledgeFieldSelected(context,value);},
-                    headline: const Text(textDeleteSelection, style: TextStyle(fontFamily: 'Bold', fontSize: 20.0)))
+                    headline: const Text(textDeleteSelection, style: TextStyle(fontSize: 20.0)))
         );
       }
 
@@ -79,7 +79,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
                 appBar: AssTraAppBar(mainTitle: '', subTitle: textManageKnowledgeTitle, subTitleSubLine: textViewModifySubtitle,
                                      withFlowControlIcon: true, backFunction: getBackFunction()),
                 body: KnowledgeFieldSelection(onSelect: (value) {onKnowledgeFieldSelected(context,value);},
-                    headline: const Text(textViewModifySelection, style: TextStyle(fontFamily: 'Bold', fontSize: 20.0)))
+                    headline: const Text(textViewModifySelection, style: TextStyle(fontSize: 20.0)))
         );
       }
     }
@@ -144,7 +144,7 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
     widget.selectedAction = KnowledgeBaseManagementAction.fromDisplayValue(value.toString());
     setState(() {});
     appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction(widget.selectedAction.displayValue);
-    appRuntimeData.saveLastValueSetting(appRuntimeData.lastValueSetting);
+    AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveLastValueSetting(appRuntimeData.lastValueSetting));
   }
 
   void onKnowledgeFieldSelected(BuildContext context, KnowledgeField value) {
@@ -172,72 +172,65 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
   }
 
   void doImport(BuildContext context) {
-    KnowledgeField toImport = KnowledgeField.empty();
-    AssTraImportView target = AssTraImportView(toImport);
-    void callBackFunction(dynamic data) {
-      toImport = data! as KnowledgeField;
-      if (toImport.keyValuePairs.isNotEmpty) {
-        target.setKnowledgeField(toImport);
-        target.build(context);
-      }
-    }
-    WaitStateWidget widget = WaitStateWidget(future: readKnowledgeFieldFromFile(), targetWidget: target, aCallBackFunction: callBackFunction);
-    Navigator.push(context, MaterialPageRoute<void>(builder: (context) => widget));
+    // the import view is made once, from what was read: it keeps the inputs of the user
+    var future = readKnowledgeFieldFromFile().then(AssTraImportView.new);
+    Navigator.push(context, MaterialPageRoute<void>(builder: (context) => WaitStateWidget(
+        future: future,
+        targetBuilder: (importView) => importView as AssTraImportView)));
   }
 
   Future<KnowledgeField> readKnowledgeFieldFromFile() async {
     try {
       File? file = await AssTraIoUtil.pickFile();
-      if (file == null) {
-        KnowledgeField toReturn = KnowledgeField.empty();
-        toReturn.addKeyValuePair("Error", "Cannot access file!");
+      if (file == null) return KnowledgeField.importFailed(textImportCannotAccessFile);
+      try {
+        // the size is checked before the content is read: a huge file must not fill the memory
+        if (await file.length() > maxImportFileBytes) return KnowledgeField.importFailed(textImportFileTooLarge);
+        String fileContent = await file.readAsString();
+        KnowledgeField toReturn = KnowledgeField.formString(fileContent);
+        toReturn.importFileName = file.uri.pathSegments.last;
+        if (toReturn.isEmptyImport) toReturn.importError = textImportTooViewAssociations;
         return toReturn;
+      } finally {
+        await AssTraIoUtil.clearPickedFiles(file);
       }
-      String fileContent = await file.readAsString();
-      await AssTraIoUtil.clearPickedFiles(file);
-      KnowledgeField toReturn = KnowledgeField.formString(fileContent);
-      toReturn.importFileName = file.uri.pathSegments.last;
-      return toReturn;
     } catch (exception) {
-      KnowledgeField toReturn = KnowledgeField.empty();
-      toReturn.addKeyValuePair("Error", textImportFormatProblem);
-      return toReturn;
+      return KnowledgeField.importFailed(textImportFormatProblem);
     }
   }
 
   void doExport(BuildContext context, KnowledgeField? knowledgeField) {
     var filename = 'AssTra_${knowledgeField?.getName().replaceFirst(' - ', '_')}.txt';
     var future = AssTraIoUtil.saveFile(filename, knowledgeField.toString());
-    var done = false;
     Navigator.push(context, MaterialPageRoute<void>(builder: (context) => WaitStateWidget(
         future: future,
-        targetWidget: const Scaffold(),
-        aCallBackFunction: (value) {
-          if (done) return;
-          done = true;
-          WidgetsBinding.instance.addPostFrameCallback((_){
-            appMainPage.goToDefaultPage(context);
-            // value == "": cancelled in the file dialog or saving failed, nothing was exported
-            var mainContext = appMainPage.mainContext;
-            if (value != "" && mainContext != null) {
-              AssTraDialogUtil.showInfoBox(mainContext, textExportOkDialogTitle, textExportOkDialogMessage.replaceFirst('<XY>', filename));
-            }
-          });
-        })
-    ));
+        targetBuilder: (_) => const Scaffold())));
+    future.then((savedAs) {
+      if (! context.mounted) return;
+      appMainPage.goToDefaultPage(context);
+      // savedAs == "": cancelled in the file dialog or saving failed, nothing was exported
+      if (savedAs == "") return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        var mainContext = appMainPage.mainContext;
+        if (mainContext != null && mainContext.mounted) {
+          AssTraDialogUtil.showInfoBox(mainContext, textExportOkDialogTitle, textExportOkDialogMessage.replaceFirst('<XY>', filename));
+        }
+      });
+    });
   }
 
   void doDelete(BuildContext context, KnowledgeField? knowledgeField) {
-    AssTraDialogUtil.showDecisionBox(context, textDeleteQuestionDialogTitle, 'Knowledge Field *${knowledgeField?.getName()}*').then((ok) {
+    AssTraDialogUtil.showDecisionBox(context, textDeleteQuestionDialogTitle, 'Knowledge Field *${knowledgeField?.getName()}*').then((ok) async {
+      if (!context.mounted || !ok) return;
+      var name = knowledgeField!.getName();
+      // the main page is shown when everything is deleted, a failure is shown here
+      if (! await AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.deleteKnowledgeField(knowledgeField.id))) return;
       if (!context.mounted) return;
-      if (ok) {
-        var name = knowledgeField!.getName();
-        appRuntimeData.deleteKnowledgeField(knowledgeField.id).then((_) {
-          var mainContext = appMainPage.mainContext;
-          if (mainContext != null && mainContext.mounted) AssTraDialogUtil.showInfoBox(mainContext, "Note", "Knowledge field *$name* has been deleted.");
-        });
-        appMainPage.goToDefaultPage(context);
-      }
+      appMainPage.goToDefaultPage(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        var mainContext = appMainPage.mainContext;
+        if (mainContext != null && mainContext.mounted) AssTraDialogUtil.showInfoBox(mainContext, "Note", "Knowledge field *$name* has been deleted.");
+      });
     });
   }
 

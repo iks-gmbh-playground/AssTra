@@ -20,7 +20,6 @@ class AppMainPage extends StatefulWidget {
   final Future<void> Function()? onResetData;
   Image? waitStateImage;
   List<Widget> pages = List.empty(growable: true);
-  bool firstTime = true;
   int _selectedIndex = 0;
   /// changes with every return to the default page: the page shown is built anew, not kept with its old state
   int _pageGeneration = 0;
@@ -51,6 +50,15 @@ class _AppMainPageState extends State<AppMainPage> {
   void initState() {
     super.initState();
     widget._state = this;
+    // the pages are taken over once, when they are loaded: not while building
+    widget.appPagesFuture.then((value) {
+      widget.pages..clear()..addAll(value);
+      if (appRuntimeData.firstAppStart) {
+        widget._selectedIndex = 5; // the first start shows the About page
+        appRuntimeData.firstAppStart = false;
+      }
+      if (mounted) setState(() {});
+    }, onError: (_) {}); // shown by the wait state widget
   }
 
   @override
@@ -65,16 +73,8 @@ class _AppMainPageState extends State<AppMainPage> {
 
   @override Widget build(BuildContext context) {
 
-    if (widget.firstTime) {
-      widget.firstTime = false;
-      widget.appPagesFuture.then((value)  {
-        widget.pages.addAll(value);
-        setState(() {});
-      }, onError: (_) {}); // shown by the wait state widget
-    }
-
     return WaitStateWidget(future: widget.appPagesFuture,
-                           targetWidget: createContentPage(context, widget.pages),
+                           targetBuilder: (_) => createContentPage(context, widget.pages),
                            aWaitStateText: appStartWaitStateText,
                            anErrorText: appStartErrorStateText,
                            onResetData: widget.onResetData,
@@ -84,10 +84,6 @@ class _AppMainPageState extends State<AppMainPage> {
   Widget createContentPage(BuildContext context, List<Widget> pages) {
     Widget currentTargetWidget;
     if (pages.isNotEmpty) {
-      if (appRuntimeData.firstAppStart) {
-        widget._selectedIndex = 5;
-        appRuntimeData.firstAppStart = false;
-      }
       currentTargetWidget = KeyedSubtree(key: ValueKey(widget._pageGeneration), child: pages.elementAt(widget._selectedIndex));
     } else {
       if (widget.waitStateImage == null) {

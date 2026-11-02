@@ -2,8 +2,10 @@ import 'package:asstra/common/asstra.constants.dart';
 import 'package:asstra/app.runtime.dart';
 import 'package:flutter/material.dart';
 
+
 import '../../2.manage.knowledge.base/do.manage.knowledge.base.dart';
 import '../../text.main.dart';
+import '../utils/asstra.util.string.dart';
 import 'string_input.dart';
 
 const Row noRow = Row();
@@ -20,12 +22,13 @@ class KnowledgeFieldSelection extends StatefulWidget {
   /// the ids of the knowledge fields shown
   final List<String> knowledgeFieldsToDisplay = List.empty(growable: true);
   SortMode sortMode = SortMode.standard;
+  /// the text the knowledge fields are filtered by
+  String searchText = '';
   Row headRow = noRow;
 
   KnowledgeFieldSelection({super.key, required this.onSelect, required this.headline, this.knowledgeArea,
                            this.selectableIds, this.displayedCount, Row? headRow}) {
     if (headRow != null) this.headRow = headRow;
-    knowledgeFieldsToDisplay.addAll(getSelectableIds());
   }
 
   List<String> getSelectableIds() {
@@ -44,16 +47,39 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
   _KnowledgeFieldSelectionState();
 
   @override
+  void initState() {
+    super.initState();
+    updateKnowledgeFieldsToDisplay();
+  }
+
+  /// a parent which builds a new selection keeps this state: the new widget has its own list shown
+  @override
+  void didUpdateWidget(KnowledgeFieldSelection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    updateKnowledgeFieldsToDisplay();
+  }
+
+  /// The selectable ids, filtered by the search text and sorted; changes only the list shown, never the selectable ids.
+  /// Called when the search text or the sort mode changes, not while building.
+  void updateKnowledgeFieldsToDisplay() {
+    var ids = [...widget.getSelectableIds()];
+    if (widget.searchText.trim().isNotEmpty) {
+      ids = ids.where((id) => getNameOf(id).contains(widget.searchText)).toList();
+    }
+    switch (widget.sortMode) {
+      case SortMode.abc:
+        ids.sort((a, b) => AssTraStringUtil.abcCompare(getNameOf(a), getNameOf(b)));
+      case SortMode.zxy:
+        ids.sort((a, b) => AssTraStringUtil.abcCompare(getNameOf(b), getNameOf(a)));
+      case SortMode.standard:
+        ids.sort((a, b) => getUsageIndexOf(a).compareTo(getUsageIndexOf(b)));
+    }
+    widget.knowledgeFieldsToDisplay..clear()..addAll(ids);
+  }
+
+  @override
   Widget build(BuildContext context) {
     bool showSearchField = widget.getSelectableIds().length > appRuntimeData.appConfigData.getMinListSizeToShowSearchField();
-
-    if (widget.sortMode == SortMode.zxy) {
-      widget.knowledgeFieldsToDisplay.sort((a, b) => getNameOf(a).compareTo(getNameOf(b)));
-    } else if (widget.sortMode == SortMode.abc) {
-      widget.knowledgeFieldsToDisplay.sort((a, b) => getNameOf(b).compareTo(getNameOf(a)));
-    } else {
-      widget.knowledgeFieldsToDisplay.sort((a, b) => getUsageIndexOf(a).compareTo(getUsageIndexOf(b)));
-    }
 
     return Column(children: <Widget>[
       Visibility(visible: widget.headRow != noRow,
@@ -88,7 +114,7 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
               return Container(
                   height: 50,
                   decoration: BoxDecoration(
-                      color: const Color.fromRGBO(220, 220, 220, 100),
+                      color: const Color.fromRGBO(220, 220, 220, 1),
                       border: Border.all(
                           color: Colors.purple,
                           width: 1
@@ -98,7 +124,7 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
                       onTap: () {
                         widget.onSelect(appRuntimeData.getKnowledgeField(widget.knowledgeFieldsToDisplay.elementAt(index)));
                       },
-                      splashColor: const Color.fromRGBO(0, 255, 0, 100),
+                      splashColor: const Color.fromRGBO(0, 255, 0, 1),
                       radius: 25,
                       child: Row(
                         mainAxisSize: MainAxisSize.max,
@@ -122,13 +148,8 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
   }
 
   void applySearchFilter(String value, BuildContext context) {
-    widget.knowledgeFieldsToDisplay.clear();
-    if (value.trim().isEmpty) {
-      widget.knowledgeFieldsToDisplay.addAll(widget.getSelectableIds());
-    } else {
-      var matches = widget.getSelectableIds().where((id) => getNameOf(id).contains(value)).toList();
-      widget.knowledgeFieldsToDisplay.addAll(matches);
-    }
+    widget.searchText = value;
+    updateKnowledgeFieldsToDisplay();
     setState(() {});
   }
 
@@ -141,6 +162,7 @@ class _KnowledgeFieldSelectionState extends State<KnowledgeFieldSelection> {
       widget.sortMode = SortMode.abc;
     }
 
+    updateKnowledgeFieldsToDisplay();
     setState(() {});
   }
 

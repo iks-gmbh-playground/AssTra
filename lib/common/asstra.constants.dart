@@ -49,8 +49,8 @@ const zxySortIcon = CupertinoIcons.sort_down_circle_fill;
 
 const IconData collegeHatIcon = IconData(0xe559, fontFamily: 'MaterialIcons');
 const warningIcon = IconData(0xe6cb, fontFamily: 'MaterialIcons');
-const infoIconColor = Color.fromRGBO(0, 0, 255, 100);
-const problemIconColor = Color.fromRGBO(250, 0, 0, 100);
+const infoIconColor = Color.fromRGBO(0, 0, 255, 1);
+const problemIconColor = Color.fromRGBO(250, 0, 0, 1);
 var deactivatedButtonStyle = ElevatedButton.styleFrom(foregroundColor: Colors.black,
                                                       backgroundColor: Colors.white54,
                                                       textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14));
@@ -65,10 +65,13 @@ var resetButtonStyle = ElevatedButton.styleFrom(foregroundColor: Colors.white,
     backgroundColor: Colors.orange.shade800,
     textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20));
 
-const TextStyle standardTextStyle = TextStyle(fontFamily: 'Bold', fontSize: 20.0, color: Colors.purple);
-const TextStyle smallTextStyle = TextStyle(fontFamily: 'Plain', fontSize: 16.0, color: Colors.black);
+const TextStyle standardTextStyle = TextStyle(fontSize: 20.0, color: Colors.purple);
+const TextStyle smallTextStyle = TextStyle(fontSize: 16.0, color: Colors.black);
 const animatedTextStyle = TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Colors.red);
 const animatedColors = [Colors.green, Colors.yellow, Colors.orange, Colors.red];
+
+/// an import file is read completely into the memory and saved as one entry: larger files are rejected
+const maxImportFileBytes = 1024 * 1024;
 
 const keyValueSeparator = '=';
 const propertySeparator = '#';

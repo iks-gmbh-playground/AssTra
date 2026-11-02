@@ -127,4 +127,13 @@ void main() {
     expect(AssTraStringUtil.millisToDurationString(9876542),
         '2 h, 44 min, 36 secs');
   });
+
+  test('the timestamp has two digits for every part', () {
+    expect(AssTraStringUtil.createTimestampAsString(), matches(RegExp(r'^\d{2}-\d{2}-\d{4} \d{2}:\d{2}$')));
+  });
+
+  test('ordinal numbers', () {
+    expect([1, 2, 3, 4, 10, 11, 12, 13, 14, 21, 22, 23, 100, 101, 111, 112, 113].map(AssTraStringUtil.ordinal),
+        ['1st', '2nd', '3rd', '4th', '10th', '11th', '12th', '13th', '14th', '21st', '22nd', '23rd', '100th', '101st', '111th', '112th', '113th']);
+  });
 }

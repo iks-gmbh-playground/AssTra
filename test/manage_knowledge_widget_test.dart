@@ -124,8 +124,8 @@ void main() {
           "The value 'Südamerika' has several keys: 'Brasilien', 'Peru'."), findsOneWidget);
       expect(find.widgetWithText(ElevatedButton, textImportReverseButtonText), findsNothing);
       expect(find.widgetWithText(ElevatedButton, textMainCancelButtonText), findsOneWidget);
-      // only key name and value name are shown
-      expect(find.byType(AsstraStringInput), findsNWidgets(2));
+      // area, key name and value name are shown
+      expect(find.byType(AsstraStringInput), findsNWidgets(3));
       expect(find.widgetWithText(TextFormField, 'Country'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, 'Continent'), findsOneWidget);
       expect(find.text(textTypeLabel), findsNothing);
@@ -134,8 +134,7 @@ void main() {
 
     testWidgets('a file with format problem shows only the error message and Cancel', (tester) async {
       initRuntimeData([]);
-      var field = KnowledgeField.empty();
-      field.addKeyValuePair('Error', textImportFormatProblem);
+      var field = KnowledgeField.importFailed(textImportFormatProblem);
       await pumpView(tester, AssTraImportView(field));
       expect(tester.takeException(), isNull);
       expect(find.text(textImportFormatProblem), findsOneWidget);
@@ -173,7 +172,9 @@ void main() {
       field.importFileName = 'countries.dat';
       await pumpView(tester, AssTraImportView(field));
       expect(find.textContaining('$textImportCheckDataOf\ncountries.dat', findRichText: true), findsOneWidget);
-      expect(find.textContaining('Geography', findRichText: true), findsNothing);
+      // the area is an input of its own, the title does not show it
+      expect(find.byWidgetPredicate((widget) => widget is RichText && widget.text.toPlainText().contains('Geography')), findsNothing);
+      expect(find.widgetWithText(TextFormField, 'Geography'), findsOneWidget);
     });
 
     testWidgets('a file with ambiguous keys shows examples and can only be reversed', (tester) async {
@@ -187,8 +188,8 @@ void main() {
       expect(find.text(textImportAmbiguousKeys), findsOneWidget);
       expect(tester.widget<Text>(find.text('Südamerika # Brasilien\nSüdamerika # Peru')).style!.color, Colors.red);
       expect(tester.widget<Text>(find.text('Brasilien # Südamerika\nPeru # Südamerika')).style!.color, Colors.green.shade700);
-      // only key name and value name, no import as it is
-      expect(find.byType(AsstraStringInput), findsNWidgets(2));
+      // area, key name and value name, no import as it is
+      expect(find.byType(AsstraStringInput), findsNWidgets(3));
       expect(find.text('# Associations:'), findsNothing);
       expect(find.widgetWithText(ElevatedButton, textMainOkButtonText), findsNothing);
       expect(find.widgetWithText(ElevatedButton, textImportReverseButtonText), findsOneWidget);
@@ -207,7 +208,7 @@ void main() {
       expect(find.text('5'), findsOneWidget); // # Associations
 
       List<String> inputValues = tester.widgetList<AsstraStringInput>(find.byType(AsstraStringInput)).map((input) => input.value).toList();
-      expect(inputValues, ['State', 'Continent', 'On which continent is <>?', 'Name a country in <>!']);
+      expect(inputValues, ['Geography', 'State', 'Continent', 'On which continent is <>?', 'Name a country in <>!']);
     });
 
     testWidgets('a file without ambiguous keys offers no reversal', (tester) async {
@@ -249,24 +250,57 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the same area and names replace it after a confirmation, its data is gone', (tester) async {
+    testWidgets('the same area and names replace it after a confirmation, the progress with unchanged associations stays', (tester) async {
       var known = await pumpImportOf(tester, fieldWithAmbiguousValues('Name a country in <>!'));
+      appRuntimeData.recentErrors[known.id] = [(key: 'Peru', reversed: false)];
       await tester.tap(okButton);
       await tester.pumpAndSettle();
       expect(find.textContaining(textDialogOverwriteTitle), findsOneWidget);
 
       await tester.tap(find.text('Yes, do it!'));
-      await waitForSaving(tester, maxSteps: 300, done: () => appRuntimeData.knowledgeFields.length == 1
-          && appRuntimeData.knowledgeFields.single.id != known.id
-          && appRuntimeData.associationsLearned.forwardsLearned[known.id] == null);
       // the main page is shown when everything is written
       await waitForSaving(tester, done: () => find.text('main page').evaluate().isNotEmpty, maxSteps: 300);
 
       expect(appRuntimeData.knowledgeFields, hasLength(1));
+      expect(appRuntimeData.knowledgeFields.single, isNot(same(known)));
       expect(appRuntimeData.knowledgeFields.single.getName(), 'Country - Continent');
-      expect(appRuntimeData.knowledgeFields.single.id, isNot(known.id));
-      expect(appRuntimeData.associationsLearned.forwardsLearned[known.id], isNull);
+      expect(appRuntimeData.knowledgeFields.single.id, known.id);
+      expect(appRuntimeData.associationsLearned.forwardsLearned[known.id], ['Peru']);
+      expect(appRuntimeData.recentErrors[known.id], [(key: 'Peru', reversed: false)]);
       expect(find.text('main page'), findsOneWidget);
+    });
+
+
+    testWidgets('empty names cannot be saved, OK is offered when all names are filled in', (tester) async {
+      initRuntimeData([]);
+      var field = KnowledgeField.formString('\n # \n\n\nbr # 1\npe # 2\nis # 3\n');
+      await pumpView(tester, AssTraImportView(field));
+      expect(tester.takeException(), isNull);
+      expect(find.text(textImportNamesInvalid), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, textMainOkButtonText)).onPressed, isNull);
+
+      await tester.enterText(find.widgetWithText(TextFormField, 'Area'), 'Geography');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Key Name'), 'Country');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Value Name'), 'Number');
+      await tester.pump();
+      expect(find.text(textImportNamesInvalid), findsNothing);
+      expect(tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, textMainOkButtonText)).onPressed, isNotNull);
+
+      await tester.enterText(find.widgetWithText(TextFormField, 'Number'), '  ');
+      await tester.pump();
+      expect(find.text('Name cannot be empty'), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, textMainOkButtonText)).onPressed, isNull);
+    });
+
+    testWidgets('a file with an invalid line names the line, a failed import shows its message', (tester) async {
+      initRuntimeData([]);
+      var field = KnowledgeField.formString('Geography\nCountry # Continent\nOn which continent is <>?\n\nbr # 1\npe # 2 # 3\nis # 3\n');
+      await pumpView(tester, AssTraImportView(field));
+      expect(find.text(textImportInvalidLine.replaceFirst('<N>', '6')), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, textMainOkButtonText), findsNothing);
+
+      await pumpView(tester, AssTraImportView(KnowledgeField.importFailed(textImportFileTooLarge)));
+      expect(find.text(textImportFileTooLarge), findsOneWidget);
     });
 
     testWidgets('without the confirmation the known knowledge field stays', (tester) async {
@@ -339,6 +373,39 @@ void main() {
       expect(appRuntimeData.knowledgeFields, hasLength(1)); // persisted, but not added a second time
     });
 
+    testWidgets('keys and values are saved without the spaces around them, as the export file would give them back', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.tap(find.byIcon(addIcon));
+      await tester.pump();
+      await tester.enterText(find.byType(TextFormField).at(0), '  Chile ');
+      await tester.enterText(find.byType(TextFormField).at(1), ' Südamerika  ');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textMainOkButtonText));
+      await tester.pump();
+
+      expect(field.keyValuePairs.keys.first, 'Chile');
+      expect(field.keyValuePairs['Chile'], 'Südamerika');
+    });
+
+    testWidgets('a separator or a line break in key or value cannot be saved', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.tap(find.byIcon(addIcon));
+      await tester.pump();
+      for (var invalid in ['Chi#le', 'Chi\nle']) {
+        await tester.enterText(find.byType(TextFormField).at(0), invalid);
+        await tester.enterText(find.byType(TextFormField).at(1), 'Südamerika');
+        await tester.pump();
+        expect(find.text(textKeyValueInvalid), findsOneWidget);
+        expect(tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, textMainOkButtonText)).onPressed, isNull);
+      }
+    });
+
     testWidgets('deleting an association keeps the knowledge field once, also if nothing is learned yet', (tester) async {
       var field = fieldWithAmbiguousValues('Name a country in <>!');
       initRuntimeData([field]);
@@ -355,6 +422,50 @@ void main() {
       expect(field.keyValuePairs.containsKey('Japan'), isFalse);
       expect(field.keyValuePairs, hasLength(4));
       expect(appRuntimeData.knowledgeFields, hasLength(1)); // persisted, but not added a second time
+    });
+
+    testWidgets('keys with hyphens: the learned filter finds them, deleting one keeps the learned state of the other', (tester) async {
+      var field = KnowledgeField.formString('Geography\nCountry # Capital\nCapital of <>?\n\n'
+          'Guinea # Conakry\nGuinea-Bissau # Bissau\nMali # Bamako\nChad # Ndjamena\nPeru # Lima');
+      initRuntimeData([field]);
+      appRuntimeData.associationsLearned.forwardsLearned[field.id] = ['Guinea', 'Guinea-Bissau'];
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.tap(find.text('Forwards'));
+      await tester.pump();
+      expect(find.text('Guinea'), findsOneWidget);
+      expect(find.text('Guinea-Bissau'), findsOneWidget);
+      expect(find.text('Mali'), findsNothing);
+      await tester.tap(find.text('Forwards'));
+      await tester.pump();
+
+      await tester.enterText(find.byType(TextFormField).first, 'Guinea-B');
+      await tester.pump();
+      await tester.tap(find.byIcon(deleteIcon));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Yes, do it!'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(field.keyValuePairs.keys, ['Guinea', 'Mali', 'Chad', 'Peru']);
+      expect(appRuntimeData.associationsLearned.forwardsLearned[field.id], ['Guinea']);
+    });
+
+    testWidgets('editing a key with a hyphen edits this association', (tester) async {
+      var field = KnowledgeField.formString('Geography\nCountry # Capital\nCapital of <>?\n\n'
+          'Guinea # Conakry\nGuinea-Bissau # Bissau\nMali # Bamako\nChad # Ndjamena\nPeru # Lima');
+      initRuntimeData([field]);
+      await pumpView(tester, AssTraViewKnowledgeFieldView(field));
+
+      await tester.tap(find.text('Guinea-Bissau'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextFormField).at(1), 'Bissau City');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, textMainOkButtonText));
+      await tester.pump();
+
+      expect(field.keyValuePairs['Guinea-Bissau'], 'Bissau City');
+      expect(field.keyValuePairs['Guinea'], 'Conakry');
     });
 
     testWidgets('tapping an association opens the edit page, changing the value keeps the position', (tester) async {

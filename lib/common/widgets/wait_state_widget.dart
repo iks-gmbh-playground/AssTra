@@ -6,22 +6,21 @@ import '../utils/asstra.util.dialog.dart';
 
 class WaitStateWidget extends StatefulWidget {
   final Future<dynamic> future;
-  final Widget targetWidget;
+  /// the page shown when the future has completed, built from its result (again with every build of this widget)
+  final Widget Function(dynamic data) targetBuilder;
   late String waitStateText;
   late String errorText;
   late Image waitStateImage;
-  late ValueChanged<dynamic> callBackFunction;
   /// offered in the error state: a way out if the error is caused by the saved data, completes when it is deleted
   final Future<void> Function()? onResetData;
 
-  WaitStateWidget({required this.future, required this.targetWidget,
+  WaitStateWidget({required this.future, required this.targetBuilder,
                    String? aWaitStateText, String? anErrorText, Image? aWaitStateImage,
-                   ValueChanged<dynamic>? aCallBackFunction, this.onResetData,
+                   this.onResetData,
                    super.key}) {
     waitStateText = aWaitStateText ?? textDefaultWaitStateText;
     errorText = anErrorText ?? textDefaultErrorText;
     waitStateImage = aWaitStateImage ?? noImage;
-    callBackFunction = aCallBackFunction ?? (value) {};
   }
 
   @override State<WaitStateWidget> createState() => _WaitStateState();
@@ -45,10 +44,17 @@ class WaitStateWidget extends StatefulWidget {
 }
 
 class _WaitStateState extends State<WaitStateWidget> {
+  bool errorLogged = false;
 
   Future<void> confirmAndReset(BuildContext context, Future<void> Function() onResetData) async {
     bool ok = await AssTraDialogUtil.showDecisionBox(context, appStartResetTitle, appStartResetQuestion);
-    if (ok) await onResetData();
+    if (! ok) return;
+    try {
+      await onResetData();
+    } catch (exception, stackTrace) {
+      debugPrint('Deleting the app data failed: $exception\n$stackTrace');
+      if (context.mounted) AssTraDialogUtil.showProblemBox(context, appStartResetFailedTitle, appStartResetFailedMessage);
+    }
   }
 
   @override
@@ -57,10 +63,12 @@ class _WaitStateState extends State<WaitStateWidget> {
         future: widget.future, // a previously-obtained Future<String> or null
         builder: (BuildContext context, AsyncSnapshot<dynamic> snapshot) {
           if (snapshot.hasData) {
-            widget.callBackFunction.call(snapshot.data);
-            return widget.targetWidget;
+            return widget.targetBuilder(snapshot.data);
           }
           if (snapshot.hasError) {
+            // the cause would be lost otherwise: the screen only says that something went wrong
+            if (! errorLogged) debugPrint('${widget.errorText.replaceAll('\n', ' ')}: ${snapshot.error}\n${snapshot.stackTrace}');
+            errorLogged = true;
             Image image = widget.waitStateImage;
             if (MediaQuery.of(context).size.height < 500) {
               image = noImage;
