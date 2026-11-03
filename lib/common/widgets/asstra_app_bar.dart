@@ -2,6 +2,9 @@ import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:flutter/material.dart';
 
 
+/// the three shapes of the bar, by the texts it shows
+enum _BarKind { mainTitle, subTitle, subTitleWithSubLine }
+
 class AssTraAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String mainTitle;
   final String subTitle;
@@ -18,7 +21,7 @@ class AssTraAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (mainTitle != '') {
+    if (_kind == _BarKind.mainTitle) {
       return AppBar(
             automaticallyImplyLeading: withFlowControlIcon ? true : false,
             backgroundColor: Theme.of(context).colorScheme.primary,
@@ -28,7 +31,7 @@ class AssTraAppBar extends StatelessWidget implements PreferredSizeWidget {
         );
       }
 
-      if (subTitleSubLine == '') {
+      if (_kind == _BarKind.subTitle) {
         return AppBar(
             automaticallyImplyLeading: withFlowControlIcon ? true : false,
             backgroundColor: Theme
@@ -62,12 +65,19 @@ class AssTraAppBar extends StatelessWidget implements PreferredSizeWidget {
       );
   }
 
-  /// the height of the bar depends on the lines it shows
-  double get height {
-    if (mainTitle != '') return 60.0;
-    if (subTitleSubLine == '') return 50.0;
-    return 80.0;
+  /// decided once here, so build and height cannot disagree
+  _BarKind get _kind {
+    if (mainTitle != '') return _BarKind.mainTitle;
+    if (subTitleSubLine == '') return _BarKind.subTitle;
+    return _BarKind.subTitleWithSubLine;
   }
+
+  /// the height of the bar depends on the lines it shows
+  double get height => switch (_kind) {
+        _BarKind.mainTitle => 60.0,
+        _BarKind.subTitle => 50.0,
+        _BarKind.subTitleWithSubLine => 80.0,
+      };
 
   @override
   Size get preferredSize => Size.fromHeight(height);
