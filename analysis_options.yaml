@@ -13,8 +13,6 @@ analyzer:
     strict-inference: true
     strict-raw-types: true
   errors:
-    # by design, the views and input widgets keep their state in widget fields
-    must_be_immutable: ignore
     # a build which is not clean is no build
     dead_code: error
     unused_element: error
@@ -72,3 +70,10 @@ linter:
     - sort_child_properties_last
     - sort_pub_dependencies
     - use_super_parameters
+    - prefer_is_empty
+    - prefer_is_not_empty
+    - avoid_init_to_null
+    - unnecessary_this
+    - unnecessary_getters_setters
+    - avoid_print
+    - use_string_buffers

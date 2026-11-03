@@ -43,3 +43,4 @@ const textKeyValueInvalid = 'Key and value must not be empty and must not contai
 
 const textDialogOverwriteTitle= 'Really Overwrite?';
 const textDialogNewKnowledgeFieldOverwritten = 'The Knowledge Field *<XY>* already exists and its data will be overwritten.';
+const textImportQuestionWithoutPlaceholder = 'A question has to show the key or the value where <> stands, e.g. "What is the capital of <>?"';

@@ -26,3 +26,5 @@ const textResultviewRemoveButton = 'Remove old errors';
 
 const textResultviewCongratsText = '!!! Congrats !!!';
 const textResultviewQualifiedText = 'You qualified for a new high score!';
+
+const textResultviewTrainingDone = 'Great, you are done with training! To continue training, reset your training result. To do so, see main menu *Manage Knowledge Base -> View/Modify*.';

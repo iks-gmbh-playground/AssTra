@@ -16,7 +16,7 @@ class AssTraErrorListView extends StatelessWidget {
   static const bkColor2 = Color.fromRGBO(222, 222, 222, 1);
 
   final List<WrongAssociation> wrongAssociations;
-  /// null: "Your Errors (<number of errors>)"
+  /// null: "Your Errors (`<number of errors>`)"
   final String? subTitle;
   /// != null asks for a confirmation: the green "OK, remove!" button, and "Cancel" instead of "Back"
   final void Function(BuildContext context)? onOk;

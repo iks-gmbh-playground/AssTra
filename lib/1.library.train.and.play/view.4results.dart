@@ -83,7 +83,7 @@ class AssTraExecResultView extends StatelessWidget {
           FieldDisplay(textResultviewFieldTrainedBackward, numBackward, style, nameWidth, fieldHeight, bkColor1, ''
           ),
           const SizedBox(height: 20),
-          AssTraStringUtil.markdownStringToSizedText18("Great, your done with training! To continue training, reset your training result. To do so, see main menu *Manage Knowledge Base -> View/Modify*."),
+          AssTraStringUtil.markdownStringToSizedText18(textResultviewTrainingDone),
           const SizedBox(height: 20),
           createErrorButtons(context),
           Align(

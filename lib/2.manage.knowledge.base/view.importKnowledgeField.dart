@@ -28,6 +28,8 @@ class _AssTraImportViewState extends State<AssTraImportView> {
   late final ValueNotifier<String> type = ValueNotifier(widget.knowledgeField.type);
   /// area, key name and value name are filled in properly: only then the knowledge field can be saved
   late final ValueNotifier<bool> namesValid = ValueNotifier(false);
+  /// the questions show the key or the value where <> stands (see [isQuestionValid])
+  late final ValueNotifier<bool> questionsValid = ValueNotifier(true);
   // the inputs as the user has them now, reported by the inputs
   late String area = widget.knowledgeField.knowledgeArea;
   late String keyName = widget.knowledgeField.keyName;
@@ -39,12 +41,14 @@ class _AssTraImportViewState extends State<AssTraImportView> {
   void initState() {
     super.initState();
     updateNamesValid();
+    updateQuestionsValid();
   }
 
   @override
   void dispose() {
     type.dispose();
     namesValid.dispose();
+    questionsValid.dispose();
     super.dispose();
   }
 
@@ -52,6 +56,16 @@ class _AssTraImportViewState extends State<AssTraImportView> {
   void updateNamesValid() {
     namesValid.value = [area, keyName, valueName].every(KnowledgeField.isValidKeyOrValue);
   }
+
+  /// an empty question is replaced by the default one, a question with text must show the key or the value: it has <>
+  static bool isQuestionValid(String question) => question.trim().isEmpty || question.contains('<>');
+
+  void updateQuestionsValid() {
+    questionsValid.value = isQuestionValid(forwardQuestion) && isQuestionValid(backwardQuestion);
+  }
+
+  // the import is possible when the names and the questions are fine
+  bool get inputsValid => namesValid.value && questionsValid.value;
 
   void toggleType() {
     type.value = type.value == KnowledgeFieldType.twoWay.name ? KnowledgeFieldType.oneWay.name : KnowledgeFieldType.twoWay.name;
@@ -94,10 +108,14 @@ class _AssTraImportViewState extends State<AssTraImportView> {
               ],
               if (showAllData) ...[
                 AsstraStringInput(name: 'Forwards Question', initValue: knowledgeField.questionTemplateForward,
-                                  onChanged: (value) { forwardQuestion = value; }),
+                                  onChanged: (value) { forwardQuestion = value; updateQuestionsValid(); }),
                 const SizedBox(height: 20),
                 AsstraStringInput(name: 'Backwards Question', initValue: knowledgeField.questionTemplateBackwards,
-                                  onChanged: (value) { backwardQuestion = value; type.value = KnowledgeField.directionTypeFor(value); }),
+                                  onChanged: (value) { backwardQuestion = value; type.value = KnowledgeField.directionTypeFor(value); updateQuestionsValid(); }),
+                ValueListenableBuilder<bool>(valueListenable: questionsValid, builder: (context, valid, child) => valid
+                    ? const SizedBox.shrink()
+                    : const Padding(padding: EdgeInsets.fromLTRB(20, 10, 20, 10),
+                        child: Text(textImportQuestionWithoutPlaceholder, style: TextStyle(color: Colors.red, fontSize: 16)))),
                 const SizedBox(height: 10),
                 ValueListenableBuilder<String>(valueListenable: type, builder: (context, currentType, child) => Row(children: [
                   Expanded (flex: 80, child: FieldDisplay(textTypeLabel, currentType, standardTextStyle, 170, 30, Colors.white10, '')),
@@ -115,8 +133,8 @@ class _AssTraImportViewState extends State<AssTraImportView> {
               Row(children: [
                 const Spacer(),
                 if (showAllData && result == ValidationResult.ok) ...[
-                  ValueListenableBuilder<bool>(valueListenable: namesValid, builder: (context, valid, child) => ElevatedButton(
-                      onPressed: valid ? () => onPressOk(context) : null,
+                  AnimatedBuilder(animation: Listenable.merge([namesValid, questionsValid]), builder: (context, child) => ElevatedButton(
+                      onPressed: inputsValid ? () => onPressOk(context) : null,
                       style: okButtonStyle,
                       child: const Text(textMainOkButtonText)
                   )),
@@ -223,7 +241,7 @@ class _AssTraImportViewState extends State<AssTraImportView> {
   }
 
   Future<void> onPressOk(BuildContext context) async {
-    if (! namesValid.value) return;
+    if (! inputsValid) return;
     KnowledgeField newKnowledgeField = KnowledgeField(area.trim(),
                                                       keyName.trim(), valueName.trim(),
                                                       type.value,

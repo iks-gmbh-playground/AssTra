@@ -200,12 +200,7 @@ class AssTraStringUtil {
   }
 
   static String listToString(List<String> list, String separator) {
-    String toReturn = "";
-    if (list.isEmpty) return toReturn;
-    for (var element in list) {
-      toReturn += '$element$separator';
-    }
-    return toReturn.substring(0, toReturn.length-separator.length);
+    return list.join(separator);
   }
 
 

@@ -207,6 +207,26 @@ void main() {
       expect(inputValues, ['Geography', 'State', 'Continent', 'On which continent is <>?', 'Name a country in <>!']);
     });
 
+    testWidgets('a question without <> cannot be imported, the message says what it needs', (tester) async {
+      initRuntimeData([]);
+      await pumpView(tester, AssTraImportView(fieldWithAmbiguousValues('Name a country in <>!')));
+      final forwardField = find.descendant(of: find.byWidgetPredicate((widget) => widget is AsstraStringInput && widget.name == 'Forwards Question'),
+                                           matching: find.byType(TextFormField));
+      final okButton = find.widgetWithText(ElevatedButton, textMainOkButtonText);
+      expect(tester.widget<ElevatedButton>(okButton).onPressed, isNotNull);
+      expect(find.text(textImportQuestionWithoutPlaceholder), findsNothing);
+
+      await tester.enterText(forwardField, 'Which country is it?');
+      await tester.pump();
+      expect(tester.widget<ElevatedButton>(okButton).onPressed, isNull);
+      expect(find.text(textImportQuestionWithoutPlaceholder), findsOneWidget);
+
+      await tester.enterText(forwardField, 'Which country is <>?');
+      await tester.pump();
+      expect(tester.widget<ElevatedButton>(okButton).onPressed, isNotNull);
+      expect(find.text(textImportQuestionWithoutPlaceholder), findsNothing);
+    });
+
     testWidgets('a file without ambiguous keys offers no reversal', (tester) async {
       initRuntimeData([]);
       await pumpView(tester, AssTraImportView(fieldWithAmbiguousValues('Name a country in <>!')));

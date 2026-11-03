@@ -6,7 +6,7 @@ const textMainOkButtonText = 'OK';
 const defaultTextQuestionInQuest='What belongs to <>?';
 
 const String textDefaultWaitStateText = 'Please wait...';
-const String textDefaultErrorText = 'Ups, sorry, an error!';
+const String textDefaultErrorText = 'Oops, sorry, an error!';
 const String appStartWaitStateText = 'Starting $textMainAppName...';
 const String appStartErrorStateText = '''Sorry, 
 an error occurred 
