@@ -1,4 +1,4 @@
-const textExecutionStop = "Stop";
+const textExecutionBreak = "Break";
 const textExecutionSkipButton = "Skip";
 const textExecutionTellButton = "Tell";
 const textExecutionCorrectButton = "Correct";

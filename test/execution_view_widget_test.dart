@@ -209,7 +209,7 @@ void main() {
       expect(tellButton, findsOneWidget);
       expect(correctButton, findsNothing);
       expect(wrongButton, findsNothing);
-      expect(find.widgetWithText(ElevatedButton, textExecutionStop), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, textExecutionBreak), findsOneWidget);
       // Skip and Tell sit in the vertical middle of the screen (height 800)
       expect(tester.getCenter(skipButton).dy, inInclusiveRange(350, 450));
       expect(tester.getCenter(tellButton).dy, inInclusiveRange(350, 450));
@@ -596,7 +596,7 @@ void main() {
       expect(appRuntimeData.recentErrors[keyValueId], hasLength(askedKeys.length));
     });
 
-    testWidgets('wrong, wrong, correct: one error while it lasts, none left, but still listed for the session', (tester) async {
+    testWidgets('wrong, wrong, correct: one error while it lasts, none left, not listed for the session either', (tester) async {
       var view = await pumpExecution(tester, ['answer 0'], learning: true); // one association: asked again and again
       await rateWrong(tester);
       expect(appRuntimeData.recentErrors[keyValueId], errorsOf(['key 0']));
@@ -606,7 +606,31 @@ void main() {
 
       await rateCorrect(tester);
       expect(appRuntimeData.recentErrors, isEmpty);
+      expect(view.wrongAssociationsThisSession, isEmpty);
+    });
+
+    testWidgets('wrong, correct, wrong: forgotten after the correct answer, an error again after the next wrong one', (tester) async {
+      var view = await pumpExecution(tester, ['answer 0'], learning: true);
+      await rateWrong(tester);
+      await rateCorrect(tester);
+      expect(view.wrongAssociationsThisSession, isEmpty);
+      expect(appRuntimeData.recentErrors, isEmpty);
+
+      await rateWrong(tester);
       expect(view.wrongAssociationsThisSession, hasLength(1));
+      expect(appRuntimeData.recentErrors[keyValueId], errorsOf(['key 0']));
+    });
+
+    testWidgets('a skip forgets the wrong answer of its association in the session', (tester) async {
+      var view = await pumpExecution(tester, ['answer 0'], learning: true);
+      await rateWrong(tester);
+      expect(view.wrongAssociationsThisSession, hasLength(1));
+      await tester.pump(const Duration(milliseconds: kLearningSkipLockMillis)); // a new quest: Skip is locked for a moment
+      await tester.tap(find.widgetWithText(ElevatedButton, textExecutionSkipButton));
+      await tester.pump();
+
+      expect(view.wrongAssociationsThisSession, isEmpty);
+      expect(appRuntimeData.recentErrors, isEmpty);
     });
 
     testWidgets('a correct answer resolves the recent error of its direction only', (tester) async {
@@ -1078,7 +1102,8 @@ void main() {
         answerUntilDone(session, wrongAnswers: 2);
 
         var result = session.createResult();
-        expect(session.wrongAssociationsThisSession, isNotEmpty);
+        expect(session.wrongAnswered, isNotEmpty);
+        expect(session.wrongAssociationsThisSession, isEmpty); // all answered correctly since: forgotten
         expect(result.associationsLearned, 4);
         expect(result.associationsTotal, 4);
       });

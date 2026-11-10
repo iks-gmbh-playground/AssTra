@@ -31,6 +31,7 @@ class ExecutionSession {
   /// keys learned in this execution per direction, also in recent errors mode where nothing is saved
   final Set<String> learnedForwardsThisSession = {};
   final Set<String> learnedBackwardsThisSession = {};
+  /// the wrong answers of this execution not answered correctly since, per association and direction
   final List<WrongAssociation> wrongAssociationsThisSession = List.empty(growable: true);
   /// knowledge field id -> association key and direction -> whether its last quest in this direction was answered correctly
   final Map<String, Map<RecentErrorId, bool>> lastAnswerOkThisSession = {};
@@ -357,6 +358,7 @@ class ExecutionSession {
     questOkCounter++;
     recordLastAnswer(true);
     removeResolvedRecentErrors();
+    forgetResolvedWrongAssociations();
     for (var key in questData.associationKeys) {
       markLearned(key, questData.directionReversed);
     }
@@ -369,7 +371,10 @@ class ExecutionSession {
     if (answerOk) questOkCounter++;
     recordLastAnswer(answerOk);
     if (!answerOk) recordWrongAssociations();
-    if (answerOk) removeResolvedRecentErrors();
+    if (answerOk) {
+      removeResolvedRecentErrors();
+      forgetResolvedWrongAssociations();
+    }
     // games never change the learned state, only the endless quiz keeps its score
     if (isEndlessQuiz) {
       saveEndlessQuizResult(answerOk);
@@ -378,7 +383,7 @@ class ExecutionSession {
     }
   }
 
-  /// collects the associations of the current quest for this session (once per direction) and as recent errors (persistent),
+  /// collects the associations of the current quest for this session (once per direction until answered correctly) and as recent errors (persistent),
   /// training or playing the recent errors themselves leaves them unchanged
   void recordWrongAssociations() {
     String fieldId = questData.knowledgeFieldId;
@@ -398,6 +403,15 @@ class ExecutionSession {
     bool reversed = questData.directionReversed;
     AssTraErrorReporter.inBackground(runtime.removeRecentErrorIds(questData.knowledgeFieldId,
         questData.associationKeys.map((key) => (key: key, reversed: reversed)).toList()));
+  }
+
+  /// a correct answer or a skip forgets the wrong answers of its associations in the asked direction, as their recent errors go:
+  /// the session lists only the errors not answered correctly since (in recent errors mode the recent errors stay until the results view)
+  void forgetResolvedWrongAssociations() {
+    String fieldId = questData.knowledgeFieldId;
+    bool reversed = questData.directionReversed;
+    wrongAssociationsThisSession.removeWhere((error) => error.knowledgeFieldId == fieldId
+        && error.reversed == reversed && questData.associationKeys.contains(error.key));
   }
 
   /// a later quest of the same association in the same direction overrides the earlier result

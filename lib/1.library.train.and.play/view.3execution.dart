@@ -107,10 +107,15 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
       return session.isNothingLeftToLearn() ? buildAllLearnedView() : createDoneWithTrainingView();
     }
     session.beginQuestIfNeeded();
-    return Scaffold(
+    var page = Scaffold(
         appBar: session.isEndlessQuiz ? null : const AssTraAppBar(mainTitle: textMainAppTitle, subTitle: '', subTitleSubLine: '', withFlowControlIcon: true),
         body: getInternalScaffold()
     );
+    // training and learning: back (arrow or system) is a break, like the Break button; the games are left as before
+    if (session.isPlaying) return page;
+    return PopScope(canPop: false,
+        onPopInvokedWithResult: (didPop, _) { if (! didPop) onPressBreak(); },
+        child: page);
   }
 
   Scaffold getInternalScaffold() {
@@ -162,12 +167,13 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
                     ))
                 ))),
           ])),
-          Padding(padding: const EdgeInsets.fromLTRB(30, 0, 30, 10), child: createBottomRow()),
+          Padding(padding: const EdgeInsets.fromLTRB(30, 0, 30, 10), child: LayoutBuilder(builder: (context, constraints) => createBottomRow(constraints.maxWidth))),
         ]))
     );
   }
 
-  Row createBottomRow() {
+  /// [maxWidth]: the width of the footer row, the break button may take what the info icon leaves
+  Row createBottomRow(double maxWidth) {
     String type = session.execConfig.startMode.displayValue;
     if (session.isEndlessQuiz) {
       type = PlayingMode.endlessQuiz.displayValue;
@@ -183,10 +189,12 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
       Visibility(visible: session.isPlaying,
                  child: const SizedBox(height: 20, child: iksLogoOhneSchrift)),
       Visibility(visible: ! session.isPlaying,
-                 child: ElevatedButton(onPressed: onPressStop,
-                        style: cancelButtonStyle,
-                        child: const Text(textExecutionStop)
-                 ),
+                 // scaled down instead of overflowing the row with a large system font
+                 child: ConstrainedBox(constraints: BoxConstraints(maxWidth: max(0, maxWidth - kMinInteractiveDimension)),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: ElevatedButton(onPressed: onPressBreak,
+                               style: cancelButtonStyle,
+                               child: const Text(textExecutionBreak)
+                        ))),
       )
     ]);
   }
@@ -531,7 +539,7 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
   /// the answer was shown for a moment: on with the next quest or with the results
   void startNewQuestOrExit() {
     if (!mounted || session.timeIsUp) return; // left meanwhile, or the results of the race are shown already
-    if (resultsShown) { // "Stop" was pressed meanwhile: the results are shown already
+    if (resultsShown) { // "Break" was pressed meanwhile: the results are shown already
       nextQuestPending = true;
       return;
     }
@@ -542,7 +550,9 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
     }
   }
 
-  void onPressStop() {
+  /// The Break button and the back button of training and learning: a break, not a finish.
+  /// The results so far are shown, Back goes on with the training.
+  void onPressBreak() {
     navigateToResultPage();
   }
 

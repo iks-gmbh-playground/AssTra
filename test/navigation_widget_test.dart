@@ -145,8 +145,8 @@ void main() {
     expect(navigator.canPop(), isFalse);
   });
 
-  group('Stop in the training', () {
-    final stopButton = find.widgetWithText(ElevatedButton, textExecutionStop);
+  group('Break in the training', () {
+    final breakButton = find.widgetWithText(ElevatedButton, textExecutionBreak);
 
     /// the training of the field of the test, pushed on the main page
     Future<(NavigatorState, ExecutionSession)> pumpTraining(WidgetTester tester) async {
@@ -160,7 +160,7 @@ void main() {
       var (navigator, _) = await pumpTraining(tester);
 
       // the navigator does not take taps while it changes the page, the press is made directly
-      var onPressed = tester.widget<ElevatedButton>(stopButton).onPressed!;
+      var onPressed = tester.widget<ElevatedButton>(breakButton).onPressed!;
       onPressed();
       onPressed();
       await tester.pumpAndSettle();
@@ -177,7 +177,7 @@ void main() {
       await tester.tap(find.text(session.questData.correctAnswer)); // the next quest follows in 100 ms
       await tester.pump();
 
-      await tester.tap(stopButton);
+      await tester.tap(breakButton);
       await tester.pump(const Duration(seconds: 2)); // the next quest was due meanwhile
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -194,7 +194,7 @@ void main() {
 
     testWidgets('and "OK" lead to the main page, with nothing left to go back to', (tester) async {
       var (navigator, _) = await pumpTraining(tester);
-      await tester.tap(stopButton);
+      await tester.tap(breakButton);
       await tester.pumpAndSettle();
 
       await tester.tap(okButton);
@@ -202,6 +202,33 @@ void main() {
 
       expect(find.text('main page'), findsOneWidget);
       expect(navigator.canPop(), isFalse);
+    });
+
+    testWidgets('the back arrow is a break too: the results are shown, Back goes on with the training', (tester) async {
+      var (navigator, _) = await pumpTraining(tester);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AssTraExecResultView, skipOffstage: false), findsOneWidget);
+      navigator.pop();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AssTraExecResultView, skipOffstage: false), findsNothing);
+      expect(find.byType(AssTraExecutionView), findsOneWidget);
+    });
+
+    testWidgets('the system back is a break too: the results are shown, Back goes on with the training', (tester) async {
+      var (navigator, _) = await pumpTraining(tester);
+      await tester.binding.handlePopRoute(); // the system back, as the platform sends it
+      await tester.pumpAndSettle();
+      expect(find.byType(AssTraExecResultView, skipOffstage: false), findsOneWidget);
+
+      await tester.binding.handlePopRoute(); // the results are on top: this one leaves them, not the training
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AssTraExecResultView, skipOffstage: false), findsNothing);
+      expect(find.byType(AssTraExecutionView), findsOneWidget);
+      expect(navigator.canPop(), isTrue);
     });
   });
 }
