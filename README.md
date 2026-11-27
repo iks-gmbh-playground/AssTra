@@ -11,8 +11,9 @@ that trains associations such as *country - capital* or *element symbol - elemen
     in a row count as learned (saved per direction),
   - *play* it as a **Match** (a fixed number of quests) or a **Race** (as many quests as possible in a given time).
 - **Directions**: forwards (key asked), backwards (value asked) or mixed, for knowledge fields that allow both.
-- **Recent errors**: associations answered wrong are remembered per direction and can be trained again until
-  they are answered correctly.
+- **Recent errors**: associations answered wrong in a game (*Match*, *Race* or *Endless Quiz*) are remembered per
+  direction and can be trained again. A correct answer in a game removes them automatically; otherwise they are
+  removed by hand. Learning and training neither collect nor remove them.
 - **Endless Quiz**: plays all knowledge fields mixed, with a series and a total score. A series which was not
   continued for half an hour starts again at 0.
 - **Manage knowledge**: view, edit, import, export and delete knowledge fields.

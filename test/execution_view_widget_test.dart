@@ -57,7 +57,7 @@ void main() {
 
   /// [beforeFirstQuest] may prepare the execution state, the first quest is drawn afterwards
   Future<ExecutionSession> pumpExecution(WidgetTester tester, List<String> answers, {double textScale = 1.0, double width = 400, String template = 'What is <X>?', bool learning = false, int numberOfAnswersInQuest = 4,
-                                            DirectionMode direction = DirectionMode.forwards, void Function(ExecutionSession view)? beforeFirstQuest}) async {
+                                            DirectionMode direction = DirectionMode.forwards, PlayingMode? game, void Function(ExecutionSession view)? beforeFirstQuest}) async {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -72,8 +72,9 @@ void main() {
         AssociationsLearned());
     var view = newSession(
         knowledgeFields: [field],
-        execConfig: learning ? LearningConfig(direction, TrainingMode.muchKnowledge)
-                             : TrainingConfig(direction, TrainingMode.muchKnowledge));
+        execConfig: game != null ? gameConfig(direction, game, 60)
+                    : learning ? LearningConfig(direction, TrainingMode.muchKnowledge)
+                    : TrainingConfig(direction, TrainingMode.muchKnowledge));
     beforeFirstQuest?.call(view);
     await tester.pumpWidget(MaterialApp(
         home: MediaQuery(data: MediaQueryData(size: Size(width, 800), textScaler: TextScaler.linear(textScale)), child: AssTraExecutionView(session: view))));
@@ -104,6 +105,37 @@ void main() {
         expectTruncatedTextsFullyVisible(tester);
       });
     }
+  }
+
+  testWidgets('answers show *italic* and **bold** without the stars', (tester) async {
+    await pumpExecution(tester, ['*laufen*', '**rennen**', 'walk', 'run']);
+    expect(find.textContaining('*', findRichText: true), findsNothing);
+    expect(find.textContaining('laufen', findRichText: true), findsOneWidget);
+    expect(find.textContaining('rennen', findRichText: true), findsOneWidget);
+    Iterable<TextSpan> spansOf(InlineSpan span) sync* {
+      if (span is TextSpan) {
+        yield span;
+        for (var child in span.children ?? const <InlineSpan>[]) { yield* spansOf(child); }
+      }
+    }
+    final spans = tester.widgetList<RichText>(find.byType(RichText)).map((rich) => rich.text).expand(spansOf).toList();
+    final italic = spans.singleWhere((span) => span.text == 'laufen');
+    expect(italic.style?.fontStyle, FontStyle.italic);
+    final bold = spans.singleWhere((span) => span.text == 'rennen');
+    expect(bold.style?.fontWeight, FontWeight.bold);
+    expect(spans.where((span) => span.style?.fontStyle == FontStyle.italic).map((span) => span.text), ['laufen']);
+  });
+
+  for (var game in <PlayingMode?>[null, PlayingMode.match]) {
+    testWidgets('the progress in the footer keeps its font size when there is room for it (${game?.name ?? 'training'})', (tester) async {
+      // the test font is wider than the real one: 800 is enough room for the progress at full size
+      await pumpExecution(tester, List.generate(4, (i) => 'answer $i'), width: 800, game: game);
+      final progress = find.byWidgetPredicate((widget) => widget is Text && widget.data != null
+          && (widget.data!.contains(' | ') || widget.data!.contains(' / ')));
+      expect(progress, findsOneWidget);
+      // a FittedBox shrinks the text: its shown width is then smaller than its layout width
+      expect(tester.getRect(progress).width / tester.getSize(progress).width, closeTo(1, 0.01));
+    });
   }
 
   testWidgets('one very long word without spaces', (tester) async {
@@ -567,7 +599,24 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('a wrong answer is collected for the session and as recent error', (tester) async {
+    for (var game in PlayingMode.values) {
+      testWidgets('a wrong answer in a game (${game.name}) is collected for the session and as recent error', (tester) async {
+        var view = await pumpExecution(tester, shortAnswers, game: game);
+        var quest = view.questData;
+        var wrongAnswer = quest.possibleAnswers.firstWhere((answer) => answer != quest.correctAnswer);
+        await tester.tap(find.text(wrongAnswer));
+        await tester.pump(const Duration(seconds: 10)); // the result is shown for a moment
+
+        expect(view.wrongAssociationsThisSession, hasLength(1));
+        expect(view.wrongAssociationsThisSession.single.knowledgeFieldId, keyValueId);
+        expect(view.wrongAssociationsThisSession.single.key, quest.questKey);
+        expect(view.wrongAssociationsThisSession.single.value, quest.correctAnswer);
+        expect(view.wrongAssociationsThisSession.single.reversed, isFalse);
+        expect(appRuntimeData.recentErrors[keyValueId], errorsOf([quest.questKey]));
+      });
+    }
+
+    testWidgets('a wrong answer in training is collected for the session only, not as recent error', (tester) async {
       var view = await pumpExecution(tester, shortAnswers);
       var quest = view.questData;
       var wrongAnswer = quest.possibleAnswers.firstWhere((answer) => answer != quest.correctAnswer);
@@ -575,11 +624,16 @@ void main() {
       await tester.pump(const Duration(seconds: 10)); // the result is shown for a moment
 
       expect(view.wrongAssociationsThisSession, hasLength(1));
-      expect(view.wrongAssociationsThisSession.single.knowledgeFieldId, keyValueId);
       expect(view.wrongAssociationsThisSession.single.key, quest.questKey);
-      expect(view.wrongAssociationsThisSession.single.value, quest.correctAnswer);
-      expect(view.wrongAssociationsThisSession.single.reversed, isFalse);
-      expect(appRuntimeData.recentErrors[keyValueId], errorsOf([quest.questKey]));
+      expect(appRuntimeData.recentErrors, isEmpty);
+    });
+
+    testWidgets('a wrong answer in learning is collected for the session only, not as recent error', (tester) async {
+      var view = await pumpExecution(tester, shortAnswers, learning: true);
+      await rateWrong(tester);
+
+      expect(view.wrongAssociationsThisSession, hasLength(1));
+      expect(appRuntimeData.recentErrors, isEmpty);
     });
 
     testWidgets('an association answered wrong several times is collected once', (tester) async {
@@ -592,16 +646,13 @@ void main() {
       expect(askedKeys.length, lessThan(10)); // some keys were asked more than once
       expect(view.wrongAssociationsThisSession.map((e) => e.key).toSet(), askedKeys);
       expect(view.wrongAssociationsThisSession, hasLength(askedKeys.length));
-      expect(appRuntimeData.recentErrors[keyValueId]!.map((error) => error.key).toSet(), askedKeys);
-      expect(appRuntimeData.recentErrors[keyValueId], hasLength(askedKeys.length));
+      expect(appRuntimeData.recentErrors, isEmpty); // learning collects no recent errors
     });
 
-    testWidgets('wrong, wrong, correct: one error while it lasts, none left, not listed for the session either', (tester) async {
+    testWidgets('wrong, wrong, correct: one association in the session while it lasts, none left, not listed for the session either', (tester) async {
       var view = await pumpExecution(tester, ['answer 0'], learning: true); // one association: asked again and again
       await rateWrong(tester);
-      expect(appRuntimeData.recentErrors[keyValueId], errorsOf(['key 0']));
       await rateWrong(tester);
-      expect(appRuntimeData.recentErrors[keyValueId], errorsOf(['key 0']));
       expect(view.wrongAssociationsThisSession, hasLength(1));
 
       await rateCorrect(tester);
@@ -609,7 +660,7 @@ void main() {
       expect(view.wrongAssociationsThisSession, isEmpty);
     });
 
-    testWidgets('wrong, correct, wrong: forgotten after the correct answer, an error again after the next wrong one', (tester) async {
+    testWidgets('wrong, correct, wrong: forgotten after the correct answer, listed again after the next wrong one', (tester) async {
       var view = await pumpExecution(tester, ['answer 0'], learning: true);
       await rateWrong(tester);
       await rateCorrect(tester);
@@ -618,7 +669,7 @@ void main() {
 
       await rateWrong(tester);
       expect(view.wrongAssociationsThisSession, hasLength(1));
-      expect(appRuntimeData.recentErrors[keyValueId], errorsOf(['key 0']));
+      expect(appRuntimeData.recentErrors, isEmpty);
     });
 
     testWidgets('a skip forgets the wrong answer of its association in the session', (tester) async {
@@ -633,33 +684,48 @@ void main() {
       expect(appRuntimeData.recentErrors, isEmpty);
     });
 
-    testWidgets('a correct answer resolves the recent error of its direction only', (tester) async {
-      var view = await pumpExecution(tester, ['answer 0'], learning: true, direction: DirectionMode.mixed);
-      var askedDirection = view.questData.directionReversed;
-      appRuntimeData.recentErrors = {keyValueId: [...errorsOf(['key 0']), ...errorsOf(['key 0'], reversed: true)]};
+    testWidgets('a correct answer in a game resolves the recent error of its direction only', (tester) async {
+      var view = await pumpExecution(tester, shortAnswers, game: PlayingMode.match, direction: DirectionMode.mixed);
+      var quest = view.questData;
+      var key = quest.associationKeys.single;
+      var askedDirection = quest.directionReversed;
+      appRuntimeData.recentErrors = {keyValueId: [...errorsOf([key]), ...errorsOf([key], reversed: true)]};
 
-      await rateCorrect(tester);
-      expect(appRuntimeData.recentErrors[keyValueId], errorsOf(['key 0'], reversed: ! askedDirection));
+      await tester.tap(find.text(quest.correctAnswer));
+      await tester.pump(const Duration(seconds: 10)); // the result is shown for a moment
+      expect(appRuntimeData.recentErrors[keyValueId], errorsOf([key], reversed: ! askedDirection));
     });
 
-    testWidgets('a wrong answer in one direction is another error than one in the other direction', (tester) async {
+    testWidgets('a correct answer in training leaves the recent errors alone', (tester) async {
+      var view = await pumpExecution(tester, shortAnswers, direction: DirectionMode.mixed);
+      var quest = view.questData;
+      var key = quest.associationKeys.single;
+      var errors = [...errorsOf([key]), ...errorsOf([key], reversed: true)];
+      appRuntimeData.recentErrors = {keyValueId: errors};
+
+      await tester.tap(find.text(quest.correctAnswer));
+      await tester.pump(const Duration(seconds: 10)); // the result is shown for a moment
+      expect(appRuntimeData.recentErrors[keyValueId], errors);
+    });
+
+    testWidgets('a wrong answer in learning leaves the recent error of the other direction alone', (tester) async {
       var view = await pumpExecution(tester, ['answer 0'], learning: true, direction: DirectionMode.mixed);
       appRuntimeData.recentErrors = {keyValueId: errorsOf(['key 0'], reversed: ! view.questData.directionReversed)};
       await rateWrong(tester);
 
-      expect(appRuntimeData.recentErrors[keyValueId], hasLength(2));
+      expect(appRuntimeData.recentErrors[keyValueId], errorsOf(['key 0'], reversed: ! view.questData.directionReversed));
       expect(view.wrongAssociationsThisSession.map((error) => error.reversed), [view.questData.directionReversed]);
     });
 
-    testWidgets('skipping an association resolves its recent error', (tester) async {
+    testWidgets('skipping an association in learning leaves its recent error alone', (tester) async {
       var view = await pumpExecution(tester, shortAnswers, learning: true);
       appRuntimeData.recentErrors = {keyValueId: errorsOf(['key 0', 'key 1', 'key 2', 'key 3'])};
       var skippedKey = view.questData.associationKeys.single;
       await tester.tap(find.widgetWithText(ElevatedButton, textExecutionSkipButton));
       await tester.pump();
 
-      expect(appRuntimeData.hasRecentError(keyValueId, skippedKey, false), isFalse);
-      expect(appRuntimeData.recentErrors[keyValueId], hasLength(3));
+      expect(appRuntimeData.hasRecentError(keyValueId, skippedKey, false), isTrue);
+      expect(appRuntimeData.recentErrors[keyValueId], hasLength(4));
     });
 
     testWidgets('a wrong answer in backwards direction is collected in forward orientation', (tester) async {
@@ -672,7 +738,7 @@ void main() {
       expect(view.wrongAssociationsThisSession.single.value, quest.questKey);
       expect(view.wrongAssociationsThisSession.single.key, startsWith('key '));
       expect(view.wrongAssociationsThisSession.single.reversed, isTrue);
-      expect(appRuntimeData.recentErrors[keyValueId], errorsOf([quest.correctAnswer], reversed: true));
+      expect(appRuntimeData.recentErrors, isEmpty);
     });
 
     testWidgets('learning backwards: a wrong rated value is collected for all keys sharing it', (tester) async {

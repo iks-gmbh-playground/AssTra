@@ -8,7 +8,6 @@ import 'package:asstra/common/utils/asstra.util.string.dart';
 import 'package:asstra/common/widgets/asstra_app_bar.dart';
 import 'package:asstra/app.runtime.dart';
 import 'package:asstra/common/widgets/app_main_page.dart';
-import 'package:asstra/text.main.dart';
 import 'package:flutter/material.dart';
 
 import '../common/asstra.constants.dart';
@@ -18,23 +17,20 @@ import '../common/widgets/wait_state_widget.dart';
 import 'do.manage.knowledge.base.dart';
 
 
-enum KnowledgeBaseManagementAction { import('Import'), export('Export'), delete('Delete'), viewModify('View / Modify');
-  const KnowledgeBaseManagementAction(this.displayValue);
+enum KnowledgeBaseManagementAction {
+  import('Import', Colors.purple),
+  export('Export', Colors.blue),
+  delete('Delete', Colors.orange),
+  viewModify('View / Modify', Colors.green);
+  const KnowledgeBaseManagementAction(this.displayValue, this.buttonColor);
   final String displayValue;
-  static KnowledgeBaseManagementAction fromDisplayValue(String aDisplayValue) {
-    try {
-      return KnowledgeBaseManagementAction.values.where((element) => element.displayValue == aDisplayValue).first;
-    } catch (exception) {
-    return KnowledgeBaseManagementAction.import;
-    }
-  }
+  /// background of the button in the overview, the text is white
+  final MaterialColor buttonColor;
 }
 
 
 /// main entry point into management of knowledge base
 class AssTraManageKnowledgeView extends StatefulWidget {
-  final TextStyle textStyle =  const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black);
-
   const AssTraManageKnowledgeView({super.key});
 
   @override
@@ -45,16 +41,10 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
   _AssTraManageKnowledgeViewState();
 
   // The page widget is created once when the app starts and shown again and again: what was chosen here belongs to
-  // this visit, so every visit starts with the choice of the action, the last one preselected.
-  late KnowledgeBaseManagementAction selectedAction;
+  // this visit, so every visit starts with the four actions again.
+  KnowledgeBaseManagementAction selectedAction = KnowledgeBaseManagementAction.import;
   KnowledgeField? selectedKnowledgeField;
   bool readyToSelectKnowledgeField = false;
-
-  @override
-  void initState() {
-    super.initState();
-    selectedAction = KnowledgeBaseManagementAction.fromDisplayValue(appRuntimeData.lastValueSetting.getLastKnowledgeFieldAction());
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,21 +84,18 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
     return createActionSelectScaffold();
   }
 
-  Widget createActionDropdown() {
-    return DropdownButton<String>(
-      value: selectedAction.displayValue,
-      isExpanded: true,
-      items: getKnowledgeFieldActionsAsDropdownItems(widget.textStyle),
-      onChanged: (value) {onActionChangedPressed(context, value!);},
-      dropdownColor: Theme.of(context).colorScheme.secondary,
+  Widget createActionButton(KnowledgeBaseManagementAction action) {
+    return SizedBox(
+        width: double.infinity,
+        height: 60,
+        child: ElevatedButton(onPressed: () => onActionPressed(context, action),
+            style: ElevatedButton.styleFrom(foregroundColor: Colors.white,
+                backgroundColor: action.buttonColor.shade700,
+                textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+            child: Text(action.displayValue)
+        )
     );
   }
-
-  List<DropdownMenuItem<String>> getKnowledgeFieldActionsAsDropdownItems(TextStyle textStyle) {
-    List<String> itemNames = KnowledgeBaseManagementAction.values.map((e) => e.displayValue).toList();
-    return itemNames.map((item) => DropdownMenuItem<String>(value: item, child: Center(child:Text(item, style: textStyle)))).toList();
-  }
-
 
   Widget createActionSelectScaffold() {
     return Scaffold(
@@ -119,20 +106,10 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
               children: [
                 AssTraStringUtil.markdownStringToSizedText22(textOverviewDescription),
                 const SizedBox(height: 40),
-                Container(
-                    height: 50,
-                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.tertiary),
-                    alignment: Alignment.topCenter,
-                    child: createActionDropdown()
-                ),
-                const SizedBox(height: 40),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: ElevatedButton(onPressed: () => onPressOk(context),
-                      style: okButtonStyle,
-                      child: const Text(textMainOkButtonText)
-                  ),
-                )
+                for (var action in KnowledgeBaseManagementAction.values) ...[
+                  createActionButton(action),
+                  const SizedBox(height: 36),
+                ],
               ],
             )
         )
@@ -147,11 +124,9 @@ class _AssTraManageKnowledgeViewState extends State<AssTraManageKnowledgeView> {
     };
   }
 
-  void onActionChangedPressed(BuildContext context, Object value) {
-    selectedAction = KnowledgeBaseManagementAction.fromDisplayValue(value.toString());
-    setState(() {});
-    appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction(selectedAction.displayValue);
-    AssTraDialogUtil.saveOrShowProblem(context, () => appRuntimeData.saveLastValueSetting(appRuntimeData.lastValueSetting));
+  void onActionPressed(BuildContext context, KnowledgeBaseManagementAction action) {
+    selectedAction = action;
+    onPressOk(context);
   }
 
   void onKnowledgeFieldSelected(BuildContext context, KnowledgeField value) {

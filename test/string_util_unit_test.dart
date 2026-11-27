@@ -83,6 +83,26 @@ void main() {
   });
 
 
+  /// the text and the (bold, italic) style of each span
+  List<(String?, bool, bool)> answerParts(String text) => [
+    for (var span in AssTraStringUtil.toAnswerSpans(text).cast<TextSpan>())
+      (span.text, span.style?.fontWeight == FontWeight.bold, span.style?.fontStyle == FontStyle.italic),
+  ];
+
+  test('answer: a star pair is italic, a double star pair is bold, the stars are no text', () {
+    expect(answerParts('gehen, *laufen*, **rennen**'), [
+      ('gehen, ', false, false), ('laufen', false, true), (', ', false, false), ('rennen', true, false),
+    ]);
+  });
+
+  test('answer: stars without a partner or next to a space are plain characters', () {
+    expect(answerParts('2 * 3 * 4'), [('2 * 3 * 4', false, false)]);
+    expect(answerParts('*open'), [('*open', false, false)]);
+    expect(answerParts('a ** b'), [('a ** b', false, false)]);
+    expect(answerParts('plain'), [('plain', false, false)]);
+    expect(AssTraStringUtil.toAnswerSpans(''), isEmpty);
+  });
+
   test('levenshteinDistance', () {
     expect(AssTraStringUtil.levenshteinDistance('kitten', 'sitting'), 3);
     expect(AssTraStringUtil.levenshteinDistance('abc', 'abc'), 0);

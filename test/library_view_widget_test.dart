@@ -548,20 +548,17 @@ void main() {
   });
 
   group('the list mode is remembered', () {
-    testWidgets('switching the list mode saves it and leaves the last action of "Manage Knowledge" alone', (tester) async {
-      appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction('Export');
+    testWidgets('switching the list mode saves it', (tester) async {
       await pumpLibrary(tester);
       expect(appRuntimeData.lastValueSetting.getLastLibraryFilterMode(), 'area');
 
       await tester.tap(find.byIcon(libraryFilterAreaIcon));
       await tester.pump();
       expect(appRuntimeData.lastValueSetting.getLastLibraryFilterMode(), 'field');
-      expect(appRuntimeData.lastValueSetting.getLastKnowledgeFieldAction(), 'Export');
 
       await tester.tap(find.byIcon(libraryFilterFieldIcon));
       await tester.pump();
       expect(appRuntimeData.lastValueSetting.getLastLibraryFilterMode(), 'area');
-      expect(appRuntimeData.lastValueSetting.getLastKnowledgeFieldAction(), 'Export');
     });
 
     testWidgets('a library built again starts in the list mode used last', (tester) async {
@@ -572,14 +569,6 @@ void main() {
       await pumpLibrary(tester);
 
       expect(find.byIcon(libraryFilterFieldIcon), findsOneWidget);
-    });
-
-    testWidgets('the last action of "Manage Knowledge" does not change the list mode', (tester) async {
-      appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction('Export');
-
-      await pumpLibrary(tester);
-
-      expect(find.byIcon(libraryFilterAreaIcon), findsOneWidget);
     });
   });
 

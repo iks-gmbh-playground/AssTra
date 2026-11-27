@@ -352,26 +352,46 @@ void main() {
     });
   });
   group('overview of the knowledge management', () {
-    testWidgets('every visit starts with the choice of the action, the last action preselected', (tester) async {
+    testWidgets('each action is a button of its own, one tap opens the list of its knowledge fields', (tester) async {
       var field = fieldWithAmbiguousValues('Name a country in <>!');
       initRuntimeData([field]);
-      appRuntimeData.lastValueSetting.setLastKnowledgeFieldAction(KnowledgeBaseManagementAction.delete.displayValue);
-      // the page widget is made once when the app starts and shown again and again
-      var page = const AssTraManageKnowledgeView();
-      final okButton = find.widgetWithText(ElevatedButton, textMainOkButtonText);
+      await pumpView(tester, const AssTraManageKnowledgeView());
 
-      await pumpView(tester, page);
-      expect(find.text(textDeleteSelection), findsNothing);
-      await tester.tap(okButton);
+      for (var action in KnowledgeBaseManagementAction.values) {
+        expect(find.widgetWithText(ElevatedButton, action.displayValue), findsOneWidget);
+      }
+      expect(find.widgetWithText(ElevatedButton, textMainOkButtonText), findsNothing);
+      expect(find.byType(DropdownButton<String>), findsNothing);
+      Color? colorOf(KnowledgeBaseManagementAction action) =>
+          tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, action.displayValue)).style?.backgroundColor?.resolve({});
+      expect(colorOf(KnowledgeBaseManagementAction.import), Colors.purple.shade700);
+      expect(colorOf(KnowledgeBaseManagementAction.export), Colors.blue.shade700);
+      expect(colorOf(KnowledgeBaseManagementAction.delete), Colors.orange.shade700);
+
+      await tester.tap(find.widgetWithText(ElevatedButton, KnowledgeBaseManagementAction.delete.displayValue));
       await tester.pump();
       expect(find.text(textDeleteSelection), findsOneWidget); // the list of knowledge fields to delete
+      expect(find.text(textExportSelection), findsNothing);
+    });
+
+    testWidgets('every visit starts with the four actions, none of them preselected', (tester) async {
+      var field = fieldWithAmbiguousValues('Name a country in <>!');
+      initRuntimeData([field]);
+      // the page widget is made once when the app starts and shown again and again
+      var page = const AssTraManageKnowledgeView();
+
+      await pumpView(tester, page);
+      await tester.tap(find.widgetWithText(ElevatedButton, KnowledgeBaseManagementAction.export.displayValue));
+      await tester.pump();
+      expect(find.text(textExportSelection), findsOneWidget);
 
       await pumpView(tester, const SizedBox()); // left through the main menu
       await pumpView(tester, page);
 
-      expect(find.text(textDeleteSelection), findsNothing);
-      expect(okButton, findsOneWidget);
-      expect(find.text(KnowledgeBaseManagementAction.delete.displayValue), findsOneWidget); // still preselected
+      expect(find.text(textExportSelection), findsNothing);
+      for (var action in KnowledgeBaseManagementAction.values) {
+        expect(find.widgetWithText(ElevatedButton, action.displayValue), findsOneWidget);
+      }
     });
   });
 

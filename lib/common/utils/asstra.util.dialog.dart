@@ -13,7 +13,7 @@ class AssTraDialogUtil {
   static Future<AnswerChoice> showAnswerBox(BuildContext context, String answer, String? skipHint) async {
     AnswerChoice? choice = await showDialog<AnswerChoice>(context: context, builder: (context) => AlertDialog(
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(answer, style: const TextStyle(fontSize: 20)),
+        Text.rich(TextSpan(style: const TextStyle(fontSize: 20), children: AssTraStringUtil.toAnswerSpans(answer))),
         if (skipHint != null) Padding(padding: const EdgeInsets.only(top: 16), child: Text(skipHint, style: const TextStyle(fontSize: 13, color: Colors.grey))),
       ])),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -67,9 +67,12 @@ class AssTraDialogUtil {
   }
 
   /// Shows the complete [text] (markdown) with a single "Back" button.
-  static void showFullTextBox(BuildContext context, String text) {
+  /// [isAnswer]: the text is an answer, formatted as in the answer buttons
+  static void showFullTextBox(BuildContext context, String text, {bool isAnswer = false}) {
     showDialog<void>(context: context, builder: (context) => AlertDialog(
-      content: SingleChildScrollView(child: AssTraStringUtil.markdownStringToSizedText22(text)),
+      content: SingleChildScrollView(child: isAnswer
+          ? Text.rich(TextSpan(style: const TextStyle(fontSize: 22), children: AssTraStringUtil.toAnswerSpans(text)))
+          : AssTraStringUtil.markdownStringToSizedText22(text)),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       actions: [Row(children: [Expanded(child: _answerButton("Back", Colors.blue.shade700, AnswerChoice.back, context))])],
     ));

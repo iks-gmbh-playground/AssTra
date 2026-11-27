@@ -296,7 +296,6 @@ class AssTraRuntimeData {
 }
 
 class AppLastValueSetting extends PersistentProperties {
-  static const String lastKnowledgeFieldAction = 'lastKnowledgeFieldAction';
   static const String lastKnowledgeUsageOrder = 'lastKnowledgeUsageOrder';
   static const String lastNumberOfQuestsToPlayInMatch = 'lastNumberOfQuestsToPlayInMatch';
   static const String lastNumberOfSecondsToPlayInRace = 'lastSecondsToPlayInRace';
@@ -350,14 +349,6 @@ class AppLastValueSetting extends PersistentProperties {
 
   void setLastNumberOfQuestsToPlayInMatch(String value) {
     addProperty(lastNumberOfQuestsToPlayInMatch, value);
-  }
-
-  void setLastKnowledgeFieldAction(String value) {
-    addProperty(lastKnowledgeFieldAction, value);
-  }
-
-  String getLastKnowledgeFieldAction() {
-    return getStringValue(lastKnowledgeFieldAction, "Import");
   }
 
   void setLastKnowledgeUsageOrder(String value) {

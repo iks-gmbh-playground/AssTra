@@ -17,6 +17,8 @@ import 'do.train_and_play.dart';
 
 const double kAnswerButtonHeightDivisor = 10;
 const double kAnswerFontSize = 22; // same as the question headline
+/// the progress in the middle of the footer: the number the user looks at while answering
+const double kFooterProgressFontSize = 22;
 const double kAnswerLineHeight = 1.1;
 const double kAnswerButtonVerticalReserve = 16; // padding + widest border (8) on both sides
 const double kAnswerButtonGapDivisor = 40;
@@ -181,11 +183,11 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
     return Row(children: [
       IconButton(onPressed: () => AssTraDialogUtil.showInfoBox(context, type, createInfoText()),
                  icon: const Icon(infoIcon, color: infoIconColor)),
-      const Spacer(),
-      // may shrink on narrow screens or with a large system font instead of overflowing the row
-      Flexible(child: FittedBox(fit: BoxFit.scaleDown,
-          child: AssTraStringUtil.markdownStringToSizedText22("${createProgressInfoString()}  "))),
-      const Spacer(),
+      // the progress takes all the room between the info icon and the button, centred in it: Expanded, not a Flexible
+      // with Spacers, which would give it only a third of the room. May shrink on narrow screens or with a large system font.
+      Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown,
+          child: Text("${createProgressInfoString()}  ",
+              style: const TextStyle(fontSize: kFooterProgressFontSize, fontWeight: FontWeight.bold))))),
       Visibility(visible: session.isPlaying,
                  child: const SizedBox(height: 20, child: iksLogoOhneSchrift)),
       Visibility(visible: ! session.isPlaying,
@@ -378,7 +380,7 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
   Widget buildLearningAnswer() {
     final answer = learningAnswerText(session.questData.correctAnswers);
     return GestureDetector(
-        onTap: () { if (truncatedAnswers.contains(answer)) AssTraDialogUtil.showFullTextBox(context, answer); },
+        onTap: () { if (truncatedAnswers.contains(answer)) AssTraDialogUtil.showFullTextBox(context, answer, isAnswer: true); },
         child: Container(
             padding: const EdgeInsets.all(5),
             decoration: BoxDecoration(
@@ -428,14 +430,14 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
       return fitsInLines;
     }
     // up to two lines: same line spacing as the headline, three lines need the tighter spacing to fit the button
-    if (fits(TextSpan(text: answer, style: baseStyle), 2)) {
+    if (fits(TextSpan(style: baseStyle, children: AssTraStringUtil.toAnswerSpans(answer)), 2)) {
       truncatedAnswers.remove(answer);
-      return Text(answer, style: baseStyle, maxLines: 2);
+      return Text.rich(TextSpan(style: baseStyle, children: AssTraStringUtil.toAnswerSpans(answer)), maxLines: 2);
     }
     final style = baseStyle.copyWith(height: kAnswerLineHeight);
-    if (fits(TextSpan(text: answer, style: style), kMaxAnswerLines)) {
+    if (fits(TextSpan(style: style, children: AssTraStringUtil.toAnswerSpans(answer)), kMaxAnswerLines)) {
       truncatedAnswers.remove(answer);
-      return Text(answer, style: style, maxLines: kMaxAnswerLines);
+      return Text.rich(TextSpan(style: style, children: AssTraStringUtil.toAnswerSpans(answer)), maxLines: kMaxAnswerLines);
     }
     truncatedAnswers.add(answer);
 
@@ -443,7 +445,7 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
     // measured with exactly the spans that are rendered (bold markers are wider), so the suffix always stays visible
     TextSpan spanFor(int length) => TextSpan(style: style, children: [
       TextSpan(text: kTruncPrefix, style: markerStyle),
-      TextSpan(text: answer.substring(0, length).trimRight()),
+      ...AssTraStringUtil.toAnswerSpans(answer.substring(0, length).trimRight()),
       TextSpan(text: kTruncSuffix, style: markerStyle),
     ]);
     int low = 0, high = answer.length;

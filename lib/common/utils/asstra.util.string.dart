@@ -79,6 +79,26 @@ class AssTraStringUtil {
   }
 
 
+  /// **bold** and *italic*: a star pair around text which does not start or end with a space. A star without its partner
+  /// is a plain character.
+  static final RegExp _answerMarkup = RegExp(r'\*\*(?=\S)(.+?)(?<=\S)\*\*|\*(?=\S)(.+?)(?<=\S)\*');
+
+  /// The spans of an answer text, without a font size: the text style of the widget decides it.
+  static List<InlineSpan> toAnswerSpans(String text) {
+    final List<InlineSpan> textSpans = List.empty(growable: true);
+    var end = 0;
+    for (final match in _answerMarkup.allMatches(text)) {
+      if (match.start > end) textSpans.add(TextSpan(text: text.substring(end, match.start)));
+      final bold = match.group(1) != null;
+      textSpans.add(TextSpan(text: bold ? match.group(1) : match.group(2),
+          style: bold ? const TextStyle(fontWeight: FontWeight.bold) : const TextStyle(fontStyle: FontStyle.italic)));
+      end = match.end;
+    }
+    if (end < text.length) textSpans.add(TextSpan(text: text.substring(end)));
+    return textSpans;
+  }
+
+
   /// Levenshtein distance (number of single character edits), ignoring upper/lower case.
   static int levenshteinDistance(String a, String b) {
     a = a.toLowerCase();

@@ -383,8 +383,8 @@ class ExecutionSession {
     }
   }
 
-  /// collects the associations of the current quest for this session (once per direction until answered correctly) and as recent errors (persistent),
-  /// training or playing the recent errors themselves leaves them unchanged
+  /// collects the associations of the current quest for this session (once per direction until answered correctly),
+  /// only a game collects them as recent errors (persistent); the recent errors mode leaves them unchanged
   void recordWrongAssociations() {
     String fieldId = questData.knowledgeFieldId;
     bool reversed = questData.directionReversed;
@@ -392,14 +392,14 @@ class ExecutionSession {
       if (wrongAssociationsThisSession.any((e) => e.knowledgeFieldId == fieldId && e.id == (key: key, reversed: reversed))) continue;
       String value = runtime.getKnowledgeField(fieldId).keyValuePairs[key]!;
       wrongAssociationsThisSession.add(WrongAssociation(fieldId, key, value, reversed: reversed));
-      if (! recentErrorsMode) AssTraErrorReporter.inBackground(runtime.addRecentError(fieldId, key, reversed));
+      if (isPlaying && ! recentErrorsMode) AssTraErrorReporter.inBackground(runtime.addRecentError(fieldId, key, reversed));
     }
   }
 
-  /// a correct answer or a skip resolves the recent errors of its associations in the asked direction only
-  /// (recent errors mode keeps them until the results view)
+  /// a correct answer or a skip resolves the recent errors of its associations in the asked direction only,
+  /// automatically in a game only (recent errors mode keeps them until the results view, where the user removes them)
   void removeResolvedRecentErrors() {
-    if (recentErrorsMode) return;
+    if (recentErrorsMode || ! isPlaying) return;
     bool reversed = questData.directionReversed;
     AssTraErrorReporter.inBackground(runtime.removeRecentErrorIds(questData.knowledgeFieldId,
         questData.associationKeys.map((key) => (key: key, reversed: reversed)).toList()));
