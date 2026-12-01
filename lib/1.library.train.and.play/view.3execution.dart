@@ -20,7 +20,7 @@ const double kAnswerFontSize = 22; // same as the question headline
 /// the progress in the middle of the footer: the number the user looks at while answering
 const double kFooterProgressFontSize = 22;
 const double kAnswerLineHeight = 1.1;
-const double kAnswerButtonVerticalReserve = 16; // padding + widest border (8) on both sides
+const double kAnswerButtonVerticalReserve = 26; // padding (5) on both sides + widest border (8) on both sides
 const double kAnswerButtonGapDivisor = 40;
 const double kLearningButtonWidth = 140; // two buttons still fit next to each other on a 360 dp wide screen
 const double kLearningButtonHeight = 64;
@@ -162,7 +162,7 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
                               child: Center(
                                   child: LayoutBuilder(builder: (context, constraints) =>
                                       buildAnswerText(context, session.questData.possibleAnswers[index],
-                                          getTextStyleForAnswer(index, fontSize), constraints.maxWidth)
+                                          getTextStyleForAnswer(index, fontSize), constraints.maxWidth, answerTextHeight())
                                   )
                               ),
                             ))
@@ -310,6 +310,10 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
     return max(MediaQuery.of(context).size.height / kAnswerButtonHeightDivisor, minHeight);
   }
 
+  /// the height for the text inside a button: the same for every border width (the border changes when an answer is rated),
+  /// so the text does not move or reach into the border
+  double answerTextHeight() => answerButtonHeight() - kAnswerButtonVerticalReserve;
+
   void takeAnswer(String actualAnswer) {
     if (session.questData.actualAnswer != null || session.timeIsUp) return; // quest already answered or game over, ignore further clicks
     session.storeAnswer(actualAnswer);
@@ -389,7 +393,7 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
             height: answerButtonHeight(),
             width: double.infinity,
             child: Center(child: LayoutBuilder(builder: (context, constraints) =>
-                buildAnswerText(context, answer, const TextStyle(fontSize: kAnswerFontSize), constraints.maxWidth)))));
+                buildAnswerText(context, answer, const TextStyle(fontSize: kAnswerFontSize), constraints.maxWidth, answerTextHeight())))));
   }
 
   /// backwards several keys may share the asked value: all of them are shown, numbered
@@ -416,7 +420,8 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
   }
 
   /// Shows the answer text, cut to [kMaxAnswerLines] lines and marked with [kTruncPrefix]/[kTruncSuffix] if it does not fit.
-  Widget buildAnswerText(BuildContext textContext, String answer, TextStyle baseStyle, double maxWidth) {
+  /// [maxHeight] is the height inside the button's padding and border: a text that is too tall for it is cut as well, no line sticks out.
+  Widget buildAnswerText(BuildContext textContext, String answer, TextStyle baseStyle, double maxWidth, double maxHeight) {
     // measure exactly like the Text widget renders: theme default style, system font scale, text direction
     final defaultStyle = DefaultTextStyle.of(textContext).style;
     final textScaler = MediaQuery.textScalerOf(textContext);
@@ -425,9 +430,9 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
       final painter = TextPainter(text: TextSpan(style: defaultStyle, children: [span]),
           textDirection: textDirection, textScaler: textScaler, maxLines: lines)
         ..layout(maxWidth: maxWidth);
-      final fitsInLines = !painter.didExceedMaxLines;
+      final fitsInBox = !painter.didExceedMaxLines && painter.height <= maxHeight;
       painter.dispose();
-      return fitsInLines;
+      return fitsInBox;
     }
     // up to two lines: same line spacing as the headline, three lines need the tighter spacing to fit the button
     if (fits(TextSpan(style: baseStyle, children: AssTraStringUtil.toAnswerSpans(answer)), 2)) {
@@ -457,7 +462,12 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
         high = mid - 1;
       }
     }
-    return Text.rich(spanFor(low), maxLines: kMaxAnswerLines);
+    // even the shortest cut may not fit (very large font, narrow screen): then the whole text is shrunk instead of a line sticking out
+    final shortest = spanFor(low);
+    if (!fits(shortest, kMaxAnswerLines)) {
+      return FittedBox(fit: BoxFit.scaleDown, child: Text.rich(shortest));
+    }
+    return Text.rich(shortest, maxLines: kMaxAnswerLines);
   }
 
   /// Shows the question (headline), cut to [kMaxQuestionLines] lines and marked with [kTruncPrefix]/[kTruncSuffix] if it does not fit.

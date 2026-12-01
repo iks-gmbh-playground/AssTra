@@ -97,15 +97,43 @@ void main() {
     }
   }
 
+  /// Every answer text lies completely inside its bordered button: no line is cut at the top or bottom by the border.
+  /// The inset is the padding (5) plus the widest border (8) of the answer buttons.
+  void expectAnswerTextsInsideTheirBoxes(WidgetTester tester) {
+    final boxes = find.byWidgetPredicate((widget) => widget is Container && widget.decoration is BoxDecoration
+        && (widget.decoration as BoxDecoration).border != null);
+    expect(boxes, findsWidgets);
+    const inset = 5 + 8;
+    for (final box in boxes.evaluate()) {
+      final boxRect = tester.getRect(find.byWidget(box.widget));
+      final texts = find.descendant(of: find.byWidget(box.widget), matching: find.byType(RichText));
+      for (final element in texts.evaluate()) {
+        final textRect = tester.getRect(find.byWidget(element.widget));
+        expect(textRect.top, greaterThanOrEqualTo(boxRect.top + inset - 0.5), reason: 'top line cut by the border');
+        expect(textRect.bottom, lessThanOrEqualTo(boxRect.bottom - inset + 0.5), reason: 'bottom line cut by the border');
+      }
+    }
+  }
+
   for (var scale in [1.0, 1.3, 2.0]) {
     for (var width in [320.0, 400.0]) {
       testWidgets('long answers: no overflow, suffix visible (scale $scale, width $width)', (tester) async {
         await pumpExecution(tester, longAnswers, textScale: scale, width: width);
         expect(tester.takeException(), isNull);
         expectTruncatedTextsFullyVisible(tester);
+        expectAnswerTextsInsideTheirBoxes(tester);
       });
     }
   }
+
+  testWidgets('answer texts stay inside their box after an answer is rated (the border gets wider)', (tester) async {
+    await pumpExecution(tester, longAnswers, textScale: 2.0, width: 320);
+    await tester.tap(find.byType(InkWell).first); // answered: the border of the rated buttons is 8 wide
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expectAnswerTextsInsideTheirBoxes(tester);
+    await tester.pump(const Duration(seconds: 10)); // the next quest is shown
+  });
 
   testWidgets('answers show *italic* and **bold** without the stars', (tester) async {
     await pumpExecution(tester, ['*laufen*', '**rennen**', 'walk', 'run']);
@@ -365,6 +393,7 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       expectTruncatedTextsFullyVisible(tester);
+      expectAnswerTextsInsideTheirBoxes(tester);
       await tester.tap(find.textContaining(kTruncSuffix, findRichText: true));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
