@@ -20,6 +20,7 @@ const double kAnswerFontSize = 22; // same as the question headline
 /// the progress in the middle of the footer: the number the user looks at while answering
 const double kFooterProgressFontSize = 22;
 const double kAnswerLineHeight = 1.1;
+const double kAnswerLineRounding = 0.5; // a line is measured up to half a dp taller than kAnswerLineHeight says: the lines are rounded to whole pixels
 const double kAnswerButtonVerticalReserve = 26; // padding (5) on both sides + widest border (8) on both sides
 const double kAnswerButtonGapDivisor = 40;
 const double kLearningButtonWidth = 140; // two buttons still fit next to each other on a 360 dp wide screen
@@ -304,9 +305,10 @@ class _ExecutionState extends State<AssTraExecutionView> with WidgetsBindingObse
     return TextStyle(fontSize: fontSize);
   }
 
-  /// never lower than needed to show all [kMaxAnswerLines] lines completely
+  /// never lower than needed to show all [kMaxAnswerLines] lines completely, at the system font size the text is shown with
   double answerButtonHeight() {
-    double minHeight = kMaxAnswerLines * kAnswerFontSize * kAnswerLineHeight + kAnswerButtonVerticalReserve;
+    double scaledFontSize = MediaQuery.textScalerOf(context).scale(kAnswerFontSize);
+    double minHeight = kMaxAnswerLines * (scaledFontSize * kAnswerLineHeight + kAnswerLineRounding) + kAnswerButtonVerticalReserve;
     return max(MediaQuery.of(context).size.height / kAnswerButtonHeightDivisor, minHeight);
   }
 

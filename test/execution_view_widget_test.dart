@@ -87,13 +87,13 @@ void main() {
       'so that it cannot be shown in three lines of the answer button at all, not even close');
 
   /// All truncated answer texts must really show their suffix, i.e. the rendered paragraph must not exceed the line limit.
-  void expectTruncatedTextsFullyVisible(WidgetTester tester) {
+  void expectTruncatedTextsFullyVisible(WidgetTester tester, {double textScale = 1.0}) {
     final finder = find.textContaining(kTruncSuffix, findRichText: true);
     expect(finder, findsWidgets);
     for (final element in finder.evaluate()) {
       final paragraph = element.renderObject as RenderParagraph;
       expect(paragraph.didExceedMaxLines, isFalse, reason: 'suffix is cut off');
-      expect(paragraph.size.height, lessThanOrEqualTo(kMaxAnswerLines * kAnswerFontSize * 1.6));
+      expect(paragraph.size.height, lessThanOrEqualTo(kMaxAnswerLines * kAnswerFontSize * textScale * 1.6));
     }
   }
 
@@ -120,10 +120,26 @@ void main() {
       testWidgets('long answers: no overflow, suffix visible (scale $scale, width $width)', (tester) async {
         await pumpExecution(tester, longAnswers, textScale: scale, width: width);
         expect(tester.takeException(), isNull);
-        expectTruncatedTextsFullyVisible(tester);
+        expectTruncatedTextsFullyVisible(tester, textScale: scale);
         expectAnswerTextsInsideTheirBoxes(tester);
       });
     }
+  }
+
+  // the button is high enough for the scaled text: the third line is shown, not only two lines with a cut
+  for (var scale in [1.15, 1.3, 2.0]) {
+    testWidgets('long answers use all three lines at font scale $scale', (tester) async {
+      await pumpExecution(tester, longAnswers, textScale: scale, width: 360);
+      expect(tester.takeException(), isNull);
+      final paragraphs = find.textContaining(kTruncSuffix, findRichText: true).evaluate().map((e) => e.renderObject as RenderParagraph);
+      expect(paragraphs, isNotEmpty);
+      final twoLinesHeight = 2 * kAnswerFontSize * scale * kAnswerLineHeight;
+      for (final paragraph in paragraphs) {
+        expect(paragraph.size.height, greaterThan(twoLinesHeight + 1), reason: 'only two lines shown: ${paragraph.text.toPlainText()}');
+      }
+      expectTruncatedTextsFullyVisible(tester, textScale: scale);
+      expectAnswerTextsInsideTheirBoxes(tester);
+    });
   }
 
   testWidgets('answer texts stay inside their box after an answer is rated (the border gets wider)', (tester) async {
